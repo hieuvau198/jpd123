@@ -114,7 +114,11 @@ export default function MissionFormModal({ visible, onCancel, onSave, editingRec
   const handlePracticeChange = (val) => {
     const item = availablePractices.find(i => i.id === val);
     if (!item) return;
-    const total = item.questions?.length || item.flashcards?.length || item.items?.length || item.words?.length || item.data?.length || item.reactions?.length || 10;
+    const wordStudyingTotal =
+      item.type === 'word-studying-mode' && Array.isArray(item.words)
+        ? item.words.reduce((sum, g) => sum + (g?.items?.length || g?.words?.length || (Array.isArray(g) ? g.length : 0)), 0)
+        : null;
+    const total = wordStudyingTotal || item.questions?.length || item.flashcards?.length || item.items?.length || item.words?.length || item.data?.length || item.reactions?.length || 10;
     const defaultTarget = Math.min(10, total);
     
     form.setFieldsValue({ 

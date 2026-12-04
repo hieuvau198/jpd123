@@ -1,0 +1,186 @@
+{
+  "id": "word-studying-daily-life-01",
+  "type": "word-studying-mode",
+  "title": "Từ Vựng Đời Sống - Chế Độ Học Từng Bước",
+  "tags": ["A1"],
+  "words": [
+    {
+      "groupTitle": "Nhóm 1: Học tập & Trường học",
+      "items": [
+        {
+          "origin": "library",
+          "def": "thư viện",
+          "pos": "n",
+          "spell": "/ˈlaɪ.brer.i/",
+          "hint": "Nơi lưu giữ rất nhiều sách để đọc và mượn",
+          "contexts": [
+            "She goes to the _____ every afternoon to borrow books and study quietly.",
+            "Our school _____ has more than five thousand books."
+          ],
+          "sentences": [
+            {
+              "text": "I spent two hours reading in the library.",
+              "meaning": "Tôi đã dành hai tiếng đọc sách ở thư viện."
+            },
+            {
+              "text": "The new library opens at 8 a.m. every day.",
+              "meaning": "Thư viện mới mở cửa lúc 8 giờ sáng mỗi ngày."
+            }
+          ]
+        },
+        {
+          "origin": "notebook",
+          "def": "quyển vở, sổ ghi chép",
+          "pos": "n",
+          "spell": "/ˈnoʊt.bʊk/",
+          "hint": "Vật dụng dùng để ghi bài trên lớp",
+          "contexts": [
+            "Please write all the new vocabulary words in your _____.",
+            "He forgot his _____ at home and had to borrow a sheet of paper."
+          ],
+          "sentences": [
+            {
+              "text": "She carries a small notebook in her bag to write down ideas.",
+              "meaning": "Cô ấy mang theo một cuốn sổ nhỏ trong túi để ghi lại ý tưởng."
+            },
+            {
+              "text": "My math notebook is almost full.",
+              "meaning": "Quyển vở toán của tôi gần hết trang rồi."
+            }
+          ]
+        },
+        {
+          "origin": "explain",
+          "def": "giải thích",
+          "pos": "v",
+          "spell": "/ɪkˈspleɪn/",
+          "hint": "Làm cho ai đó hiểu rõ một vấn đề",
+          "contexts": [
+            "Could you _____ this grammar rule one more time, please?",
+            "The teacher used a diagram to _____ how the machine works."
+          ],
+          "sentences": [
+            {
+              "text": "The teacher can explain difficult topics very clearly.",
+              "meaning": "Giáo viên có thể giải thích những chủ đề khó rất rõ ràng."
+            },
+            {
+              "text": "Let me explain why I was late this morning.",
+              "meaning": "Để tôi giải thích lý do sáng nay tôi đến muộn."
+            }
+          ]
+        },
+        {
+          "origin": "diligent",
+          "def": "chăm chỉ, siêng năng",
+          "pos": "adj",
+          "spell": "/ˈdɪl.ɪ.dʒənt/",
+          "hint": "Tính từ chỉ người luôn nỗ lực và làm việc cẩn thận",
+          "contexts": [
+            "Minh is a _____ student who always finishes his homework on time.",
+            "With _____ practice every day, her English improved quickly."
+          ],
+          "sentences": [
+            {
+              "text": "Diligent students usually achieve high scores in exams.",
+              "meaning": "Những học sinh chăm chỉ thường đạt điểm cao trong các kỳ thi."
+            },
+            {
+              "text": "He is very diligent in reviewing his notes after class.",
+              "meaning": "Cậu ấy rất siêng năng ôn lại bài ghi sau giờ học."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "groupTitle": "Nhóm 2: Du lịch & Di chuyển",
+      "items": [
+        {
+          "origin": "luggage",
+          "def": "hành lý",
+          "pos": "n",
+          "spell": "/ˈlʌɡ.ɪdʒ/",
+          "hint": "Vali và túi xách mang theo khi đi xa",
+          "contexts": [
+            "Don't forget to check your _____ before leaving the airport.",
+            "The hotel staff helped us carry our heavy _____ to the room."
+          ],
+          "sentences": [
+            {
+              "text": "Passengers are allowed to bring two pieces of luggage.",
+              "meaning": "Hành khách được phép mang theo hai kiện hành lý."
+            },
+            {
+              "text": "My luggage was delayed on the flight from Hanoi.",
+              "meaning": "Hành lý của tôi bị trễ trên chuyến bay từ Hà Nội."
+            }
+          ]
+        },
+        {
+          "origin": "schedule",
+          "def": "lịch trình, thời gian biểu",
+          "pos": "n",
+          "spell": "/ˈskedʒ.uːl/",
+          "hint": "Kế hoạch các mốc thời gian cho chuyến đi hoặc công việc",
+          "contexts": [
+            "According to the train _____, the next express train leaves at 9:15.",
+            "We have a very busy _____ during our three-day trip to Da Nang."
+          ],
+          "sentences": [
+            {
+              "text": "The flight arrived right on schedule.",
+              "meaning": "Chuyến bay đã hạ cánh đúng lịch trình."
+            },
+            {
+              "text": "I need to check my schedule before booking the tickets.",
+              "meaning": "Tôi cần kiểm tra lịch trình trước khi đặt vé."
+            }
+          ]
+        },
+        {
+          "origin": "explore",
+          "def": "khám phá, thám hiểm",
+          "pos": "v",
+          "spell": "/ɪkˈsplɔːr/",
+          "hint": "Đi đến những nơi mới để tìm hiểu",
+          "contexts": [
+            "We rented bicycles to _____ the old streets and local markets.",
+            "Tourists love to _____ the caves in Phong Nha."
+          ],
+          "sentences": [
+            {
+              "text": "They want to explore every corner of the ancient town.",
+              "meaning": "Họ muốn khám phá mọi ngóc ngách của khu phố cổ."
+            },
+            {
+              "text": "Traveling gives us a chance to explore new cultures.",
+              "meaning": "Du lịch cho chúng ta cơ hội khám phá những nền văn hóa mới."
+            }
+          ]
+        },
+        {
+          "origin": "comfortable",
+          "def": "thoải mái, dễ chịu",
+          "pos": "adj",
+          "spell": "/ˈkʌm.fɚ.tə.bəl/",
+          "hint": "Cảm giác thư thái, không bị gò bó hay đau mỏi",
+          "contexts": [
+            "Wear _____ shoes if you plan to walk around the city all day.",
+            "The seats on the new sleeper bus are surprisingly _____."
+          ],
+          "sentences": [
+            {
+              "text": "This hotel room is clean and very comfortable.",
+              "meaning": "Căn phòng khách sạn này sạch sẽ và rất thoải mái."
+            },
+            {
+              "text": "Make yourself comfortable while we wait for the guide.",
+              "meaning": "Hãy cứ tự nhiên thoải mái trong lúc chúng ta đợi hướng dẫn viên."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

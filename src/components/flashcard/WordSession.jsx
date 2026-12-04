@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { Card, Button, Typography, Flex } from 'antd';
-import { Layers, CheckSquare, ArrowLeft } from 'lucide-react'; 
+import { Layers, CheckSquare, ArrowLeft, BookOpenCheck } from 'lucide-react'; 
 import FlashcardSession from './FlashcardSession';
 import MCSession from './MCSession';
+import WordStudyingSession from './WordStudyingSession';
+import { isWordStudyingModeData } from './studying/wordStudyingUtils';
 
 const { Title, Text } = Typography;
 
@@ -32,12 +34,17 @@ const WordSession = ({ data, onHome, initialNumbers }) => {
         // Use all words directly
         setSessionData(data); 
       }
+    } else if (isWordStudyingModeData(data)) {
+      setSessionData(data);
     }
   }, [data, initialNumbers]);
 
   if (!data) return null;
   if (!sessionData) return null;
 
+  const canUseStudyingMode = isWordStudyingModeData(data);
+
+  if (mode === 'studying') return <WordStudyingSession data={data} onHome={onHome} onBack={() => setMode(null)} />;
   if (mode === 'view') return <FlashcardSession data={sessionData} onHome={onHome} onBack={() => setMode(null)} />;
   if (mode === 'mc') return <MCSession data={sessionData} onHome={onHome} onBack={() => setMode(null)} />; 
 
@@ -52,6 +59,14 @@ const WordSession = ({ data, onHome, initialNumbers }) => {
         <Title level={2} style={{ marginBottom: 40 }}>{sessionData.title}</Title>
         
         <Flex wrap="wrap" gap="large" justify="center">
+          {canUseStudyingMode && (
+            <Card hoverable onClick={() => setMode('studying')} style={{ width: 240, textAlign: 'center' }}>
+              <BookOpenCheck size={48} style={{ marginBottom: 16, color: '#4f46e5' }} />
+              <Title level={4}>Word Studying</Title>
+              <Text type="secondary">Học từng nhóm từ & luyện tập.</Text>
+            </Card>
+          )}
+
           <Card hoverable onClick={() => setMode('view')} style={{ width: 240, textAlign: 'center' }}>
             <Layers size={48} style={{ marginBottom: 16, color: '#1890ff' }} />
             <Title level={4}>Flashcard</Title>

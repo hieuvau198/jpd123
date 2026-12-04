@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Spin, Result, Button } from 'antd';
 import WordSession from '../components/flashcard/WordSession';
+import { flattenWordStudyingToQuestions } from '../components/flashcard/studying/wordStudyingUtils';
 import { getFlashcardById } from '../firebase/flashcardService';
 
 const WordDetail = () => {
@@ -40,6 +41,9 @@ const WordDetail = () => {
             // Spread the original item so components can access phrases/sentences if needed
             ...item 
           }));
+        } else if (res && res.type === 'word-studying-mode' && res.words) {
+          // Flatten grouped words into standard 'questions' so Flashcard & MC also work
+          res.questions = flattenWordStudyingToQuestions(res);
         }
 
         setData(res);

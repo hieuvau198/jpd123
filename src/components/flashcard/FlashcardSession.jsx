@@ -19,7 +19,10 @@ const shuffleArray = (array) => {
 
 const FlashcardSession = ({ data, onBack }) => {
   const isTypeB = useMemo(() => {
-    return data?.type === 'flashcard-b' || (Array.isArray(data?.words) && data.words.length > 0);
+    return (
+      data?.type === 'flashcard-b' ||
+      (data?.type !== 'word-studying-mode' && Array.isArray(data?.words) && data.words.length > 0)
+    );
   }, [data]);
 
   const [selectedTypes, setSelectedTypes] = useState({
