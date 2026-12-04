@@ -12,6 +12,13 @@ dist
 dist-ssr
 *.local
 .env
+src/assets/english-6
+src/assets/english-7
+src/assets/english-8
+src/assets/english-9
+src/assets/english-10
+src/assets/english-11
+src/assets/english-12
 
 # Editor directories and files
 .vscode/*
