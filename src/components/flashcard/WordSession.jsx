@@ -1,10 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Card, Button, Typography, Flex } from 'antd';
-import { Home, Layers, Keyboard, HelpCircle, Grid, SpellCheck, CheckSquare, ArrowLeft } from 'lucide-react'; 
-import MissingLetterSession from './MissingLetterSession';
-import MatchingSession from './MatchingSession'; 
-import TypingSession from './TypingSession';
-import SpellingBeeSession from './SpellingBeeSession';
+import { Layers, CheckSquare, ArrowLeft } from 'lucide-react'; 
 import FlashcardSession from './FlashcardSession';
 import MCSession from './MCSession';
 
@@ -43,10 +39,6 @@ const WordSession = ({ data, onHome, initialNumbers }) => {
   if (!sessionData) return null;
 
   if (mode === 'view') return <FlashcardSession data={sessionData} onHome={onHome} onBack={() => setMode(null)} />;
-  if (mode === 'missing') return <MissingLetterSession data={sessionData} onHome={onHome} onBack={() => setMode(null)} />;
-  if (mode === 'matching') return <MatchingSession data={sessionData} onHome={onHome} onBack={() => setMode(null)} />;
-  if (mode === 'speak') return <TypingSession data={sessionData} onHome={onHome} onBack={() => setMode(null)} />;
-  if (mode === 'spellingbee') return <SpellingBeeSession data={sessionData} onBack={() => setMode(null)} />;
   if (mode === 'mc') return <MCSession data={sessionData} onHome={onHome} onBack={() => setMode(null)} />; 
 
   return (
@@ -64,30 +56,6 @@ const WordSession = ({ data, onHome, initialNumbers }) => {
             <Layers size={48} style={{ marginBottom: 16, color: '#1890ff' }} />
             <Title level={4}>Flashcard</Title>
             <Text type="secondary">View and Listen.</Text>
-          </Card>
-          
-          <Card hoverable onClick={() => setMode('speak')} style={{ width: 240, textAlign: 'center' }}>
-            <Keyboard size={48} style={{ marginBottom: 16, color: '#52c41a' }} />
-            <Title level={4}>Typing</Title>
-            <Text type="secondary">Type the full answer.</Text>
-          </Card>
-
-          <Card hoverable onClick={() => setMode('missing')} style={{ width: 240, textAlign: 'center' }}>
-            <HelpCircle size={48} style={{ marginBottom: 16, color: '#faad14' }} />
-            <Title level={4}>Missing Letter</Title>
-            <Text type="secondary">Fill in the blank.</Text>
-          </Card>
-
-          <Card hoverable onClick={() => setMode('matching')} style={{ width: 240, textAlign: 'center' }}>
-            <Grid size={48} style={{ marginBottom: 16, color: '#722ed1' }} />
-            <Title level={4}>Matching</Title>
-            <Text type="secondary">Pair words & meanings.</Text>
-          </Card>
-
-          <Card hoverable onClick={() => setMode('spellingbee')} style={{ width: 240, textAlign: 'center' }}>
-            <SpellCheck size={48} style={{ marginBottom: 16, color: '#eb2f96' }} />
-            <Title level={4}>Spelling Bee</Title>
-            <Text type="secondary">Listen and spell the word.</Text>
           </Card>
 
           <Card hoverable onClick={() => setMode('mc')} style={{ width: 240, textAlign: 'center' }}>
