@@ -11,6 +11,12 @@ import { BlockMath, InlineMath } from 'react-katex';
 const { Text, Title } = Typography;
 const { Option } = Select;
 
+const compareNaturalById = (a, b) => {
+  const keyA = String(a?.id || a?.title || '');
+  const keyB = String(b?.id || b?.title || '');
+  return keyA.localeCompare(keyB, undefined, { numeric: true, sensitivity: 'base' });
+};
+
 const GenericManager = ({ type, icon, color, uploadText, uploadColor, fetchFn, fetchByTagFn, saveFn, deleteFn }) => {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -37,7 +43,8 @@ const GenericManager = ({ type, icon, color, uploadText, uploadColor, fetchFn, f
     } else {
       result = await fetchFn();
     }
-    setData(result);
+    const sortedResult = [...(result || [])].sort(compareNaturalById);
+    setData(sortedResult);
     setLoading(false);
   };
 
@@ -136,6 +143,7 @@ const GenericManager = ({ type, icon, color, uploadText, uploadColor, fetchFn, f
       title: 'Title',
       dataIndex: 'title',
       key: 'title',
+      sorter: compareNaturalById,
       render: (text, record) => (
         <div style={{ display: 'flex', alignItems: 'center' }}>
           <span style={{ marginRight: 12 }}>{icon}</span>

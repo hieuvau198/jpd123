@@ -10,6 +10,12 @@ import { BlockMath, InlineMath } from 'react-katex';
 const { Text, Title } = Typography;
 const { Option } = Select;
 
+const compareNaturalById = (a, b) => {
+  const keyA = String(a?.id || a?.title || '');
+  const keyB = String(b?.id || b?.title || '');
+  return keyA.localeCompare(keyB, undefined, { numeric: true, sensitivity: 'base' });
+};
+
 const ChemistryManager = ({ icon, color, uploadText, uploadColor, fetchFn, fetchByTagFn, saveFn, deleteFn }) => {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -25,7 +31,8 @@ const ChemistryManager = ({ icon, color, uploadText, uploadColor, fetchFn, fetch
     if (selectedTag === 'none') { setData([]); return; }
     setLoading(true);
     const result = selectedTag !== 'all' ? await fetchByTagFn(selectedTag) : await fetchFn();
-    setData(result);
+    const sortedResult = [...(result || [])].sort(compareNaturalById);
+    setData(sortedResult);
     setLoading(false);
   };
 

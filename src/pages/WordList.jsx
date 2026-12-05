@@ -1,14 +1,46 @@
 // src/pages/WordList.jsx
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Loader2, Layers, Filter } from 'lucide-react';
+import { Loader2, Layers, Filter, ChevronLeft, ChevronRight } from 'lucide-react';
 import { getFlashcardsByTag } from '../firebase/flashcardService';
 import { getUserHistory } from '../firebase/historyService';
 import PracticeCard from '../components/PracticeCard';
 import availableTags from '../data/system/tags.json';
 
+const PAGE_SIZE = 10;
+
+// Remember current page per tag during the session when returning from detail view
+const lastPageByTag = {};
+
+const sortFlashcardsNaturally = (list) =>
+  [...(list || [])].sort((a, b) => {
+    const titleA = String(a?.title || a?.id || '').trim();
+    const titleB = String(b?.title || b?.id || '').trim();
+    const cmp = titleA.localeCompare(titleB, undefined, { numeric: true, sensitivity: 'base' });
+    if (cmp !== 0) return cmp;
+    return String(a?.id || '').localeCompare(String(b?.id || ''), undefined, { numeric: true, sensitivity: 'base' });
+  });
+
+const getPageNumbers = (currentPage, totalPages) => {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+  const pages = [1];
+  const start = Math.max(2, currentPage - 1);
+  const end = Math.min(totalPages - 1, currentPage + 1);
+
+  if (start > 2) pages.push('...');
+  for (let i = start; i <= end; i += 1) {
+    pages.push(i);
+  }
+  if (end < totalPages - 1) pages.push('...');
+  pages.push(totalPages);
+  return pages;
+};
+
 const WordList = () => {
   const [data, setData] = useState([]);
+  const [currentPage, setCurrentPage] = useState(1);
   const [userHistory, setUserHistory] = useState({});
   const [loading, setLoading] = useState(false);
 
@@ -32,27 +64,62 @@ const WordList = () => {
     fetchHistory();
   }, []);
 
-  // 2. Tải danh sách từ vựng theo tag
+  // 2. Tải danh sách từ vựng theo tag (có dùng cache) để sort tự nhiên chính xác toàn bộ danh sách
   useEffect(() => {
+    let cancelled = false;
+
     const fetchWords = async () => {
       if (!selectedTag) {
         setData([]);
+        setCurrentPage(1);
         return;
       }
 
       setLoading(true);
-      const res = await getFlashcardsByTag(selectedTag);
-      // Sắp xếp tự nhiên theo tên hoặc id
-      const sortedRes = [...(res || [])].sort((a, b) => {
-        const textA = a.title || a.id || '';
-        const textB = b.title || b.id || '';
-        return textA.localeCompare(textB, undefined, { numeric: true, sensitivity: 'base' });
-      });
+      const items = await getFlashcardsByTag(selectedTag);
+      if (cancelled) return;
+
+      const sortedRes = sortFlashcardsNaturally(items || []);
+      const totalPages = Math.max(1, Math.ceil(sortedRes.length / PAGE_SIZE));
+      const restoredPage = Math.min(lastPageByTag[selectedTag] || 1, totalPages);
+
       setData(sortedRes);
+      setCurrentPage(restoredPage);
       setLoading(false);
     };
+
     fetchWords();
+
+    return () => {
+      cancelled = true;
+    };
   }, [selectedTag]);
+
+  const handleSelectTag = (tagId) => {
+    if (tagId !== selectedTag) {
+      lastPageByTag[tagId] = 1;
+      setCurrentPage(1);
+    }
+    setSearchParams({ tag: tagId });
+  };
+
+  const totalPages = Math.max(1, Math.ceil(data.length / PAGE_SIZE));
+
+  const paginatedData = useMemo(() => {
+    const startIndex = (currentPage - 1) * PAGE_SIZE;
+    return data.slice(startIndex, startIndex + PAGE_SIZE);
+  }, [data, currentPage]);
+
+  const handlePageChange = (page) => {
+    const clamped = Math.max(1, Math.min(page, totalPages));
+    setCurrentPage(clamped);
+    if (selectedTag) {
+      lastPageByTag[selectedTag] = clamped;
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const pageNumbers = getPageNumbers(currentPage, totalPages);
 
   return (
     <div className="mt-12 min-h-screen p-4 sm:p-8 max-w-7xl mx-auto">
@@ -76,8 +143,8 @@ const WordList = () => {
           {availableTags.map((tag) => (
             <button
               key={tag.id}
-              onClick={() => setSearchParams({ tag: tag.id })}
-              className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all
+              onClick={() => handleSelectTag(tag.id)}
+              className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all cursor-pointer
                 ${selectedTag === tag.id
                   ? 'bg-yellow-400 text-black shadow-lg scale-105'
                   : 'bg-white/10 text-white hover:bg-white/20'}`}
@@ -97,22 +164,69 @@ const WordList = () => {
           Please select a tag above to load flashcards.
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {data.length > 0 ? (
-            data.map((item) => (
-              <PracticeCard
-                key={item.id}
-                practice={item}
-                userProgress={userHistory[item.id]} // Truyền tiến độ của bài tập
-                onClick={() => navigate(`/flashcard/${item.id}${selectedTag ? `?tag=${selectedTag}` : ''}`)}
-              />
-            ))
-          ) : (
-            <div className="col-span-full text-center py-12 text-white/60">
-              No flashcards found for this category.
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {paginatedData.length > 0 ? (
+              paginatedData.map((item) => (
+                <PracticeCard
+                  key={item.id}
+                  practice={item}
+                  userProgress={userHistory[item.id]} // Truyền tiến độ của bài tập
+                  onClick={() => navigate(`/flashcard/${item.id}${selectedTag ? `?tag=${selectedTag}` : ''}`)}
+                />
+              ))
+            ) : (
+              <div className="col-span-full text-center py-12 text-white/60">
+                No flashcards found for this category.
+              </div>
+            )}
+          </div>
+
+          {data.length > 0 && totalPages > 1 && (
+            <div className="mt-8 flex flex-col items-center gap-4">
+              {totalPages > 1 && (
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    onClick={() => handlePageChange(currentPage - 1)}
+                    disabled={currentPage === 1}
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium bg-white/10 text-white hover:bg-white/20 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
+                  >
+                    <ChevronLeft size={16} />
+                    <span>Trước</span>
+                  </button>
+
+                  {pageNumbers.map((page, index) =>
+                    page === '...' ? (
+                      <span key={`ellipsis-${index}`} className="px-2 text-white/60 select-none">
+                        ...
+                      </span>
+                    ) : (
+                      <button
+                        key={page}
+                        onClick={() => handlePageChange(page)}
+                        className={`min-w-9 h-9 px-3 rounded-full text-sm font-medium transition-all cursor-pointer
+                          ${currentPage === page
+                            ? 'bg-yellow-400 text-black font-bold shadow-lg scale-105'
+                            : 'bg-white/10 text-white hover:bg-white/20'}`}
+                      >
+                        {page}
+                      </button>
+                    )
+                  )}
+
+                  <button
+                    onClick={() => handlePageChange(currentPage + 1)}
+                    disabled={currentPage === totalPages}
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium bg-white/10 text-white hover:bg-white/20 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
+                  >
+                    <span>Sau</span>
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+              )}
             </div>
           )}
-        </div>
+        </>
       )}
     </div>
   );

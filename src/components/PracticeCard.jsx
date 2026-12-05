@@ -5,8 +5,12 @@ import SUBJECTS_DATA from '../data/system/subjects.json';
 import TAGS_DATA from '../data/system/tags.json';
 
 const getTagName = (tagId) => {
-  const tag = TAGS_DATA.find(t => t.id === tagId);
-  return tag ? tag.name : tagId;
+  const exactTag = TAGS_DATA.find(t => t.id === tagId);
+  if (exactTag) return exactTag.name;
+  const aliasTag = TAGS_DATA.find(
+    t => Array.isArray(t.values) && t.values.includes(tagId)
+  );
+  return aliasTag ? aliasTag.name : tagId;
 };
 
 const getSubjectName = (subjectId) => {

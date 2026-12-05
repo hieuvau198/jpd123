@@ -1,6 +1,18 @@
 // src/firebase/flashcardService.js
 import { db } from './firebase-config';
-import { collection, getDocs, doc, setDoc, deleteDoc, getDoc, query, where } from 'firebase/firestore';
+import {
+  collection,
+  getDocs,
+  doc,
+  setDoc,
+  deleteDoc,
+  getDoc,
+  query,
+  where,
+  limit,
+  startAfter
+} from 'firebase/firestore';
+import tagsData from '../data/system/tags.json';
 
 const COLLECTION_NAME = 'flashcards';
 
@@ -9,6 +21,7 @@ const COLLECTION_NAME = 'flashcards';
 const cache = {
   all: null,
   byTag: {},
+  byTagPaginated: {},
   byId: {}
 };
 
@@ -16,7 +29,56 @@ const cache = {
 export const clearFlashcardCache = () => {
   cache.all = null;
   cache.byTag = {};
+  cache.byTagPaginated = {};
   cache.byId = {};
+};
+
+const normalizeTag = (val) => (typeof val === 'string' ? val.trim().toLowerCase() : '');
+
+const findTagConfig = (tagId) => {
+  const normalized = normalizeTag(tagId);
+  if (!normalized) return null;
+
+  return (
+    tagsData.find((t) => normalizeTag(t.id) === normalized) ||
+    tagsData.find((t) =>
+      [...(t.values || []), ...(t.aliases || [])].some((v) => normalizeTag(v) === normalized)
+    ) ||
+    null
+  );
+};
+
+/**
+ * Resolves a tag ID into all accepted tag values defined in data/system/tags.json.
+ */
+export const resolveWordTagValues = (tagId) => {
+  if (!tagId) return [];
+  const tagConfig = findTagConfig(tagId);
+  if (!tagConfig) return [tagId];
+
+  const configured = [
+    ...(Array.isArray(tagConfig.values) ? tagConfig.values : []),
+    ...(Array.isArray(tagConfig.aliases) ? tagConfig.aliases : []),
+    tagConfig.id
+  ];
+
+  const uniqueValues = Array.from(
+    new Set(configured.filter((v) => typeof v === 'string' && v.trim() !== ''))
+  );
+
+  return uniqueValues.length > 0 ? uniqueValues : [tagId];
+};
+
+const getCanonicalTagKey = (tagId) => {
+  const tagConfig = findTagConfig(tagId);
+  return tagConfig ? tagConfig.id : tagId;
+};
+
+const buildTagWhereConstraint = (tagValues) => {
+  if (tagValues.length === 1) {
+    return where('tags', 'array-contains', tagValues[0]);
+  }
+  return where('tags', 'array-contains-any', tagValues.slice(0, 30));
 };
 
 export const getAllFlashcards = async () => {
@@ -25,12 +87,12 @@ export const getAllFlashcards = async () => {
   try {
     const querySnapshot = await getDocs(collection(db, COLLECTION_NAME));
     const flashcards = [];
-    querySnapshot.forEach((doc) => {
-      const data = { type: 'flashcard', ...doc.data(), id: doc.id };
+    querySnapshot.forEach((d) => {
+      const data = { type: 'flashcard', ...d.data(), id: d.id };
       flashcards.push(data);
-      cache.byId[doc.id] = data; // Also cache individual items for quick lookup
+      cache.byId[d.id] = data; // Also cache individual items for quick lookup
     });
-    
+
     cache.all = flashcards; // Save to cache
     return flashcards;
   } catch (error) {
@@ -40,23 +102,155 @@ export const getAllFlashcards = async () => {
 };
 
 export const getFlashcardsByTag = async (tag) => {
-  if (cache.byTag[tag]) return cache.byTag[tag]; // Return cached list for this tag if available
+  const tagValues = resolveWordTagValues(tag);
+  if (tagValues.length === 0) return [];
+
+  const cacheKey = getCanonicalTagKey(tag);
+  if (cache.byTag[cacheKey]) return cache.byTag[cacheKey]; // Return cached list for this tag if available
 
   try {
-    const q = query(collection(db, COLLECTION_NAME), where('tags', 'array-contains', tag));
+    const q = query(collection(db, COLLECTION_NAME), buildTagWhereConstraint(tagValues));
     const querySnapshot = await getDocs(q);
     const flashcards = [];
-    querySnapshot.forEach((doc) => {
-      const data = { type: 'flashcard', ...doc.data(), id: doc.id };
+    const seenIds = new Set();
+
+    querySnapshot.forEach((d) => {
+      if (seenIds.has(d.id)) return;
+      seenIds.add(d.id);
+      const data = { type: 'flashcard', ...d.data(), id: d.id };
       flashcards.push(data);
-      cache.byId[doc.id] = data; // Also cache individual items so Detail page loads instantly
+      cache.byId[d.id] = data; // Also cache individual items so Detail page loads instantly
     });
-    
-    cache.byTag[tag] = flashcards; // Save to cache
+
+    cache.byTag[cacheKey] = flashcards; // Save to cache
     return flashcards;
   } catch (error) {
     console.error(`Error fetching flashcards for tag ${tag}:`, error);
     return [];
+  }
+};
+
+/**
+ * Fetches the initial batch (default max 10) of flashcards for a tag,
+ * matching any value configured in tags.json, with in-memory caching.
+ */
+export const getFlashcardsByTagPaginated = async (tag, initialLimit = 10) => {
+  const tagValues = resolveWordTagValues(tag);
+  if (tagValues.length === 0) return { items: [], hasMore: false };
+
+  const cacheKey = getCanonicalTagKey(tag);
+  if (cache.byTagPaginated[cacheKey]) {
+    const cached = cache.byTagPaginated[cacheKey];
+    return { items: cached.items, hasMore: cached.hasMore };
+  }
+
+  try {
+    // Peek 1 extra document to know accurately whether more data exists without an extra query
+    const q = query(
+      collection(db, COLLECTION_NAME),
+      buildTagWhereConstraint(tagValues),
+      limit(initialLimit + 1)
+    );
+    const querySnapshot = await getDocs(q);
+    const docs = querySnapshot.docs;
+
+    const hasMore = docs.length > initialLimit;
+    const visibleDocs = hasMore ? docs.slice(0, initialLimit) : docs;
+    const bufferedDoc = hasMore ? docs[initialLimit] : null;
+    const lastDoc = docs.length > 0 ? docs[docs.length - 1] : null;
+
+    const items = visibleDocs.map((d) => {
+      const data = { type: 'flashcard', ...d.data(), id: d.id };
+      cache.byId[d.id] = data;
+      return data;
+    });
+
+    if (bufferedDoc) {
+      const bufferedData = { type: 'flashcard', ...bufferedDoc.data(), id: bufferedDoc.id };
+      cache.byId[bufferedDoc.id] = bufferedData;
+    }
+
+    cache.byTagPaginated[cacheKey] = {
+      items,
+      lastDoc,
+      bufferedDoc,
+      hasMore
+    };
+
+    return { items, hasMore };
+  } catch (error) {
+    console.error(`Error fetching paginated flashcards for tag ${tag}:`, error);
+    return { items: [], hasMore: false };
+  }
+};
+
+/**
+ * Loads the next batch (default max 20) of flashcards for a tag and appends to cache.
+ */
+export const loadMoreFlashcardsByTag = async (tag, batchSize = 20) => {
+  const tagValues = resolveWordTagValues(tag);
+  if (tagValues.length === 0) return { items: [], hasMore: false, newlyLoadedCount: 0 };
+
+  const cacheKey = getCanonicalTagKey(tag);
+  const entry = cache.byTagPaginated[cacheKey];
+
+  if (!entry) {
+    const initial = await getFlashcardsByTagPaginated(tag, batchSize);
+    return { ...initial, newlyLoadedCount: initial.items.length };
+  }
+
+  if (!entry.hasMore) {
+    return { items: entry.items, hasMore: false, newlyLoadedCount: 0 };
+  }
+
+  try {
+    // If we already have 1 peeked document buffered, fetch batchSize docs so combined max is batchSize + 1 (1 extra peek)
+    const queryLimit = entry.bufferedDoc ? batchSize : batchSize + 1;
+    const constraints = [buildTagWhereConstraint(tagValues)];
+    if (entry.lastDoc) {
+      constraints.push(startAfter(entry.lastDoc));
+    }
+    constraints.push(limit(queryLimit));
+
+    const q = query(collection(db, COLLECTION_NAME), ...constraints);
+    const querySnapshot = await getDocs(q);
+    const fetchedDocs = querySnapshot.docs;
+
+    const combinedDocs = entry.bufferedDoc ? [entry.bufferedDoc, ...fetchedDocs] : fetchedDocs;
+    const hasMore = combinedDocs.length > batchSize;
+    const visibleNewDocs = hasMore ? combinedDocs.slice(0, batchSize) : combinedDocs;
+    const nextBufferedDoc = hasMore ? combinedDocs[batchSize] : null;
+    const nextLastDoc = fetchedDocs.length > 0 ? fetchedDocs[fetchedDocs.length - 1] : entry.lastDoc;
+
+    const existingIds = new Set(entry.items.map((item) => item.id));
+    const newItems = [];
+
+    visibleNewDocs.forEach((d) => {
+      const data = { type: 'flashcard', ...d.data(), id: d.id };
+      cache.byId[d.id] = data;
+      if (!existingIds.has(d.id)) {
+        existingIds.add(d.id);
+        newItems.push(data);
+      }
+    });
+
+    if (nextBufferedDoc) {
+      const bufferedData = { type: 'flashcard', ...nextBufferedDoc.data(), id: nextBufferedDoc.id };
+      cache.byId[nextBufferedDoc.id] = bufferedData;
+    }
+
+    const updatedItems = [...entry.items, ...newItems];
+    cache.byTagPaginated[cacheKey] = {
+      items: updatedItems,
+      lastDoc: nextLastDoc,
+      bufferedDoc: nextBufferedDoc,
+      hasMore
+    };
+
+    return { items: updatedItems, hasMore, newlyLoadedCount: newItems.length };
+  } catch (error) {
+    console.error(`Error loading more flashcards for tag ${tag}:`, error);
+    return { items: entry.items, hasMore: entry.hasMore, newlyLoadedCount: 0 };
   }
 };
 

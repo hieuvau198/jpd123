@@ -1,70 +1,87 @@
 [
   {
     "id": "english-kids",
-    "name": "Kids"
+    "name": "Kids",
+    "values": ["english-kids", "kids", "Kids"]
   },
   {
     "id": "english-core",
-    "name": "Core"
+    "name": "Core",
+    "values": ["english-core", "core", "Core"]
   },
   {
     "id": "english-advance",
-    "name": "Advance"
+    "name": "Advance",
+    "values": ["english-advance", "advance", "Advance"]
   },
   {
     "id": "english-set",
-    "name": "Set"
+    "name": "Set",
+    "values": ["english-set", "set", "Set"]
   },
   {
     "id": "english-4",
-    "name": "English 4"
+    "name": "English 4",
+    "values": ["english-4", "English 4"]
   },
   {
     "id": "english-5",
-    "name": "English 5"
+    "name": "English 5",
+    "values": ["english-5", "English 5"]
   },
   {
     "id": "english-6",
-    "name": "English 6"
+    "name": "English 6",
+    "values": ["english-6", "English 6"]
   },
   {
     "id": "english-7",
-    "name": "English 7"
+    "name": "English 7",
+    "values": ["english-7", "English 7"]
   },
   {
     "id": "english-8",
-    "name": "English 8"
+    "name": "English 8",
+    "values": ["english-8", "English 8"]
   },
   {
     "id": "english-9",
-    "name": "English 9"
+    "name": "English 9",
+    "values": ["english-9", "English 9"]
   },
   {
     "id": "thpt",
-    "name": "THPT"
+    "name": "THPT",
+    "values": ["thpt", "THPT", "english-thpt"]
   },
   {
     "id": "A1",
-    "name": "A1"
+    "name": "A1",
+    "values": ["a1", "A1", "english-a1"]
   },
   {
     "id": "english-a2",
-    "name": "A2"
+    "name": "A2",
+    "values": ["a2", "A2", "english-a2"]
   },
   {
     "id": "english-b1",
-    "name": "B1"
+    "name": "B1",
+    "values": ["b1", "B1", "english-b1"]
   },
   {
     "id": "english-b2",
-    "name": "B2"
+    "name": "B2",
+    "values": ["b2", "B2", "english-b2"]
   },
   {
     "id": "english-c1",
-    "name": "C1"
+    "name": "C1",
+    "values": ["c1", "C1", "english-c1"]
   },
   {
     "id": "english-family",
-    "name": "Family"
+    "name": "Family",
+    "values": ["english-family", "family", "Family"]
   }
 ]

@@ -24,6 +24,7 @@ src/assets/english-a2
 src/assets/english-b1
 src/assets/english-b2
 src/assets/word-list
+src/assets/documents
 
 # Editor directories and files
 .vscode/*

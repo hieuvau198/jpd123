@@ -8,6 +8,12 @@ const { Text } = Typography;
 const { Option } = Select;
 const { TextArea } = Input;
 
+const compareNaturalById = (a, b) => {
+  const keyA = String(a?.id || a?.title || '');
+  const keyB = String(b?.id || b?.title || '');
+  return keyA.localeCompare(keyB, undefined, { numeric: true, sensitivity: 'base' });
+};
+
 const FlashcardManager = ({ icon, color, uploadText, uploadColor }) => {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -37,7 +43,8 @@ const FlashcardManager = ({ icon, color, uploadText, uploadColor }) => {
     } else {
       result = await getFlashcardsByTag(selectedTag);
     }
-    setData(result);
+    const sortedResult = [...(result || [])].sort(compareNaturalById);
+    setData(sortedResult);
     setLoading(false);
   };
 
@@ -147,6 +154,7 @@ const FlashcardManager = ({ icon, color, uploadText, uploadColor }) => {
       title: 'Title',
       dataIndex: 'title',
       key: 'title',
+      sorter: compareNaturalById,
       render: (text, record) => (
         <div style={{ display: 'flex', alignItems: 'center' }}>
           <span style={{ marginRight: 12 }}>{icon}</span>
