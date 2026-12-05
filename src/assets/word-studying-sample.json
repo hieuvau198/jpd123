@@ -5,178 +5,178 @@
   "tags": ["A1"],
   "words": [
     {
-      "groupTitle": "Nhóm 1: Học tập & Trường học",
+      "groupTitle": "Nhóm 1: Sở thích vận động & Thiên nhiên",
       "items": [
         {
-          "origin": "library",
-          "def": "thư viện",
+          "origin": "gardening",
+          "def": "làm vườn",
           "pos": "n",
-          "spell": "/ˈlaɪ.brer.i/",
-          "hint": "Nơi lưu giữ rất nhiều sách để đọc và mượn",
+          "spell": "/ˈɡɑː.dən.ɪŋ/",
+          "hint": "Hoạt động trồng hoa, gieo hạt, tưới cây ngoài vườn",
           "contexts": [
-            "She goes to the _____ every afternoon to borrow books and study quietly.",
-            "Our school _____ has more than five thousand books."
+            "Mỗi cuối tuần, ông nội và bé Minh rất thích _____ cùng nhau để chăm sóc mấy luống hoa hồng.",
+            "Every weekend, Grandpa and Minh enjoy _____ together to care for the rose beds."
           ],
           "sentences": [
             {
-              "text": "I spent two hours reading in the library.",
-              "meaning": "Tôi đã dành hai tiếng đọc sách ở thư viện."
+              "text": "Gardening helps children learn how plants grow from tiny seeds.",
+              "meaning": "Làm vườn giúp trẻ nhỏ hiểu cách cây cối lớn lên từ những hạt giống bé xíu."
             },
             {
-              "text": "The new library opens at 8 a.m. every day.",
-              "meaning": "Thư viện mới mở cửa lúc 8 giờ sáng mỗi ngày."
+              "text": "Spending an hour on gardening brings fresh air and relaxation.",
+              "meaning": "Dành một tiếng làm vườn mang lại không khí trong lành và sự thư thái."
             }
           ]
         },
         {
-          "origin": "notebook",
-          "def": "quyển vở, sổ ghi chép",
+          "origin": "horse riding",
+          "def": "cưỡi ngựa",
           "pos": "n",
-          "spell": "/ˈnoʊt.bʊk/",
-          "hint": "Vật dụng dùng để ghi bài trên lớp",
+          "spell": "/ˈhɔːs ˌraɪ.dɪŋ/",
+          "hint": "Môn thể thao và sở thích ngồi trên lưng ngựa điều khiển ngựa chạy",
           "contexts": [
-            "Please write all the new vocabulary words in your _____.",
-            "He forgot his _____ at home and had to borrow a sheet of paper."
+            "Chị Trang tham gia câu lạc bộ ngoại ô mỗi sáng Chủ nhật để học _____ trên bãi cỏ rộng.",
+            "Trang visits a countryside club every Sunday morning to learn _____ across the green field."
           ],
           "sentences": [
             {
-              "text": "She carries a small notebook in her bag to write down ideas.",
-              "meaning": "Cô ấy mang theo một cuốn sổ nhỏ trong túi để ghi lại ý tưởng."
+              "text": "Horse riding is an exciting hobby that builds balance and confidence.",
+              "meaning": "Cưỡi ngựa là một sở thích thú vị giúp rèn khả năng giữ thăng bằng và sự tự tin."
             },
             {
-              "text": "My math notebook is almost full.",
-              "meaning": "Quyển vở toán của tôi gần hết trang rồi."
+              "text": "Riders always wear helmets and boots during horse riding lessons.",
+              "meaning": "Người cưỡi luôn đội mũ bảo hiểm và đi ủng trong các buổi học cưỡi ngựa."
             }
           ]
         },
         {
-          "origin": "explain",
-          "def": "giải thích",
-          "pos": "v",
-          "spell": "/ɪkˈspleɪn/",
-          "hint": "Làm cho ai đó hiểu rõ một vấn đề",
+          "origin": "jogging",
+          "def": "chạy bộ",
+          "pos": "n",
+          "spell": "/ˈdʒɒɡ.ɪŋ/",
+          "hint": "Chạy với tốc độ chậm rãi, đều đặn quanh công viên để rèn sức khỏe",
           "contexts": [
-            "Could you _____ this grammar rule one more time, please?",
-            "The teacher used a diagram to _____ how the machine works."
+            "Lúc 6 giờ sáng, nhiều người dân quanh hồ bắt đầu _____ nhẹ nhàng để khởi động ngày mới.",
+            "At 6 a.m., many local residents go _____ around the lake to start the day."
           ],
           "sentences": [
             {
-              "text": "The teacher can explain difficult topics very clearly.",
-              "meaning": "Giáo viên có thể giải thích những chủ đề khó rất rõ ràng."
+              "text": "Daily jogging is a simple hobby that requires only good trainers.",
+              "meaning": "Chạy bộ hằng ngày là một sở thích đơn giản chỉ cần một đôi giày tốt."
             },
             {
-              "text": "Let me explain why I was late this morning.",
-              "meaning": "Để tôi giải thích lý do sáng nay tôi đến muộn."
+              "text": "Two classmates met while jogging in the park before school.",
+              "meaning": "Hai bạn cùng lớp tình cờ gặp nhau khi chạy bộ trong công viên trước giờ học."
             }
           ]
         },
         {
-          "origin": "diligent",
-          "def": "chăm chỉ, siêng năng",
-          "pos": "adj",
-          "spell": "/ˈdɪl.ɪ.dʒənt/",
-          "hint": "Tính từ chỉ người luôn nỗ lực và làm việc cẩn thận",
+          "origin": "yoga",
+          "def": "yoga",
+          "pos": "n",
+          "spell": "/ˈjəʊ.ɡə/",
+          "hint": "Bộ môn luyện thở và kéo giãn cơ thể giúp tĩnh tâm và dẻo dai",
           "contexts": [
-            "Minh is a _____ student who always finishes his homework on time.",
-            "With _____ practice every day, her English improved quickly."
+            "Cô Hạnh trải thảm trên ban công tập _____ 30 phút mỗi chiều để thư giãn tinh thần.",
+            "Ms. Hanh rolls out a mat on the balcony to practise _____ for thirty minutes each afternoon."
           ],
           "sentences": [
             {
-              "text": "Diligent students usually achieve high scores in exams.",
-              "meaning": "Những học sinh chăm chỉ thường đạt điểm cao trong các kỳ thi."
+              "text": "Practising yoga improves flexibility and calms the mind.",
+              "meaning": "Tập yoga giúp tăng độ dẻo dai và làm dịu tâm trí."
             },
             {
-              "text": "He is very diligent in reviewing his notes after class.",
-              "meaning": "Cậu ấy rất siêng năng ôn lại bài ghi sau giờ học."
+              "text": "The community hall offers free yoga classes on Tuesday evenings.",
+              "meaning": "Nhà văn hóa mở lớp yoga miễn phí vào các tối thứ Ba."
             }
           ]
         }
       ]
     },
     {
-      "groupTitle": "Nhóm 2: Du lịch & Di chuyển",
+      "groupTitle": "Nhóm 2: Làm đồ thủ công & Mô hình",
       "items": [
         {
-          "origin": "luggage",
-          "def": "hành lý",
+          "origin": "making models",
+          "def": "làm mô hình",
           "pos": "n",
-          "spell": "/ˈlʌɡ.ɪdʒ/",
-          "hint": "Vali và túi xách mang theo khi đi xa",
+          "spell": "/ˌmeɪ.kɪŋ ˈmɒd.əlz/",
+          "hint": "Sở thích lắp ghép máy bay, tàu thủy, nhà cửa thu nhỏ bằng gỗ, nhựa hoặc giấy",
           "contexts": [
-            "Don't forget to check your _____ before leaving the airport.",
-            "The hotel staff helped us carry our heavy _____ to the room."
+            "Trên kệ sách của Khánh xếp đầy máy bay gỗ nhỏ xíu vì sở thích lớn nhất của cậu là _____.",
+            "Khanh's bookshelf is packed with tiny wooden planes because his favourite hobby is _____."
           ],
           "sentences": [
             {
-              "text": "Passengers are allowed to bring two pieces of luggage.",
-              "meaning": "Hành khách được phép mang theo hai kiện hành lý."
+              "text": "Making models develops steady hands and careful attention to detail.",
+              "meaning": "Làm mô hình rèn đôi tay khéo léo và sự tỉ mỉ đến từng chi tiết."
             },
             {
-              "text": "My luggage was delayed on the flight from Hanoi.",
-              "meaning": "Hành lý của tôi bị trễ trên chuyến bay từ Hà Nội."
+              "text": "The boys spent all Sunday afternoon making models of famous bridges.",
+              "meaning": "Mấy bạn nam dành cả chiều Chủ nhật để làm mô hình những cây cầu nổi tiếng."
             }
           ]
         },
         {
-          "origin": "schedule",
-          "def": "lịch trình, thời gian biểu",
+          "origin": "dollhouse",
+          "def": "nhà búp bê",
           "pos": "n",
-          "spell": "/ˈskedʒ.uːl/",
-          "hint": "Kế hoạch các mốc thời gian cho chuyến đi hoặc công việc",
+          "spell": "/ˈdɒl.haʊs/",
+          "hint": "Ngôi nhà tí hon có đầy đủ bàn ghế, giường tủ nhỏ cho búp bê",
           "contexts": [
-            "According to the train _____, the next express train leaves at 9:15.",
-            "We have a very busy _____ during our three-day trip to Da Nang."
+            "Nhân dịp sinh nhật, Thảo tự tay trang trí một ngôi _____ hai tầng bằng giấy bìa có đủ bàn ghế tí hon.",
+            "For her birthday project, Thao built a two-storey _____ complete with tiny tables and chairs."
           ],
           "sentences": [
             {
-              "text": "The flight arrived right on schedule.",
-              "meaning": "Chuyến bay đã hạ cánh đúng lịch trình."
+              "text": "Building a dollhouse from recycled materials is creative and affordable.",
+              "meaning": "Làm nhà búp bê từ vật liệu tái chế vừa sáng tạo vừa tiết kiệm."
             },
             {
-              "text": "I need to check my schedule before booking the tickets.",
-              "meaning": "Tôi cần kiểm tra lịch trình trước khi đặt vé."
+              "text": "Every room in the miniature dollhouse has colourful wallpaper.",
+              "meaning": "Mọi căn phòng trong ngôi nhà búp bê thu nhỏ đều có giấy dán tường rực rỡ."
             }
           ]
         },
         {
-          "origin": "explore",
-          "def": "khám phá, thám hiểm",
-          "pos": "v",
-          "spell": "/ɪkˈsplɔːr/",
-          "hint": "Đi đến những nơi mới để tìm hiểu",
+          "origin": "cardboard",
+          "def": "bìa cứng",
+          "pos": "n",
+          "spell": "/ˈkɑːd.bɔːd/",
+          "hint": "Loại giấy dày, cứng thường làm thùng đựng hàng và dùng làm mô hình thủ công",
           "contexts": [
-            "We rented bicycles to _____ the old streets and local markets.",
-            "Tourists love to _____ the caves in Phong Nha."
+            "Nhóm mỹ thuật cắt các tấm _____ dày từ hộp bánh cũ để dựng tường và mái cho lâu đài mô hình.",
+            "The art club cut thick _____ from old boxes to build walls and roofs for their model castle."
           ],
           "sentences": [
             {
-              "text": "They want to explore every corner of the ancient town.",
-              "meaning": "Họ muốn khám phá mọi ngóc ngách của khu phố cổ."
+              "text": "Sturdy cardboard is easy to cut, fold, and paint.",
+              "meaning": "Bìa các-tông cứng rất dễ cắt, gấp và tô màu."
             },
             {
-              "text": "Traveling gives us a chance to explore new cultures.",
-              "meaning": "Du lịch cho chúng ta cơ hội khám phá những nền văn hóa mới."
+              "text": "Students turned clean cardboard sheets into colourful bookends.",
+              "meaning": "Học sinh biến những tấm bìa cứng sạch thành giá chặn sách nhiều màu."
             }
           ]
         },
         {
-          "origin": "comfortable",
-          "def": "thoải mái, dễ chịu",
-          "pos": "adj",
-          "spell": "/ˈkʌm.fɚ.tə.bəl/",
-          "hint": "Cảm giác thư thái, không bị gò bó hay đau mỏi",
+          "origin": "glue",
+          "def": "keo dán",
+          "pos": "n",
+          "spell": "/ɡluː/",
+          "hint": "Chất dính dùng để gắn chặt giấy, gỗ hoặc nhựa lại với nhau",
           "contexts": [
-            "Wear _____ shoes if you plan to walk around the city all day.",
-            "The seats on the new sleeper bus are surprisingly _____."
+            "An bôi một lớp _____ mỏng lên mép giấy để gắn chặt các ô cửa sổ vào ngôi nhà mô hình.",
+            "An spread a thin layer of _____ along the paper edge to attach the windows firmly."
           ],
           "sentences": [
             {
-              "text": "This hotel room is clean and very comfortable.",
-              "meaning": "Căn phòng khách sạn này sạch sẽ và rất thoải mái."
+              "text": "Wait a few minutes for the glue to dry completely.",
+              "meaning": "Hãy đợi vài phút để keo dán khô hẳn."
             },
             {
-              "text": "Make yourself comfortable while we wait for the guide.",
-              "meaning": "Hãy cứ tự nhiên thoải mái trong lúc chúng ta đợi hướng dẫn viên."
+              "text": "Every craft kit includes scissors, coloured paper, and strong glue.",
+              "meaning": "Mỗi bộ dụng cụ thủ công đều có kéo, giấy màu và keo dán chắc."
             }
           ]
         }

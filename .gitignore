@@ -19,6 +19,11 @@ src/assets/english-9
 src/assets/english-10
 src/assets/english-11
 src/assets/english-12
+src/assets/english-a1
+src/assets/english-a2
+src/assets/english-b1
+src/assets/english-b2
+src/assets/word-list
 
 # Editor directories and files
 .vscode/*
