@@ -317,7 +317,9 @@ const StudentScheduleModal = ({ visible, onClose, student }) => {
             onChange={(v) => setSelectedDefaultSlotId(v)}
             options={defaultSlots.map((ds) => ({
               value: ds.id,
-              label: `Thứ ${ds.dayOfWeek === 8 ? 'CN' : ds.dayOfWeek}: ${ds.startTime} - ${ds.endTime}`,
+              label: ds.title && ds.title !== `${ds.startTime} - ${ds.endTime}`
+                ? `${ds.startTime} - ${ds.endTime} (${ds.title})`
+                : `${ds.startTime} - ${ds.endTime}`,
             }))}
           />
           <Button type="primary" icon={<Plus size={16} />} onClick={handleAddSlot}>

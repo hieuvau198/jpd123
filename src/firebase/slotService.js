@@ -17,6 +17,8 @@ import {
 
 const DEFAULT_SLOTS_COLLECTION = 'default_slots';
 const SLOTS_COLLECTION = 'slots';
+const FIRESTORE_BATCH_LIMIT = 450;
+const FIRESTORE_IN_LIMIT = 30;
 
 // In-memory cache
 const cache = {
@@ -43,11 +45,8 @@ export const getAllDefaultSlots = async (forceRefresh = false) => {
     snapshot.forEach((d) => {
       items.push({ id: d.id, ...d.data() });
     });
-    // Sắp xếp theo thứ trong tuần và giờ bắt đầu
-    items.sort((a, b) => {
-      if (a.dayOfWeek !== b.dayOfWeek) return (a.dayOfWeek || 0) - (b.dayOfWeek || 0);
-      return (a.startTime || '').localeCompare(b.startTime || '');
-    });
+    // Sắp xếp theo giờ bắt đầu trong ngày
+    items.sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
     cache.defaultSlots = items;
     return items;
   } catch (error) {
@@ -59,10 +58,9 @@ export const getAllDefaultSlots = async (forceRefresh = false) => {
 export const saveDefaultSlot = async (data) => {
   try {
     const payload = {
-      dayOfWeek: Number(data.dayOfWeek), // 2 = Thứ 2, 3 = Thứ 3, ..., 8 = Chủ Nhật
-      startTime: data.startTime,         // e.g. "17:30"
-      endTime: data.endTime,             // e.g. "19:00"
-      title: data.title || '',
+      startTime: data.startTime, // e.g. "17:30"
+      endTime: data.endTime,     // e.g. "19:00"
+      title: data.title?.trim() || `${data.startTime} - ${data.endTime}`,
       updatedAt: serverTimestamp(),
     };
 
@@ -80,20 +78,66 @@ export const saveDefaultSlot = async (data) => {
   }
 };
 
-export const deleteDefaultSlot = async (id) => {
+export const deleteDefaultSlots = async (ids) => {
+  const uniqueIds = [...new Set((ids || []).filter(Boolean))];
+  if (uniqueIds.length === 0) return { success: true, deletedCount: 0 };
+
   try {
-    await deleteDoc(doc(db, DEFAULT_SLOTS_COLLECTION, id));
+    const operations = [];
+
+    // 1. Xóa các default_slots được chọn
+    uniqueIds.forEach((id) => {
+      operations.push((batch) => batch.delete(doc(db, DEFAULT_SLOTS_COLLECTION, id)));
+    });
+
+    // 2. Xóa toàn bộ dữ liệu slots của học sinh gắn với các defaultSlotId này
+    for (let i = 0; i < uniqueIds.length; i += FIRESTORE_IN_LIMIT) {
+      const idChunk = uniqueIds.slice(i, i + FIRESTORE_IN_LIMIT);
+      const q = query(collection(db, SLOTS_COLLECTION), where('defaultSlotId', 'in', idChunk));
+      const slotsSnap = await getDocs(q);
+      slotsSnap.forEach((slotDoc) => {
+        operations.push((batch) => batch.delete(slotDoc.ref));
+      });
+    }
+
+    for (let i = 0; i < operations.length; i += FIRESTORE_BATCH_LIMIT) {
+      const batch = writeBatch(db);
+      operations.slice(i, i + FIRESTORE_BATCH_LIMIT).forEach((op) => op(batch));
+      await batch.commit();
+    }
+
     clearSlotCache();
-    return true;
+    return { success: true, deletedCount: uniqueIds.length };
   } catch (error) {
-    console.error('Lỗi khi xóa default_slot:', error);
+    console.error('Lỗi khi xóa default_slots:', error);
     throw error;
   }
+};
+
+export const deleteDefaultSlot = async (id) => {
+  await deleteDefaultSlots([id]);
+  return true;
 };
 
 /* =========================================================================
    2. SLOTS (Lịch học của học sinh: defaultSlotId, studentId, studentName, date, status)
    ========================================================================= */
+
+export const getAllSlots = async (forceRefresh = false) => {
+  if (!forceRefresh && cache.allSlots) return cache.allSlots;
+  try {
+    const snapshot = await getDocs(collection(db, SLOTS_COLLECTION));
+    const items = [];
+    snapshot.forEach((d) => {
+      items.push({ id: d.id, ...d.data() });
+    });
+    cache.allSlots = items;
+    return items;
+  } catch (error) {
+    console.error('Lỗi khi lấy tất cả slots:', error);
+    return [];
+  }
+};
 
 export const getSlotsByStudentId = async (studentId, forceRefresh = false) => {
   if (!forceRefresh && cache.slotsByStudent[studentId]) {

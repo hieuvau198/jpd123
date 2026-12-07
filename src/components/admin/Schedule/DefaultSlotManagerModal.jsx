@@ -35,11 +35,12 @@ const DefaultSlotManagerModal = ({ visible, onClose, onUpdated }) => {
 
   const handleCreate = async (values) => {
     try {
+      const startTime = values.timeRange[0].format('HH:mm');
+      const endTime = values.timeRange[1].format('HH:mm');
       const payload = {
-        dayOfWeek: values.dayOfWeek,
-        startTime: values.timeRange[0].format('HH:mm'),
-        endTime: values.timeRange[1].format('HH:mm'),
-        title: `Thứ ${values.dayOfWeek === 8 ? 'CN' : values.dayOfWeek} (${values.timeRange[0].format('HH:mm')} - ${values.timeRange[1].format('HH:mm')})`
+        startTime,
+        endTime,
+        title: `${startTime} - ${endTime}`,
       };
       await saveDefaultSlot(payload);
       message.success('Đã thêm ca học mặc định!');
@@ -64,21 +65,22 @@ const DefaultSlotManagerModal = ({ visible, onClose, onUpdated }) => {
 
   const columns = [
     {
-      title: 'Thứ',
-      dataIndex: 'dayOfWeek',
-      render: (day) => DAYS_OF_WEEK.find((d) => d.value === day)?.label || `Thứ ${day}`,
-    },
-    {
-      title: 'Thời gian',
+      title: 'Khung giờ',
       key: 'time',
       render: (_, r) => `${r.startTime} - ${r.endTime}`,
+    },
+    {
+      title: 'Tên ca',
+      dataIndex: 'title',
+      key: 'title',
+      render: (t, r) => t || `${r.startTime} - ${r.endTime}`,
     },
     {
       title: 'Thao tác',
       key: 'action',
       width: 80,
       render: (_, r) => (
-        <Popconfirm title="Xác nhận xóa ca này?" onConfirm={() => handleDelete(r.id)} okText="Xóa" cancelText="Hủy">
+        <Popconfirm title="Xác nhận xóa ca này? Dữ liệu học sinh gắn với ca này cũng sẽ bị xóa." onConfirm={() => handleDelete(r.id)} okText="Xóa" cancelText="Hủy">
           <Button type="text" danger icon={<Trash2 size={16} />} />
         </Popconfirm>
       ),
@@ -100,9 +102,6 @@ const DefaultSlotManagerModal = ({ visible, onClose, onUpdated }) => {
       centered
     >
       <Form form={form} layout="inline" onFinish={handleCreate} className="mb-4">
-        <Form.Item name="dayOfWeek" rules={[{ required: true, message: 'Chọn thứ' }]}>
-          <Select placeholder="Chọn thứ" style={{ width: 120 }} options={DAYS_OF_WEEK} />
-        </Form.Item>
         <Form.Item name="timeRange" rules={[{ required: true, message: 'Chọn giờ' }]}>
           <TimePicker.RangePicker format="HH:mm" minuteStep={5} />
         </Form.Item>
