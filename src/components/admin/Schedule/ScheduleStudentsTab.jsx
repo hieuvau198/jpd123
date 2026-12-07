@@ -1,5 +1,5 @@
 // src/components/admin/Schedule/ScheduleStudentsTab.jsx
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Table,
   Input,
@@ -14,8 +14,8 @@ import {
   Modal,
   Radio,
   Checkbox,
-  Popconfirm,
   Space,
+  Badge,
   message,
 } from 'antd';
 import {
@@ -28,14 +28,13 @@ import {
   Plus,
   Edit2,
   Trash2,
+  Save,
+  RotateCcw,
+  CheckCheck,
 } from 'lucide-react';
 import dayjs from 'dayjs';
 import gradesData from '../../../data/system/grades.json';
-import {
-  addStudentsToSlotsBatch,
-  updateStudentSlot,
-  deleteStudentSlot,
-} from '../../../firebase/slotService';
+import { syncStudentSlots } from '../../../firebase/slotService';
 
 const { Text } = Typography;
 
@@ -82,7 +81,12 @@ const ScheduleStudentsTab = ({
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [filterMode, setFilterMode] = useState('month'); // 'day' | 'week' | 'month'
   const [filterDate, setFilterDate] = useState(() => dayjs());
-  const [actionLoading, setActionLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  // Draft state for selected student
+  const [draftSessions, setDraftSessions] = useState([]);
+  const [deletedSessionIds, setDeletedSessionIds] = useState([]);
+  const [hasDraftChanges, setHasDraftChanges] = useState(false);
 
   // Add session modal state
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -96,6 +100,25 @@ const ScheduleStudentsTab = ({
   const [editDate, setEditDate] = useState(null);
   const [editSlotId, setEditSlotId] = useState(undefined);
   const [editStatus, setEditStatus] = useState('pending');
+
+  const resetDraftFromServer = (student, slotsSource) => {
+    if (!student) {
+      setDraftSessions([]);
+      setDeletedSessionIds([]);
+      setHasDraftChanges(false);
+      return;
+    }
+    const ownSlots = (slotsSource || [])
+      .filter((s) => s.studentId === student.id)
+      .map((s) => ({ ...s, isModified: false, isNew: false }));
+    setDraftSessions(ownSlots);
+    setDeletedSessionIds([]);
+    setHasDraftChanges(false);
+  };
+
+  useEffect(() => {
+    resetDraftFromServer(selectedStudent, allSlots);
+  }, [selectedStudent, allSlots]);
 
   const defaultSlotsMap = useMemo(() => {
     const map = {};
@@ -118,9 +141,7 @@ const ScheduleStudentsTab = ({
   const studentSessions = useMemo(() => {
     if (!selectedStudent) return [];
 
-    const ownSlots = (allSlots || []).filter((s) => s.studentId === selectedStudent.id);
-
-    const filtered = ownSlots.filter((s) => {
+    const filtered = draftSessions.filter((s) => {
       if (!s.date) return false;
       const d = dayjs(s.date);
       if (!d.isValid()) return false;
@@ -146,7 +167,7 @@ const ScheduleStudentsTab = ({
       const dsB = defaultSlotsMap[b.defaultSlotId];
       return (dsA?.startTime || '').localeCompare(dsB?.startTime || '');
     });
-  }, [selectedStudent, allSlots, filterMode, filterDate, defaultSlotsMap]);
+  }, [selectedStudent, draftSessions, filterMode, filterDate, defaultSlotsMap]);
 
   const addTargetDates = useMemo(() => {
     if (!addDate) return [];
@@ -163,13 +184,11 @@ const ScheduleStudentsTab = ({
         .map((wd) => weekStart.add(wd, 'day').format('YYYY-MM-DD'));
     }
 
-    // addRepeatMode === 'month': từ hôm nay (hoặc ngày chọn nếu sau hôm nay) đến hết tháng hiện tại
     const todayStart = dayjs().startOf('day');
     const isCurrentMonth =
       baseDate.month() === todayStart.month() && baseDate.year() === todayStart.year();
-    const rangeStart = isCurrentMonth && baseDate.isBefore(todayStart, 'day')
-      ? todayStart
-      : baseDate;
+    const rangeStart =
+      isCurrentMonth && baseDate.isBefore(todayStart, 'day') ? todayStart : baseDate;
     const monthEnd = rangeStart.endOf('month').startOf('day');
 
     const result = [];
@@ -207,7 +226,7 @@ const ScheduleStudentsTab = ({
     setAddModalOpen(true);
   };
 
-  const handleConfirmAddSessions = async () => {
+  const handleStageAddSessions = () => {
     if (!selectedStudent) return;
     if (!addSlotId) {
       message.warning('Vui lòng chọn slot');
@@ -218,39 +237,59 @@ const ScheduleStudentsTab = ({
       return;
     }
 
-    setActionLoading(true);
-    try {
-      const res = await addStudentsToSlotsBatch({
-        students: [selectedStudent],
-        defaultSlotId: addSlotId,
-        dates: addTargetDates,
-        existingSlots: allSlots,
-      });
-      if (res.addedCount > 0) {
-        message.success(`Đã thêm ${res.addedCount} buổi học cho ${selectedStudent.name || selectedStudent.username}`);
-      } else {
-        message.info('Học sinh đã có mặt trong các buổi học này');
+    const existingKeys = new Set(
+      draftSessions
+        .filter((s) => s.defaultSlotId === addSlotId)
+        .map((s) => s.date)
+    );
+
+    const newItems = [];
+    addTargetDates.forEach((dateStr) => {
+      if (!existingKeys.has(dateStr)) {
+        existingKeys.add(dateStr);
+        newItems.push({
+          id: `temp_${Date.now()}_${dateStr}_${Math.random().toString(36).slice(2, 6)}`,
+          studentId: selectedStudent.id,
+          studentName: selectedStudent.name || selectedStudent.username || '',
+          date: dateStr,
+          defaultSlotId: addSlotId,
+          status: 'pending',
+          note: '',
+          isNew: true,
+        });
       }
-      setAddModalOpen(false);
-      if (onRefresh) await onRefresh();
-    } catch (error) {
-      message.error('Không thể thêm buổi học');
-    } finally {
-      setActionLoading(false);
+    });
+
+    if (newItems.length > 0) {
+      setDraftSessions((prev) => [...newItems, ...prev]);
+      setHasDraftChanges(true);
+      message.info(`Đã thêm ${newItems.length} buổi vào danh sách tạm. Nhấn "Lưu thay đổi" để áp dụng.`);
+    } else {
+      message.info('Học sinh đã có mặt trong các buổi học này');
     }
+    setAddModalOpen(false);
   };
 
-  const handleStatusChange = async (sessionId, newStatus) => {
-    setActionLoading(true);
-    try {
-      await updateStudentSlot(sessionId, { status: newStatus });
-      message.success('Đã cập nhật trạng thái');
-      if (onRefresh) await onRefresh();
-    } catch (error) {
-      message.error('Không thể cập nhật trạng thái');
-    } finally {
-      setActionLoading(false);
-    }
+  const handleDraftStatusChange = (sessionId, newStatus) => {
+    setDraftSessions((prev) =>
+      prev.map((s) =>
+        s.id === sessionId ? { ...s, status: newStatus, isModified: !s.isNew } : s
+      )
+    );
+    setHasDraftChanges(true);
+  };
+
+  const handleMarkAllVisiblePresent = () => {
+    if (studentSessions.length === 0) return;
+    const visibleIds = new Set(studentSessions.map((s) => s.id));
+    setDraftSessions((prev) =>
+      prev.map((s) =>
+        visibleIds.has(s.id)
+          ? { ...s, status: 'present', isModified: !s.isNew ? true : false }
+          : s
+      )
+    );
+    setHasDraftChanges(true);
   };
 
   const openEditModal = (record) => {
@@ -260,39 +299,51 @@ const ScheduleStudentsTab = ({
     setEditStatus(record.status || 'pending');
   };
 
-  const handleSaveEditSession = async () => {
+  const handleSaveEditModal = () => {
     if (!editingSession || !editDate || !editSlotId) {
       message.warning('Vui lòng chọn đầy đủ ngày và slot');
       return;
     }
 
-    setActionLoading(true);
-    try {
-      await updateStudentSlot(editingSession.id, {
-        date: editDate.format('YYYY-MM-DD'),
-        defaultSlotId: editSlotId,
-        status: editStatus,
-      });
-      message.success('Đã cập nhật buổi học');
-      setEditingSession(null);
-      if (onRefresh) await onRefresh();
-    } catch (error) {
-      message.error('Không thể cập nhật buổi học');
-    } finally {
-      setActionLoading(false);
-    }
+    const nextDateStr = editDate.format('YYYY-MM-DD');
+    setDraftSessions((prev) =>
+      prev.map((s) =>
+        s.id === editingSession.id
+          ? {
+              ...s,
+              date: nextDateStr,
+              defaultSlotId: editSlotId,
+              status: editStatus,
+              isModified: !s.isNew,
+            }
+          : s
+      )
+    );
+    setHasDraftChanges(true);
+    setEditingSession(null);
   };
 
-  const handleDeleteSession = async (sessionId) => {
-    setActionLoading(true);
+  const handleDraftDeleteSession = (sessionId) => {
+    if (sessionId && !String(sessionId).startsWith('temp_')) {
+      setDeletedSessionIds((prev) => [...prev, sessionId]);
+    }
+    setDraftSessions((prev) => prev.filter((s) => s.id !== sessionId));
+    setHasDraftChanges(true);
+  };
+
+  const handleSaveAllChanges = async () => {
+    if (!selectedStudent) return;
+    setSaving(true);
     try {
-      await deleteStudentSlot(sessionId);
-      message.success('Đã xóa buổi học');
+      await syncStudentSlots(selectedStudent.id, draftSessions, deletedSessionIds);
+      message.success('Đã lưu tất cả thay đổi buổi học!');
+      setHasDraftChanges(false);
+      setDeletedSessionIds([]);
       if (onRefresh) await onRefresh();
     } catch (error) {
-      message.error('Không thể xóa buổi học');
+      message.error('Không thể lưu thay đổi');
     } finally {
-      setActionLoading(false);
+      setSaving(false);
     }
   };
 
@@ -330,14 +381,18 @@ const ScheduleStudentsTab = ({
       title: 'Ngày',
       dataIndex: 'date',
       key: 'date',
-      render: (dateStr) => {
+      render: (dateStr, record) => {
         const d = dayjs(dateStr);
         const dayIdx = getWeekdayIndexMon0(d);
         return (
-          <span>
-            <strong>{d.format('DD/MM/YYYY')}</strong>{' '}
-            <Text type="secondary">({WEEKDAY_LABELS[dayIdx]})</Text>
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <span>
+              <strong>{d.format('DD/MM/YYYY')}</strong>{' '}
+              <Text type="secondary">({WEEKDAY_LABELS[dayIdx]})</Text>
+            </span>
+            {record.isNew && <Tag color="green">Mới</Tag>}
+            {!record.isNew && record.isModified && <Tag color="gold">Đã sửa</Tag>}
+          </div>
         );
       },
     },
@@ -363,8 +418,8 @@ const ScheduleStudentsTab = ({
         <Select
           size="small"
           value={status || 'pending'}
-          onChange={(val) => handleStatusChange(record.id, val)}
-          disabled={actionLoading}
+          onChange={(val) => handleDraftStatusChange(record.id, val)}
+          disabled={saving}
           options={STATUS_OPTIONS}
           style={{ width: 132 }}
         />
@@ -381,16 +436,16 @@ const ScheduleStudentsTab = ({
             size="small"
             icon={<Edit2 size={14} />}
             onClick={() => openEditModal(record)}
+            disabled={saving}
           />
-          <Popconfirm
-            title="Xóa buổi học này?"
-            onConfirm={() => handleDeleteSession(record.id)}
-            okText="Xóa"
-            cancelText="Hủy"
-            okButtonProps={{ danger: true }}
-          >
-            <Button type="text" danger size="small" icon={<Trash2 size={14} />} />
-          </Popconfirm>
+          <Button
+            type="text"
+            danger
+            size="small"
+            icon={<Trash2 size={14} />}
+            onClick={() => handleDraftDeleteSession(record.id)}
+            disabled={saving}
+          />
         </Space>
       ),
     },
@@ -456,7 +511,7 @@ const ScheduleStudentsTab = ({
             extra={
               <Space size="small">
                 <Button
-                  type="primary"
+                  type="default"
                   size="small"
                   icon={<Plus size={14} />}
                   onClick={openAddModal}
@@ -472,11 +527,12 @@ const ScheduleStudentsTab = ({
             }
             styles={{ body: { padding: 16 } }}
           >
-            {/* Day / Week / Month Filter */}
+            {/* Day / Week / Month Filter + Quick Mark All Present */}
             <div
               style={{
                 display: 'flex',
                 flexWrap: 'wrap',
+                justifyContent: 'space-between',
                 alignItems: 'center',
                 gap: 8,
                 marginBottom: 14,
@@ -486,37 +542,49 @@ const ScheduleStudentsTab = ({
                 border: '1px solid #f0f0f0',
               }}
             >
-              <Segmented
-                size="small"
-                value={filterMode}
-                onChange={setFilterMode}
-                options={[
-                  { value: 'day', label: 'Ngày' },
-                  { value: 'week', label: 'Tuần' },
-                  { value: 'month', label: 'Tháng' },
-                ]}
-              />
-              <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                <Button size="small" icon={<ChevronLeft size={14} />} onClick={() => handleStep(-1)} />
-                <DatePicker
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                <Segmented
                   size="small"
-                  picker={filterMode === 'day' ? 'date' : filterMode}
-                  value={filterDate}
-                  onChange={(val) => val && setFilterDate(val)}
-                  allowClear={false}
-                  format={
-                    filterMode === 'month'
-                      ? 'MM/YYYY'
-                      : filterMode === 'day'
-                      ? 'DD/MM/YYYY'
-                      : undefined
-                  }
+                  value={filterMode}
+                  onChange={setFilterMode}
+                  options={[
+                    { value: 'day', label: 'Ngày' },
+                    { value: 'week', label: 'Tuần' },
+                    { value: 'month', label: 'Tháng' },
+                  ]}
                 />
-                <Button size="small" icon={<ChevronRight size={14} />} onClick={() => handleStep(1)} />
-                <Button size="small" onClick={() => setFilterDate(dayjs())}>
-                  Hôm nay
-                </Button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <Button size="small" icon={<ChevronLeft size={14} />} onClick={() => handleStep(-1)} />
+                  <DatePicker
+                    size="small"
+                    picker={filterMode === 'day' ? 'date' : filterMode}
+                    value={filterDate}
+                    onChange={(val) => val && setFilterDate(val)}
+                    allowClear={false}
+                    format={
+                      filterMode === 'month'
+                        ? 'MM/YYYY'
+                        : filterMode === 'day'
+                        ? 'DD/MM/YYYY'
+                        : undefined
+                    }
+                  />
+                  <Button size="small" icon={<ChevronRight size={14} />} onClick={() => handleStep(1)} />
+                  <Button size="small" onClick={() => setFilterDate(dayjs())}>
+                    Hôm nay
+                  </Button>
+                </div>
               </div>
+
+              {studentSessions.length > 0 && (
+                <Button
+                  size="small"
+                  icon={<CheckCheck size={14} color="#52c41a" />}
+                  onClick={handleMarkAllVisiblePresent}
+                >
+                  Có mặt tất cả ({studentSessions.length})
+                </Button>
+              )}
             </div>
 
             {studentSessions.length === 0 ? (
@@ -529,22 +597,53 @@ const ScheduleStudentsTab = ({
                 dataSource={studentSessions}
                 columns={sessionColumns}
                 rowKey="id"
-                loading={actionLoading}
+                loading={saving}
                 pagination={{ pageSize: 8, size: 'small' }}
                 size="small"
               />
             )}
+
+            {/* Save / Revert Draft Footer */}
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'flex-end',
+                alignItems: 'center',
+                gap: 8,
+                marginTop: 14,
+                paddingTop: 12,
+                borderTop: '1px solid #f0f0f0',
+              }}
+            >
+              <Button
+                icon={<RotateCcw size={14} />}
+                onClick={() => resetDraftFromServer(selectedStudent, allSlots)}
+                disabled={!hasDraftChanges || saving}
+              >
+                Hoàn tác
+              </Button>
+              <Badge dot={hasDraftChanges} offset={[-4, 4]}>
+                <Button
+                  type="primary"
+                  icon={<Save size={15} />}
+                  onClick={handleSaveAllChanges}
+                  loading={saving}
+                  disabled={!hasDraftChanges}
+                >
+                  Lưu thay đổi
+                </Button>
+              </Badge>
+            </div>
           </Card>
         )}
       </div>
 
-      {/* Modal Thêm buổi học cho học sinh */}
+      {/* Modal Thêm buổi học cho học sinh (lưu vào bản nháp) */}
       <Modal
         title={`Thêm buổi học: ${selectedStudent?.name || selectedStudent?.username || ''}`}
         open={addModalOpen}
-        onOk={handleConfirmAddSessions}
+        onOk={handleStageAddSessions}
         onCancel={() => setAddModalOpen(false)}
-        confirmLoading={actionLoading}
         okText={`Thêm (${addTargetDates.length} buổi)`}
         cancelText="Hủy"
         okButtonProps={{ disabled: !addSlotId || addTargetDates.length === 0 }}
@@ -630,14 +729,13 @@ const ScheduleStudentsTab = ({
         </div>
       </Modal>
 
-      {/* Modal Chỉnh sửa buổi học (ngày khác, slot khác, trạng thái) */}
+      {/* Modal Chỉnh sửa buổi học (lưu vào bản nháp) */}
       <Modal
         title="Chỉnh sửa buổi học"
         open={Boolean(editingSession)}
-        onOk={handleSaveEditSession}
+        onOk={handleSaveEditModal}
         onCancel={() => setEditingSession(null)}
-        confirmLoading={actionLoading}
-        okText="Lưu"
+        okText="Cập nhật"
         cancelText="Hủy"
         destroyOnHidden
       >

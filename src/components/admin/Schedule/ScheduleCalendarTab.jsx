@@ -24,13 +24,11 @@ import {
   Users,
   UserPlus,
   Trash2,
+  Save,
+  CheckCheck,
 } from 'lucide-react';
 import dayjs from 'dayjs';
-import {
-  deleteStudentSlot,
-  updateStudentSlot,
-  addStudentsToSlotsBatch,
-} from '../../../firebase/slotService';
+import { saveSlotAttendanceBatch } from '../../../firebase/slotService';
 
 const { Text } = Typography;
 
@@ -82,8 +80,13 @@ const ScheduleCalendarTab = ({
   const [viewMode, setViewMode] = useState('day'); // 'day' | 'week' | 'month'
   const [selectedDate, setSelectedDate] = useState(() => dayjs());
 
-  // Modal state for clicking a slot
+  // Modal state for clicking a slot (draft mode: only persists when clicking Lưu)
   const [activeSlotModal, setActiveSlotModal] = useState(null); // { dateStr, defaultSlot }
+  const [draftAttendees, setDraftAttendees] = useState([]);
+  const [draftDeleteIds, setDraftDeleteIds] = useState([]);
+  const [draftExtraAdditions, setDraftExtraAdditions] = useState([]); // additions for dates other than activeSlotModal.dateStr
+  const [hasDraftChanges, setHasDraftChanges] = useState(false);
+
   const [selectedStudentIds, setSelectedStudentIds] = useState([]);
   const [repeatMode, setRepeatMode] = useState('single'); // 'single' | 'week' | 'month'
   const [selectedWeekdays, setSelectedWeekdays] = useState([]); // array of 0..6 (Mon..Sun)
@@ -111,7 +114,16 @@ const ScheduleCalendarTab = ({
 
   const openSlotModal = (dateStr, defaultSlot) => {
     const weekdayIdx = getWeekdayIndexMon0(dateStr);
+    const currentAttendees = getAttendees(dateStr, defaultSlot.id).map((att) => ({
+      ...att,
+      isModified: false,
+      isNew: false,
+    }));
     setActiveSlotModal({ dateStr, defaultSlot });
+    setDraftAttendees(currentAttendees);
+    setDraftDeleteIds([]);
+    setDraftExtraAdditions([]);
+    setHasDraftChanges(false);
     setSelectedStudentIds([]);
     setRepeatMode('single');
     setSelectedWeekdays([weekdayIdx]);
@@ -119,6 +131,10 @@ const ScheduleCalendarTab = ({
 
   const closeSlotModal = () => {
     setActiveSlotModal(null);
+    setDraftAttendees([]);
+    setDraftDeleteIds([]);
+    setDraftExtraAdditions([]);
+    setHasDraftChanges(false);
     setSelectedStudentIds([]);
   };
 
@@ -159,7 +175,7 @@ const ScheduleCalendarTab = ({
     return result;
   }, [activeSlotModal, repeatMode, selectedWeekdays]);
 
-  const handleAddStudentToSlot = async () => {
+  const handleStageStudentsToSlot = () => {
     if (selectedStudentIds.length === 0) {
       message.warning('Vui lòng chọn ít nhất 1 học sinh');
       return;
@@ -172,49 +188,126 @@ const ScheduleCalendarTab = ({
     const selectedStudents = students.filter((s) => selectedStudentIds.includes(s.id));
     if (selectedStudents.length === 0) return;
 
-    setModalLoading(true);
-    try {
-      const res = await addStudentsToSlotsBatch({
-        students: selectedStudents,
-        defaultSlotId: activeSlotModal.defaultSlot.id,
-        dates: targetDates,
-        existingSlots: allSlots,
+    const baseDateStr = activeSlotModal.dateStr;
+    const defaultSlotId = activeSlotModal.defaultSlot.id;
+
+    let addedToCurrentDay = 0;
+    let addedToExtraDays = 0;
+
+    const nextDraftAttendees = [...draftAttendees];
+    const nextExtraAdditions = [...draftExtraAdditions];
+
+    selectedStudents.forEach((student) => {
+      const studentName = student.name || student.username || '';
+      targetDates.forEach((dStr) => {
+        if (dStr === baseDateStr) {
+          const alreadyInDraft = nextDraftAttendees.some((a) => a.studentId === student.id);
+          if (!alreadyInDraft) {
+            nextDraftAttendees.push({
+              id: `temp_${Date.now()}_${student.id}_${Math.random().toString(36).slice(2, 6)}`,
+              studentId: student.id,
+              studentName,
+              defaultSlotId,
+              date: dStr,
+              status: 'pending',
+              isNew: true,
+            });
+            addedToCurrentDay += 1;
+          }
+        } else {
+          const alreadyOnServer = (allSlots || []).some(
+            (s) => s.studentId === student.id && s.defaultSlotId === defaultSlotId && s.date === dStr
+          );
+          const alreadyInExtra = nextExtraAdditions.some(
+            (s) => s.studentId === student.id && s.date === dStr
+          );
+          if (!alreadyOnServer && !alreadyInExtra) {
+            nextExtraAdditions.push({
+              studentId: student.id,
+              studentName,
+              defaultSlotId,
+              date: dStr,
+              status: 'pending',
+            });
+            addedToExtraDays += 1;
+          }
+        }
       });
-      if (res.addedCount > 0) {
-        message.success(`Đã thêm ${selectedStudents.length} học sinh (${res.addedCount} lượt buổi học)`);
-      } else {
-        message.info('Các học sinh đã có mặt trong những buổi học được chọn');
-      }
-      setSelectedStudentIds([]);
-      if (onRefresh) await onRefresh();
-    } catch (error) {
-      message.error('Không thể thêm học sinh vào slot');
-    } finally {
-      setModalLoading(false);
+    });
+
+    const totalStaged = addedToCurrentDay + addedToExtraDays;
+    if (totalStaged > 0) {
+      setDraftAttendees(nextDraftAttendees);
+      setDraftExtraAdditions(nextExtraAdditions);
+      setHasDraftChanges(true);
+      message.info(`Đã đưa ${totalStaged} lượt vào danh sách tạm. Nhấn "Lưu thay đổi" để áp dụng.`);
+    } else {
+      message.info('Các học sinh đã có mặt trong những buổi học được chọn');
     }
+    setSelectedStudentIds([]);
   };
 
-  const handleStatusChange = async (slotDocId, newStatus) => {
-    setModalLoading(true);
-    try {
-      await updateStudentSlot(slotDocId, { status: newStatus });
-      message.success('Đã cập nhật trạng thái');
-      if (onRefresh) await onRefresh();
-    } catch (error) {
-      message.error('Không thể cập nhật trạng thái');
-    } finally {
-      setModalLoading(false);
-    }
+  const handleDraftStatusChange = (attId, newStatus) => {
+    setDraftAttendees((prev) =>
+      prev.map((att) =>
+        att.id === attId ? { ...att, status: newStatus, isModified: !att.isNew } : att
+      )
+    );
+    setHasDraftChanges(true);
   };
 
-  const handleRemoveStudentFromSlot = async (slotDocId) => {
+  const handleMarkAllPresent = () => {
+    if (draftAttendees.length === 0) return;
+    setDraftAttendees((prev) =>
+      prev.map((att) => ({
+        ...att,
+        status: 'present',
+        isModified: !att.isNew ? true : false,
+      }))
+    );
+    setHasDraftChanges(true);
+  };
+
+  const handleDraftRemoveAttendee = (attId) => {
+    if (attId && !String(attId).startsWith('temp_')) {
+      setDraftDeleteIds((prev) => [...prev, attId]);
+    }
+    setDraftAttendees((prev) => prev.filter((att) => att.id !== attId));
+    setHasDraftChanges(true);
+  };
+
+  const handleSaveSlotModal = async () => {
+    if (!activeSlotModal) return;
     setModalLoading(true);
     try {
-      await deleteStudentSlot(slotDocId);
-      message.success('Đã xóa học sinh khỏi slot');
+      const additions = [
+        ...draftAttendees
+          .filter((att) => att.isNew)
+          .map((att) => ({
+            studentId: att.studentId,
+            studentName: att.studentName,
+            defaultSlotId: activeSlotModal.defaultSlot.id,
+            date: activeSlotModal.dateStr,
+            status: att.status || 'pending',
+          })),
+        ...draftExtraAdditions,
+      ];
+
+      const updates = draftAttendees
+        .filter((att) => !att.isNew && att.isModified)
+        .map((att) => ({ id: att.id, status: att.status }));
+
+      await saveSlotAttendanceBatch({
+        additions,
+        updates,
+        deleteIds: draftDeleteIds,
+      });
+
+      message.success('Đã lưu thay đổi của slot!');
+      closeSlotModal();
       if (onRefresh) await onRefresh();
     } catch (error) {
-      message.error('Không thể xóa học sinh khỏi slot');
+      message.error('Không thể lưu thay đổi');
     } finally {
       setModalLoading(false);
     }
@@ -530,10 +623,6 @@ const ScheduleCalendarTab = ({
     );
   };
 
-  const activeAttendees = activeSlotModal
-    ? getAttendees(activeSlotModal.dateStr, activeSlotModal.defaultSlot.id)
-    : [];
-
   const modalWeekStart = activeSlotModal ? getMondayOfWeek(dayjs(activeSlotModal.dateStr)) : null;
 
   return (
@@ -607,18 +696,54 @@ const ScheduleCalendarTab = ({
         }
         open={Boolean(activeSlotModal)}
         onCancel={closeSlotModal}
-        footer={null}
-        width={620}
+        footer={[
+          <Button key="cancel" onClick={closeSlotModal} disabled={modalLoading}>
+            Hủy
+          </Button>,
+          <Button
+            key="save"
+            type="primary"
+            icon={<Save size={15} />}
+            onClick={handleSaveSlotModal}
+            loading={modalLoading}
+            disabled={!hasDraftChanges}
+          >
+            Lưu thay đổi
+          </Button>,
+        ]}
+        width={640}
         destroyOnHidden
       >
         {activeSlotModal && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             {/* Danh sách học sinh đang có trong slot */}
             <div>
-              <Text strong style={{ display: 'block', marginBottom: 8 }}>
-                Học sinh tham dự ({activeAttendees.length})
-              </Text>
-              {activeAttendees.length === 0 ? (
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginBottom: 8,
+                  gap: 8,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <Text strong>
+                  Học sinh tham dự ({draftAttendees.length})
+                </Text>
+                {draftAttendees.length > 0 && (
+                  <Button
+                    size="small"
+                    type="default"
+                    icon={<CheckCheck size={14} color="#52c41a" />}
+                    onClick={handleMarkAllPresent}
+                  >
+                    Có mặt tất cả
+                  </Button>
+                )}
+              </div>
+
+              {draftAttendees.length === 0 ? (
                 <div
                   style={{
                     padding: '12px',
@@ -632,7 +757,7 @@ const ScheduleCalendarTab = ({
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {activeAttendees.map((att) => (
+                  {draftAttendees.map((att) => (
                     <div
                       key={att.id}
                       style={{
@@ -642,18 +767,20 @@ const ScheduleCalendarTab = ({
                         padding: '8px 12px',
                         border: '1px solid #f0f0f0',
                         borderRadius: 8,
+                        background: att.isNew ? '#f6ffed' : '#fff',
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                         <span style={{ fontWeight: 500 }}>
                           {att.studentName || att.studentId}
                         </span>
+                        {att.isNew && <Tag color="green">Mới</Tag>}
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         <Select
                           size="small"
                           value={att.status || 'pending'}
-                          onChange={(val) => handleStatusChange(att.id, val)}
+                          onChange={(val) => handleDraftStatusChange(att.id, val)}
                           disabled={modalLoading}
                           style={{ width: 135 }}
                           options={[
@@ -662,25 +789,24 @@ const ScheduleCalendarTab = ({
                             { value: 'absent', label: 'Vắng' },
                           ]}
                         />
-                        <Popconfirm
-                          title="Xóa học sinh này khỏi slot?"
-                          onConfirm={() => handleRemoveStudentFromSlot(att.id)}
-                          okText="Xóa"
-                          cancelText="Hủy"
-                          okButtonProps={{ danger: true }}
-                        >
-                          <Button
-                            type="text"
-                            danger
-                            size="small"
-                            icon={<Trash2 size={15} />}
-                            loading={modalLoading}
-                          />
-                        </Popconfirm>
+                        <Button
+                          type="text"
+                          danger
+                          size="small"
+                          icon={<Trash2 size={15} />}
+                          onClick={() => handleDraftRemoveAttendee(att.id)}
+                          disabled={modalLoading}
+                        />
                       </div>
                     </div>
                   ))}
                 </div>
+              )}
+
+              {draftExtraAdditions.length > 0 && (
+                <Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 6 }}>
+                  + {draftExtraAdditions.length} lượt buổi học sẽ được thêm vào các ngày khác khi bấm Lưu.
+                </Text>
               )}
             </div>
 
@@ -772,10 +898,9 @@ const ScheduleCalendarTab = ({
 
               <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                 <Button
-                  type="primary"
+                  type="default"
                   icon={<UserPlus size={15} />}
-                  onClick={handleAddStudentToSlot}
-                  loading={modalLoading}
+                  onClick={handleStageStudentsToSlot}
                   disabled={selectedStudentIds.length === 0 || targetDates.length === 0}
                 >
                   Thêm {selectedStudentIds.length > 0 ? `${selectedStudentIds.length} HS` : ''} vào{' '}

@@ -200,6 +200,63 @@ export const deleteStudentSlot = async (id) => {
   }
 };
 
+export const saveSlotAttendanceBatch = async ({
+  additions = [],
+  updates = [],
+  deleteIds = [],
+}) => {
+  const operations = [];
+
+  deleteIds.forEach((id) => {
+    if (id && !id.startsWith('temp_')) {
+      operations.push((batch) => batch.delete(doc(db, SLOTS_COLLECTION, id)));
+    }
+  });
+
+  updates.forEach(({ id, status }) => {
+    if (id && !id.startsWith('temp_')) {
+      operations.push((batch) =>
+        batch.update(doc(db, SLOTS_COLLECTION, id), {
+          status,
+          updatedAt: serverTimestamp(),
+        })
+      );
+    }
+  });
+
+  additions.forEach(({ studentId, studentName, defaultSlotId, date, status = 'pending' }) => {
+    if (!studentId || !defaultSlotId || !date) return;
+    const docRef = doc(collection(db, SLOTS_COLLECTION));
+    operations.push((batch) =>
+      batch.set(docRef, {
+        defaultSlotId,
+        studentId,
+        studentName: studentName || '',
+        date,
+        status,
+        note: '',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+  });
+
+  if (operations.length === 0) return { success: true };
+
+  try {
+    for (let i = 0; i < operations.length; i += FIRESTORE_BATCH_LIMIT) {
+      const batch = writeBatch(db);
+      operations.slice(i, i + FIRESTORE_BATCH_LIMIT).forEach((op) => op(batch));
+      await batch.commit();
+    }
+    clearSlotCache();
+    return { success: true };
+  } catch (error) {
+    console.error('Lỗi khi lưu điểm danh slot:', error);
+    throw error;
+  }
+};
+
 export const updateStudentSlot = async (id, data) => {
   if (!id) throw new Error('Missing slot ID');
   try {
@@ -303,19 +360,19 @@ export const addStudentSlotsBatch = async ({
  */
 export const syncStudentSlots = async (studentId, currentSlots, deletedIds = []) => {
   try {
-    const batch = writeBatch(db);
+    // 1. Xử lý các slot cần xóa & thêm mới/cập nhật (chỉ ghi những slot mới hoặc đã sửa)
+    const operations = [];
 
-    // 1. Xử lý các slot cần xóa
     deletedIds.forEach((id) => {
-      // Chỉ xóa trên firestore nếu id không phải là id tạm thời (temp_...)
-      if (!id.startsWith('temp_')) {
-        const slotRef = doc(db, SLOTS_COLLECTION, id);
-        batch.delete(slotRef);
+      if (id && !id.startsWith('temp_')) {
+        operations.push((batch) => batch.delete(doc(db, SLOTS_COLLECTION, id)));
       }
     });
 
-    // 2. Xử lý các slot thêm mới hoặc cập nhật
     currentSlots.forEach((slot) => {
+      const isNew = !slot.id || slot.id.startsWith('temp_');
+      if (!isNew && !slot.isModified) return;
+
       const payload = {
         defaultSlotId: slot.defaultSlotId || '',
         studentId: studentId,
@@ -326,19 +383,22 @@ export const syncStudentSlots = async (studentId, currentSlots, deletedIds = [])
         updatedAt: serverTimestamp(),
       };
 
-      if (slot.id && !slot.id.startsWith('temp_')) {
-        // Cập nhật slot đã có sẵn trên Firestore
+      if (!isNew) {
         const docRef = doc(db, SLOTS_COLLECTION, slot.id);
-        batch.update(docRef, payload);
+        operations.push((batch) => batch.update(docRef, payload));
       } else {
-        // Tạo document mới cho slot vừa thêm
         const docRef = doc(collection(db, SLOTS_COLLECTION));
         payload.createdAt = serverTimestamp();
-        batch.set(docRef, payload);
+        operations.push((batch) => batch.set(docRef, payload));
       }
     });
 
-    await batch.commit();
+    for (let i = 0; i < operations.length; i += FIRESTORE_BATCH_LIMIT) {
+      const batch = writeBatch(db);
+      operations.slice(i, i + FIRESTORE_BATCH_LIMIT).forEach((op) => op(batch));
+      await batch.commit();
+    }
+
     clearSlotCache();
     return { success: true };
   } catch (error) {
