@@ -1,11 +1,13 @@
 // src/components/admin/Schedule/ScheduleManager.jsx
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Tabs, Typography, Empty, message } from 'antd';
+import { Button, Tabs, Typography, message } from 'antd';
 import { ArrowLeft, Home, Calendar } from 'lucide-react';
 import { getAllDefaultSlots, getAllSlots } from '../../../firebase/slotService';
+import { getAllUsers } from '../../../firebase/userService';
 import ScheduleCalendarTab from './ScheduleCalendarTab';
 import DefaultSlotTab from './DefaultSlotTab';
+import ScheduleStudentsTab from './ScheduleStudentsTab';
 
 const { Title } = Typography;
 
@@ -14,17 +16,20 @@ const ScheduleManager = () => {
   const [activeTab, setActiveTab] = useState('calendar');
   const [defaultSlots, setDefaultSlots] = useState([]);
   const [allSlots, setAllSlots] = useState([]);
+  const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(false);
 
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [dSlots, sList] = await Promise.all([
+      const [dSlots, sList, usersList] = await Promise.all([
         getAllDefaultSlots(true),
         getAllSlots(true),
+        getAllUsers(),
       ]);
       setDefaultSlots(dSlots);
       setAllSlots(sList);
+      setStudents(usersList.filter((u) => (u.role || 'Student') !== 'Admin'));
     } catch (error) {
       message.error('Không thể tải dữ liệu lịch học');
     } finally {
@@ -49,6 +54,7 @@ const ScheduleManager = () => {
           <ScheduleCalendarTab
             defaultSlots={defaultSlots}
             allSlots={allSlots}
+            students={students}
             loading={loading}
             onRefresh={fetchData}
           />
@@ -63,9 +69,13 @@ const ScheduleManager = () => {
         );
       case 'students':
         return (
-          <div style={{ padding: '48px 16px', textAlign: 'center' }}>
-            <Empty description="Mục Học sinh (quản lý danh sách học sinh và các buổi học) đang được phát triển." />
-          </div>
+          <ScheduleStudentsTab
+            students={students}
+            defaultSlots={defaultSlots}
+            allSlots={allSlots}
+            loading={loading}
+            onRefresh={fetchData}
+          />
         );
       default:
         return null;

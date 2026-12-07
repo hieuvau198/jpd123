@@ -1,10 +1,41 @@
 // src/components/admin/Schedule/ScheduleCalendarTab.jsx
 import React, { useState, useMemo } from 'react';
-import { Segmented, DatePicker, Button, Tag, Empty, Tooltip, Spin } from 'antd';
-import { ChevronLeft, ChevronRight, RefreshCw, Clock, Users } from 'lucide-react';
+import {
+  Segmented,
+  DatePicker,
+  Button,
+  Tag,
+  Empty,
+  Tooltip,
+  Spin,
+  Modal,
+  Select,
+  Radio,
+  Checkbox,
+  Popconfirm,
+  message,
+  Typography,
+} from 'antd';
+import {
+  ChevronLeft,
+  ChevronRight,
+  RefreshCw,
+  Clock,
+  Users,
+  UserPlus,
+  Trash2,
+} from 'lucide-react';
 import dayjs from 'dayjs';
+import {
+  deleteStudentSlot,
+  updateStudentSlot,
+  addStudentsToSlotsBatch,
+} from '../../../firebase/slotService';
+
+const { Text } = Typography;
 
 const WEEKDAY_LABELS = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ Nhật'];
+const WEEKDAY_SHORT = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
 const STATUS_COLOR = {
   present: 'success',
@@ -12,16 +43,51 @@ const STATUS_COLOR = {
   pending: 'warning',
 };
 
+const STATUS_LABEL = {
+  present: 'Có mặt',
+  absent: 'Vắng',
+  pending: 'Chưa diễn ra',
+};
+
+const normalizeVietnamese = (str) => {
+  if (!str) return '';
+  return str
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .trim();
+};
+
 const getMondayOfWeek = (date) => {
   const d = dayjs(date).startOf('day');
-  const day = d.day(); // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
+  const day = d.day(); // 0 = Sun, 1 = Mon, ..., 6 = Sat
   const diff = day === 0 ? -6 : 1 - day;
   return d.add(diff, 'day');
 };
 
-const ScheduleCalendarTab = ({ defaultSlots = [], allSlots = [], loading = false, onRefresh }) => {
+const getWeekdayIndexMon0 = (date) => {
+  const d = dayjs(date).day();
+  return d === 0 ? 6 : d - 1; // 0 = Mon ... 6 = Sun
+};
+
+const ScheduleCalendarTab = ({
+  defaultSlots = [],
+  allSlots = [],
+  students = [],
+  loading = false,
+  onRefresh,
+}) => {
   const [viewMode, setViewMode] = useState('day'); // 'day' | 'week' | 'month'
   const [selectedDate, setSelectedDate] = useState(() => dayjs());
+
+  // Modal state for clicking a slot
+  const [activeSlotModal, setActiveSlotModal] = useState(null); // { dateStr, defaultSlot }
+  const [selectedStudentIds, setSelectedStudentIds] = useState([]);
+  const [repeatMode, setRepeatMode] = useState('single'); // 'single' | 'week' | 'month'
+  const [selectedWeekdays, setSelectedWeekdays] = useState([]); // array of 0..6 (Mon..Sun)
+  const [modalLoading, setModalLoading] = useState(false);
 
   const slotsByDateAndDefaultId = useMemo(() => {
     const map = {};
@@ -43,11 +109,122 @@ const ScheduleCalendarTab = ({ defaultSlots = [], allSlots = [], loading = false
     setSelectedDate((prev) => prev.add(direction, unit));
   };
 
+  const openSlotModal = (dateStr, defaultSlot) => {
+    const weekdayIdx = getWeekdayIndexMon0(dateStr);
+    setActiveSlotModal({ dateStr, defaultSlot });
+    setSelectedStudentIds([]);
+    setRepeatMode('single');
+    setSelectedWeekdays([weekdayIdx]);
+  };
+
+  const closeSlotModal = () => {
+    setActiveSlotModal(null);
+    setSelectedStudentIds([]);
+  };
+
+  const targetDates = useMemo(() => {
+    if (!activeSlotModal?.dateStr) return [];
+    const baseDate = dayjs(activeSlotModal.dateStr);
+    if (repeatMode === 'single') {
+      return [activeSlotModal.dateStr];
+    }
+
+    const weekStart = getMondayOfWeek(baseDate);
+    if (repeatMode === 'week') {
+      return selectedWeekdays
+        .slice()
+        .sort((a, b) => a - b)
+        .map((wd) => weekStart.add(wd, 'day').format('YYYY-MM-DD'));
+    }
+
+    // repeatMode === 'month': from current week through end of baseDate's month
+    const monthEnd = baseDate.endOf('month').startOf('day');
+    const result = [];
+    let cursorWeek = weekStart;
+    while (cursorWeek.isBefore(monthEnd) || cursorWeek.isSame(monthEnd, 'day')) {
+      selectedWeekdays
+        .slice()
+        .sort((a, b) => a - b)
+        .forEach((wd) => {
+          const candidate = cursorWeek.add(wd, 'day');
+          if (
+            (candidate.isBefore(monthEnd) || candidate.isSame(monthEnd, 'day')) &&
+            candidate.month() === baseDate.month()
+          ) {
+            result.push(candidate.format('YYYY-MM-DD'));
+          }
+        });
+      cursorWeek = cursorWeek.add(7, 'day');
+    }
+    return result;
+  }, [activeSlotModal, repeatMode, selectedWeekdays]);
+
+  const handleAddStudentToSlot = async () => {
+    if (selectedStudentIds.length === 0) {
+      message.warning('Vui lòng chọn ít nhất 1 học sinh');
+      return;
+    }
+    if (targetDates.length === 0) {
+      message.warning('Vui lòng chọn ít nhất 1 ngày');
+      return;
+    }
+
+    const selectedStudents = students.filter((s) => selectedStudentIds.includes(s.id));
+    if (selectedStudents.length === 0) return;
+
+    setModalLoading(true);
+    try {
+      const res = await addStudentsToSlotsBatch({
+        students: selectedStudents,
+        defaultSlotId: activeSlotModal.defaultSlot.id,
+        dates: targetDates,
+        existingSlots: allSlots,
+      });
+      if (res.addedCount > 0) {
+        message.success(`Đã thêm ${selectedStudents.length} học sinh (${res.addedCount} lượt buổi học)`);
+      } else {
+        message.info('Các học sinh đã có mặt trong những buổi học được chọn');
+      }
+      setSelectedStudentIds([]);
+      if (onRefresh) await onRefresh();
+    } catch (error) {
+      message.error('Không thể thêm học sinh vào slot');
+    } finally {
+      setModalLoading(false);
+    }
+  };
+
+  const handleStatusChange = async (slotDocId, newStatus) => {
+    setModalLoading(true);
+    try {
+      await updateStudentSlot(slotDocId, { status: newStatus });
+      message.success('Đã cập nhật trạng thái');
+      if (onRefresh) await onRefresh();
+    } catch (error) {
+      message.error('Không thể cập nhật trạng thái');
+    } finally {
+      setModalLoading(false);
+    }
+  };
+
+  const handleRemoveStudentFromSlot = async (slotDocId) => {
+    setModalLoading(true);
+    try {
+      await deleteStudentSlot(slotDocId);
+      message.success('Đã xóa học sinh khỏi slot');
+      if (onRefresh) await onRefresh();
+    } catch (error) {
+      message.error('Không thể xóa học sinh khỏi slot');
+    } finally {
+      setModalLoading(false);
+    }
+  };
+
   const todayStr = dayjs().format('YYYY-MM-DD');
 
   const renderRangeLabel = () => {
     if (viewMode === 'day') {
-      const dayIdx = selectedDate.day() === 0 ? 6 : selectedDate.day() - 1;
+      const dayIdx = getWeekdayIndexMon0(selectedDate);
       return `${WEEKDAY_LABELS[dayIdx]}, ${selectedDate.format('DD/MM/YYYY')}`;
     }
     if (viewMode === 'week') {
@@ -74,6 +251,7 @@ const ScheduleCalendarTab = ({ defaultSlots = [], allSlots = [], loading = false
           return (
             <div
               key={ds.id}
+              onClick={() => openSlotModal(dateStr, ds)}
               style={{
                 display: 'flex',
                 justifyContent: 'space-between',
@@ -84,6 +262,14 @@ const ScheduleCalendarTab = ({ defaultSlots = [], allSlots = [], loading = false
                 border: '1px solid #f0f0f0',
                 borderRadius: 10,
                 background: '#fff',
+                cursor: 'pointer',
+                transition: 'border-color 0.2s, box-shadow 0.2s',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.borderColor = '#91caff';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.borderColor = '#f0f0f0';
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -144,11 +330,12 @@ const ScheduleCalendarTab = ({ defaultSlots = [], allSlots = [], loading = false
     const tooltipTitle =
       count > 0
         ? attendees.map((a) => a.studentName || a.studentId).join(', ')
-        : 'Chưa có học sinh';
+        : 'Nhấn để thêm học sinh';
 
     return (
       <Tooltip key={ds.id} title={tooltipTitle}>
         <div
+          onClick={() => openSlotModal(dateStr, ds)}
           style={{
             display: 'flex',
             justifyContent: 'space-between',
@@ -159,6 +346,7 @@ const ScheduleCalendarTab = ({ defaultSlots = [], allSlots = [], loading = false
             background: count > 0 ? '#e6f4ff' : '#fafafa',
             border: `1px solid ${count > 0 ? '#bae0ff' : '#f0f0f0'}`,
             fontSize: 12,
+            cursor: 'pointer',
           }}
         >
           <span style={{ fontWeight: 500, color: '#262626', whiteSpace: 'nowrap' }}>
@@ -245,7 +433,7 @@ const ScheduleCalendarTab = ({ defaultSlots = [], allSlots = [], loading = false
 
     const monthStart = selectedDate.startOf('month');
     const daysInMonth = selectedDate.daysInMonth();
-    const startOffset = monthStart.day() === 0 ? 6 : monthStart.day() - 1; // 0 = Mon, 6 = Sun
+    const startOffset = getWeekdayIndexMon0(monthStart);
     const totalCells = Math.ceil((startOffset + daysInMonth) / 7) * 7;
 
     const cells = Array.from({ length: totalCells }, (_, idx) => {
@@ -257,7 +445,6 @@ const ScheduleCalendarTab = ({ defaultSlots = [], allSlots = [], loading = false
     return (
       <div style={{ overflowX: 'auto' }}>
         <div style={{ minWidth: 780 }}>
-          {/* Weekday Headers */}
           <div
             style={{
               display: 'grid',
@@ -284,7 +471,6 @@ const ScheduleCalendarTab = ({ defaultSlots = [], allSlots = [], loading = false
             ))}
           </div>
 
-          {/* Calendar Cells */}
           <div
             style={{
               display: 'grid',
@@ -344,6 +530,12 @@ const ScheduleCalendarTab = ({ defaultSlots = [], allSlots = [], loading = false
     );
   };
 
+  const activeAttendees = activeSlotModal
+    ? getAttendees(activeSlotModal.dateStr, activeSlotModal.defaultSlot.id)
+    : [];
+
+  const modalWeekStart = activeSlotModal ? getMondayOfWeek(dayjs(activeSlotModal.dateStr)) : null;
+
   return (
     <div>
       {/* Filter & Navigation Bar */}
@@ -399,6 +591,201 @@ const ScheduleCalendarTab = ({ defaultSlots = [], allSlots = [], loading = false
         {viewMode === 'week' && renderWeekView()}
         {viewMode === 'month' && renderMonthView()}
       </Spin>
+
+      {/* Modal quản lý học sinh trong 1 slot */}
+      <Modal
+        title={
+          activeSlotModal ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <Clock size={18} color="#1890ff" />
+              <span>
+                Slot {activeSlotModal.defaultSlot.startTime} - {activeSlotModal.defaultSlot.endTime}
+              </span>
+              <Tag color="blue">{dayjs(activeSlotModal.dateStr).format('DD/MM/YYYY')}</Tag>
+            </div>
+          ) : null
+        }
+        open={Boolean(activeSlotModal)}
+        onCancel={closeSlotModal}
+        footer={null}
+        width={620}
+        destroyOnHidden
+      >
+        {activeSlotModal && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            {/* Danh sách học sinh đang có trong slot */}
+            <div>
+              <Text strong style={{ display: 'block', marginBottom: 8 }}>
+                Học sinh tham dự ({activeAttendees.length})
+              </Text>
+              {activeAttendees.length === 0 ? (
+                <div
+                  style={{
+                    padding: '12px',
+                    background: '#fafafa',
+                    borderRadius: 8,
+                    color: '#8c8c8c',
+                    fontSize: 13,
+                  }}
+                >
+                  Chưa có học sinh nào trong slot này.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {activeAttendees.map((att) => (
+                    <div
+                      key={att.id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        padding: '8px 12px',
+                        border: '1px solid #f0f0f0',
+                        borderRadius: 8,
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <span style={{ fontWeight: 500 }}>
+                          {att.studentName || att.studentId}
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <Select
+                          size="small"
+                          value={att.status || 'pending'}
+                          onChange={(val) => handleStatusChange(att.id, val)}
+                          disabled={modalLoading}
+                          style={{ width: 135 }}
+                          options={[
+                            { value: 'pending', label: 'Chưa diễn ra' },
+                            { value: 'present', label: 'Có mặt' },
+                            { value: 'absent', label: 'Vắng' },
+                          ]}
+                        />
+                        <Popconfirm
+                          title="Xóa học sinh này khỏi slot?"
+                          onConfirm={() => handleRemoveStudentFromSlot(att.id)}
+                          okText="Xóa"
+                          cancelText="Hủy"
+                          okButtonProps={{ danger: true }}
+                        >
+                          <Button
+                            type="text"
+                            danger
+                            size="small"
+                            icon={<Trash2 size={15} />}
+                            loading={modalLoading}
+                          />
+                        </Popconfirm>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Thêm học sinh vào slot */}
+            <div
+              style={{
+                padding: 14,
+                background: '#fafafa',
+                border: '1px solid #f0f0f0',
+                borderRadius: 10,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 12,
+              }}
+            >
+              <Text strong style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <UserPlus size={16} color="#1890ff" /> Thêm học sinh vào slot
+              </Text>
+
+              <Select
+                mode="multiple"
+                showSearch
+                allowClear
+                maxTagCount="responsive"
+                placeholder="Tìm và chọn một hoặc nhiều học sinh..."
+                value={selectedStudentIds}
+                onChange={setSelectedStudentIds}
+                filterOption={(input, option) =>
+                  normalizeVietnamese(option?.searchLabel || '').includes(
+                    normalizeVietnamese(input)
+                  )
+                }
+                options={students.map((s) => {
+                  const displayName = s.name || s.username || 'Unnamed';
+                  const gradeLabel = s.grade || 'Chưa phân lớp';
+                  return {
+                    value: s.id,
+                    label: `${displayName} - ${gradeLabel}`,
+                    searchLabel: `${displayName} ${s.username || ''} ${gradeLabel}`,
+                  };
+                })}
+                style={{ width: '100%' }}
+              />
+
+              {/* Option lặp lại hiển thị sẵn cùng lúc */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  Áp dụng thêm cho các ngày khác với cùng slot này:
+                </Text>
+                <Radio.Group
+                  value={repeatMode}
+                  onChange={(e) => setRepeatMode(e.target.value)}
+                  optionType="button"
+                  buttonStyle="solid"
+                  size="small"
+                >
+                  <Radio.Button value="single">
+                    Chỉ ngày {dayjs(activeSlotModal.dateStr).format('DD/MM')}
+                  </Radio.Button>
+                  <Radio.Button value="week">Theo tuần</Radio.Button>
+                  <Radio.Button value="month">Theo tuần đến hết tháng</Radio.Button>
+                </Radio.Group>
+
+                {repeatMode !== 'single' && modalWeekStart && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 4 }}>
+                    <Checkbox.Group
+                      value={selectedWeekdays}
+                      onChange={setSelectedWeekdays}
+                      style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}
+                    >
+                      {WEEKDAY_SHORT.map((label, idx) => (
+                        <Checkbox key={idx} value={idx}>
+                          {label}
+                          {repeatMode === 'week'
+                            ? ` (${modalWeekStart.add(idx, 'day').format('DD/MM')})`
+                            : ''}
+                        </Checkbox>
+                      ))}
+                    </Checkbox.Group>
+                    <Text type="secondary" style={{ fontSize: 12 }}>
+                      Sẽ thêm vào {targetDates.length} ngày
+                      {targetDates.length > 0 && targetDates.length <= 8
+                        ? `: ${targetDates.map((d) => dayjs(d).format('DD/MM')).join(', ')}`
+                        : ''}
+                    </Text>
+                  </div>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <Button
+                  type="primary"
+                  icon={<UserPlus size={15} />}
+                  onClick={handleAddStudentToSlot}
+                  loading={modalLoading}
+                  disabled={selectedStudentIds.length === 0 || targetDates.length === 0}
+                >
+                  Thêm {selectedStudentIds.length > 0 ? `${selectedStudentIds.length} HS` : ''} vào{' '}
+                  {targetDates.length > 1 ? `${targetDates.length} buổi` : 'slot'}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

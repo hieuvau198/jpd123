@@ -200,6 +200,100 @@ export const deleteStudentSlot = async (id) => {
   }
 };
 
+export const updateStudentSlot = async (id, data) => {
+  if (!id) throw new Error('Missing slot ID');
+  try {
+    const slotRef = doc(db, SLOTS_COLLECTION, id);
+    await updateDoc(slotRef, {
+      ...data,
+      updatedAt: serverTimestamp(),
+    });
+    clearSlotCache();
+    return { success: true };
+  } catch (error) {
+    console.error('Lỗi khi cập nhật slot học sinh:', error);
+    throw error;
+  }
+};
+
+export const addStudentsToSlotsBatch = async ({
+  students = [],
+  defaultSlotId,
+  dates = [],
+  existingSlots = [],
+}) => {
+  const uniqueDates = [...new Set((dates || []).filter(Boolean))];
+  if (!defaultSlotId || students.length === 0 || uniqueDates.length === 0) {
+    return { success: true, addedCount: 0 };
+  }
+
+  const existingSet = new Set(
+    existingSlots
+      .filter((s) => s.defaultSlotId === defaultSlotId)
+      .map((s) => `${s.studentId}__${s.date}`)
+  );
+
+  const pairsToAdd = [];
+  students.forEach((student) => {
+    const studentId = student?.id;
+    if (!studentId) return;
+    const studentName = student?.name || student?.username || '';
+    uniqueDates.forEach((dateStr) => {
+      const key = `${studentId}__${dateStr}`;
+      if (!existingSet.has(key)) {
+        existingSet.add(key);
+        pairsToAdd.push({ studentId, studentName, dateStr });
+      }
+    });
+  });
+
+  if (pairsToAdd.length === 0) {
+    return { success: true, addedCount: 0 };
+  }
+
+  try {
+    for (let i = 0; i < pairsToAdd.length; i += FIRESTORE_BATCH_LIMIT) {
+      const chunk = pairsToAdd.slice(i, i + FIRESTORE_BATCH_LIMIT);
+      const batch = writeBatch(db);
+      chunk.forEach(({ studentId, studentName, dateStr }) => {
+        const docRef = doc(collection(db, SLOTS_COLLECTION));
+        batch.set(docRef, {
+          defaultSlotId,
+          studentId,
+          studentName,
+          date: dateStr,
+          status: 'pending',
+          note: '',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      });
+      await batch.commit();
+    }
+
+    clearSlotCache();
+    return { success: true, addedCount: pairsToAdd.length };
+  } catch (error) {
+    console.error('Lỗi khi thêm hàng loạt slot học sinh:', error);
+    throw error;
+  }
+};
+
+export const addStudentSlotsBatch = async ({
+  studentId,
+  studentName,
+  defaultSlotId,
+  dates = [],
+  existingSlots = [],
+}) => {
+  return addStudentsToSlotsBatch({
+    students: studentId ? [{ id: studentId, name: studentName }] : [],
+    defaultSlotId,
+    dates,
+    existingSlots,
+  });
+};
+
 
 /**
  * Đồng bộ tất cả thay đổi của học sinh cùng lúc (Tạo mới, Cập nhật, Xóa)
