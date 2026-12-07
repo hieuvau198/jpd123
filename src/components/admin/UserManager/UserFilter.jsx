@@ -1,99 +1,103 @@
 // src/components/admin/UserManager/UserFilter.jsx
 import React from 'react';
-import { Card, Input, Tag, Button, Select } from 'antd';
-import { Search } from 'lucide-react';
+import { Select, Button } from 'antd';
+import { ArrowUpDown, GraduationCap, Shield, RotateCcw } from 'lucide-react';
 
-const { CheckableTag } = Tag;
+const SORT_OPTIONS = [
+  { value: 'coin_desc', label: 'Điểm cao nhất' },
+  { value: 'coin_asc', label: 'Điểm thấp nhất' },
+  { value: 'last_attempt_desc', label: 'Làm bài gần nhất' },
+  { value: 'last_attempt_asc', label: 'Làm bài trễ nhất' },
+];
+
+const ROLE_OPTIONS = [
+  { value: 'Student', label: 'Student' },
+  { value: 'Admin', label: 'Admin' },
+];
 
 const UserFilter = ({
-  searchText,
-  setSearchText,
-  selectedGrades,
-  setSelectedGrades,
   sortBy,
   setSortBy,
-  gradesData
+  selectedGrades,
+  setSelectedGrades,
+  selectedRole,
+  setSelectedRole,
+  gradesData,
+  onReset,
 }) => {
-  const handleGradeToggle = (grade, checked) => {
-    let nextSelectedTags;
-    if (grade === 'All') {
-      nextSelectedTags = checked ? ['All'] : [];
-    } else {
-      nextSelectedTags = checked
-        ? [...selectedGrades.filter(g => g !== 'All'), grade]
-        : selectedGrades.filter((t) => t !== grade);
-    }
-    setSelectedGrades(nextSelectedTags);
-  };
+  const hasActiveFilters = Boolean(sortBy || selectedGrades.length > 0 || selectedRole);
 
   return (
-    <Card style={{ marginBottom: 20 }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        
-        <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
-          {/* Search Bar */}
-          <Input 
-            prefix={<Search size={16} style={{ color: '#bfbfbf' }} />}
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-            allowClear
-            style={{ maxWidth: 400, flex: 1 }}
-          />
-
-          {/* Sort Dropdown */}
-          <Select 
-            value={sortBy} 
-            onChange={setSortBy} 
-            style={{ width: 180 }}
-            options={[
-              { value: 'date', label: 'Date' },
-              { value: 'name', label: 'Name' },
-              { value: 'coin', label: 'Rank' },
-            ]}
-          />
-        </div>
-
-        {/* Grade Tags Filter */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <CheckableTag
-            key="All"
-            checked={selectedGrades.includes('All')}
-            onChange={(checked) => handleGradeToggle('All', checked)}
-            style={{
-              border: '1px solid #d9d9d9',
-              padding: '4px 12px',
-              borderRadius: '16px',
-              fontSize: '14px'
-            }}
-          >
-            All
-          </CheckableTag>
-
-          {gradesData.map((grade) => (
-            <CheckableTag
-              key={grade}
-              checked={selectedGrades.includes(grade)}
-              onChange={(checked) => handleGradeToggle(grade, checked)}
-              style={{
-                border: '1px solid #d9d9d9',
-                padding: '4px 12px',
-                borderRadius: '16px',
-                fontSize: '14px'
-              }}
-            >
-              {grade}
-            </CheckableTag>
-          ))}
-          
-          {/* Clear Filters Button */}
-          {selectedGrades.length > 0 && (
-            <Button type="link" size="small" onClick={() => setSelectedGrades([])}>
-              Clear
-            </Button>
-          )}
-        </div>
+    <div
+      style={{
+        marginBottom: 16,
+        padding: '10px 14px',
+        background: '#fafafa',
+        border: '1px solid #f0f0f0',
+        borderRadius: 8,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 12,
+        flexWrap: 'wrap',
+      }}
+    >
+      {/* Sort */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '1 1 240px', minWidth: 220 }}>
+        <ArrowUpDown size={15} style={{ color: '#595959', flexShrink: 0 }} />
+        <Select
+          allowClear
+          placeholder="Sắp xếp theo..."
+          value={sortBy}
+          onChange={setSortBy}
+          options={SORT_OPTIONS}
+          style={{ width: '100%' }}
+          size="middle"
+        />
       </div>
-    </Card>
+
+      {/* Grade multi-select */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '1.5 1 240px', minWidth: 200 }}>
+        <GraduationCap size={16} style={{ color: '#595959', flexShrink: 0 }} />
+        <Select
+          mode="multiple"
+          allowClear
+          maxTagCount="responsive"
+          placeholder="Chọn Grade (nhiều)"
+          value={selectedGrades}
+          onChange={setSelectedGrades}
+          options={gradesData.map((grade) => ({ value: grade, label: grade }))}
+          style={{ width: '100%' }}
+          size="middle"
+        />
+      </div>
+
+      {/* Role */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '0 1 160px', minWidth: 140 }}>
+        <Shield size={15} style={{ color: '#595959', flexShrink: 0 }} />
+        <Select
+          allowClear
+          placeholder="Chọn Role"
+          value={selectedRole}
+          onChange={setSelectedRole}
+          options={ROLE_OPTIONS}
+          style={{ width: '100%' }}
+          size="middle"
+        />
+      </div>
+
+      {/* Reset button */}
+      {hasActiveFilters && (
+        <Button
+          type="link"
+          size="small"
+          icon={<RotateCcw size={13} />}
+          onClick={onReset}
+          style={{ padding: '0 4px', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+        >
+          Xóa lọc
+        </Button>
+      )}
+    </div>
   );
 };
 

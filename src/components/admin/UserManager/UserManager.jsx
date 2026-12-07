@@ -20,7 +20,9 @@ import {
   deleteUser,
   getAllGroups
 } from '../../../firebase/userService';
+import { getAllHistories } from '../../../firebase/historyService';
 import gradesData from '../../../data/system/grades.json';
+import UserFilter from './UserFilter';
 import UserModal from './UserModal';
 import UserHistoryModal from './UserHistoryModal';
 import StudentScheduleModal from '../Schedule/StudentScheduleModal';
@@ -43,6 +45,9 @@ const UserManager = () => {
   const [groups, setGroups] = useState([]);
   const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [sortBy, setSortBy] = useState(undefined);
+  const [selectedGrades, setSelectedGrades] = useState([]);
+  const [selectedRole, setSelectedRole] = useState(undefined);
 
   // Modals state
   const [userModalOpen, setUserModalOpen] = useState(false);
@@ -66,11 +71,31 @@ const UserManager = () => {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [usersList, groupsList] = await Promise.all([
+      const [usersList, groupsList, historiesMap] = await Promise.all([
         getAllUsers(),
-        getAllGroups()
+        getAllGroups(),
+        getAllHistories()
       ]);
-      setUsers(usersList);
+
+      const enrichedUsers = usersList.map((user) => {
+        const practices = historiesMap[user.id] || {};
+        let latestMs = 0;
+        Object.values(practices).forEach((practice) => {
+          const raw = practice?.lastAccessed;
+          if (raw) {
+            const ms = typeof raw?.toDate === 'function' ? raw.toDate().getTime() : new Date(raw).getTime();
+            if (!Number.isNaN(ms) && ms > latestMs) {
+              latestMs = ms;
+            }
+          }
+        });
+        return {
+          ...user,
+          lastAttemptMs: latestMs
+        };
+      });
+
+      setUsers(enrichedUsers);
       setGroups(groupsList);
     } catch (error) {
       message.error('Failed to load user management data');
@@ -122,23 +147,58 @@ const UserManager = () => {
     }
   };
 
+  const handleResetFilters = () => {
+    setSortBy(undefined);
+    setSelectedGrades([]);
+    setSelectedRole(undefined);
+  };
+
   const filteredUsers = useMemo(() => {
-    if (!searchTerm.trim()) return users;
     const cleanSearch = normalizeVietnamese(searchTerm);
-    return users.filter((u) => {
-      const normalizedName = normalizeVietnamese(u.name);
-      const normalizedUsername = normalizeVietnamese(u.username);
-      return normalizedName.includes(cleanSearch) || normalizedUsername.includes(cleanSearch);
+
+    const filtered = users.filter((u) => {
+      if (cleanSearch) {
+        const normalizedName = normalizeVietnamese(u.name);
+        const normalizedUsername = normalizeVietnamese(u.username);
+        if (!normalizedName.includes(cleanSearch) && !normalizedUsername.includes(cleanSearch)) {
+          return false;
+        }
+      }
+
+      if (selectedGrades.length > 0 && !selectedGrades.includes(u.grade)) {
+        return false;
+      }
+
+      if (selectedRole && (u.role || 'Student') !== selectedRole) {
+        return false;
+      }
+
+      return true;
     });
-  }, [users, searchTerm]);
+
+    if (!sortBy) return filtered;
+
+    return [...filtered].sort((a, b) => {
+      switch (sortBy) {
+        case 'coin_desc':
+          return (b.personal_coins || 0) - (a.personal_coins || 0);
+        case 'coin_asc':
+          return (a.personal_coins || 0) - (b.personal_coins || 0);
+        case 'last_attempt_desc':
+          return (b.lastAttemptMs || 0) - (a.lastAttemptMs || 0);
+        case 'last_attempt_asc':
+          return (a.lastAttemptMs || 0) - (b.lastAttemptMs || 0);
+        default:
+          return 0;
+      }
+    });
+  }, [users, searchTerm, selectedGrades, selectedRole, sortBy]);
 
   const columns = useMemo(() => {
     const cols = [
       {
         title: 'User Details',
         key: 'name',
-        sorter: (a, b) => (a.name || '').localeCompare(b.name || '', 'vi', { sensitivity: 'base' }),
-        sortDirections: ['ascend', 'descend'],
         render: (_, record) => (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <Text strong style={{ fontSize: 15, color: '#262626' }}>
@@ -171,45 +231,29 @@ const UserManager = () => {
         {
           title: 'Username',
           dataIndex: 'username',
-          key: 'username',
-          sorter: (a, b) => (a.username || '').localeCompare(b.username || ''),
-          sortDirections: ['ascend', 'descend']
+          key: 'username'
         },
         {
           title: 'Role',
           dataIndex: 'role',
           key: 'role',
-          sorter: (a, b) => (a.role || 'Student').localeCompare(b.role || 'Student'),
-          sortDirections: ['ascend', 'descend'],
           render: (role) => <Tag color={role === 'Admin' ? 'geekblue' : 'green'}>{role || 'Student'}</Tag>
         },
         {
           title: 'Grade',
           dataIndex: 'grade',
           key: 'grade',
-          sorter: (a, b) => {
-            const indexA = gradesData.indexOf(a.grade);
-            const indexB = gradesData.indexOf(b.grade);
-            return (indexA === -1 ? 999 : indexA) - (indexB === -1 ? 999 : indexB);
-          },
-          sortDirections: ['ascend', 'descend'],
-          render: (grade) => <Tag color="purple">{grade || 'N/A'}</Tag>,
-          filters: gradesData.map((grade) => ({ text: grade, value: grade })),
-          onFilter: (value, record) => record.grade === value
+          render: (grade) => <Tag color="purple">{grade || 'N/A'}</Tag>
         },
         {
           title: 'Level / Title',
           key: 'level_title',
-          sorter: (a, b) => (a.level || 1) - (b.level || 1),
-          sortDirections: ['ascend', 'descend'],
           render: (_, record) => <span>Lvl {record.level || 1} - {record.title || 'Noob'}</span>
         },
         {
           title: 'Coins',
           dataIndex: 'personal_coins',
           key: 'coins',
-          sorter: (a, b) => (a.personal_coins || 0) - (b.personal_coins || 0),
-          sortDirections: ['ascend', 'descend'],
           render: (coins) => <span style={{ fontWeight: 600, color: '#fa8c16' }}>{coins || 0}</span>
         }
       );
@@ -282,7 +326,7 @@ const UserManager = () => {
           </Button>
         </div>
 
-        <div style={{ marginBottom: 16 }}>
+        <div style={{ marginBottom: 12 }}>
           <Input
             placeholder="Search by name or username"
             prefix={<Search size={16} style={{ color: '#8c8c8c', marginRight: 4 }} />}
@@ -293,6 +337,17 @@ const UserManager = () => {
             size="middle"
           />
         </div>
+
+        <UserFilter
+          sortBy={sortBy}
+          setSortBy={setSortBy}
+          selectedGrades={selectedGrades}
+          setSelectedGrades={setSelectedGrades}
+          selectedRole={selectedRole}
+          setSelectedRole={setSelectedRole}
+          gradesData={gradesData}
+          onReset={handleResetFilters}
+        />
 
         <Table
           dataSource={filteredUsers}
