@@ -2,8 +2,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Upload, Button, Table, message, Popconfirm, Tag as AntTag, Typography, Select, Modal, Input } from 'antd';
 import { UploadCloud, Trash2, RefreshCw, Filter, Edit } from 'lucide-react';
-import { getAllPhonetics, getPhoneticsByTag, savePhoneticSet, deletePhoneticSet, updatePhoneticSet } from '../../firebase/phoneticService';
-import tagsData from '../../data/system/tags.json';
+import { getAllPhonetics, getPhoneticsByTag, savePhoneticSet, deletePhoneticSet, updatePhoneticSet } from '../../../firebase/phoneticService';
+import tagsData from '../../../data/system/tags.json';
 
 const { Text } = Typography;
 const { Option } = Select;

@@ -3,11 +3,11 @@ import { Upload, Button, Table, message, Popconfirm, Tag as AntTag, Typography, 
 // 1. ADD 'Edit' ICON HERE
 import { UploadCloud, Trash2, RefreshCw, Plus, Shield, Edit } from 'lucide-react';
 // 2. IMPORT 'updateDefenseSet' HERE
-import { getAllDefenses, saveDefenseSet, deleteDefenseSet, updateDefenseSet } from '../../firebase/defenseService';
-import { getAllFlashcards } from '../../firebase/flashcardService';
-import { getAllQuizzes } from '../../firebase/quizService';
-import { getAllRepairs } from '../../firebase/repairService';
-import { getAllSpeaks } from '../../firebase/speakService';
+import { getAllDefenses, saveDefenseSet, deleteDefenseSet, updateDefenseSet } from '../../../firebase/defenseService';
+import { getAllFlashcards } from '../../../firebase/flashcardService';
+import { getAllQuizzes } from '../../../firebase/quizService';
+import { getAllRepairs } from '../../../firebase/repairService';
+import { getAllSpeaks } from '../../../firebase/speakService';
 
 const { Text } = Typography;
 const { Option } = Select;

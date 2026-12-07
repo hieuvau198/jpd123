@@ -6,9 +6,16 @@ import {
   writeBatch, arrayUnion, arrayRemove 
 } from 'firebase/firestore'; 
 import titlesData from '../data/system/titles.json';
+import { clearSlotCache } from './slotService';
+import { clearMissionCache } from './missionService';
 
 const COLLECTION_NAME = 'users';
 const GROUPS_COLLECTION = 'groups';
+const HISTORY_COLLECTION = 'history';
+const MISSIONS_COLLECTION = 'missions';
+const SLOTS_COLLECTION = 'slots';
+const FIRESTORE_BATCH_LIMIT = 450;
+const FIRESTORE_IN_LIMIT = 30;
 
 export const getAllGroups = async () => {
   try {
@@ -116,27 +123,75 @@ export const updateUser = async (id, userData) => {
   }
 };
 
-export const deleteUser = async (id) => {
-  try {
+const commitBatchOperations = async (operations) => {
+  for (let i = 0; i < operations.length; i += FIRESTORE_BATCH_LIMIT) {
     const batch = writeBatch(db);
-    const userRef = doc(db, COLLECTION_NAME, id);
+    const chunk = operations.slice(i, i + FIRESTORE_BATCH_LIMIT);
+    chunk.forEach((op) => op(batch));
+    await batch.commit();
+  }
+};
 
-    const q = query(collection(db, GROUPS_COLLECTION), where("studentIds", "array-contains", id));
-    const currentGroupsSnap = await getDocs(q);
-    
-    currentGroupsSnap.forEach(groupDoc => {
-      batch.update(groupDoc.ref, {
-        studentIds: arrayRemove(id)
-      });
+export const deleteUsers = async (ids) => {
+  const uniqueIds = [...new Set((ids || []).filter(Boolean))];
+  if (uniqueIds.length === 0) return { success: true, deletedCount: 0 };
+
+  try {
+    const operations = [];
+    const idSet = new Set(uniqueIds);
+
+    // 1. Delete user documents & history documents
+    uniqueIds.forEach((id) => {
+      operations.push((batch) => batch.delete(doc(db, COLLECTION_NAME, id)));
+      operations.push((batch) => batch.delete(doc(db, HISTORY_COLLECTION, id)));
     });
 
-    batch.delete(userRef);
-    await batch.commit();
-    return { success: true };
+    // 2. Remove deleted users from any groups' studentIds
+    const groupsSnap = await getDocs(collection(db, GROUPS_COLLECTION));
+    groupsSnap.forEach((groupDoc) => {
+      const studentIds = groupDoc.data()?.studentIds || [];
+      const matchingIds = studentIds.filter((sId) => idSet.has(sId));
+      if (matchingIds.length > 0) {
+        operations.push((batch) =>
+          batch.update(groupDoc.ref, {
+            studentIds: arrayRemove(...matchingIds)
+          })
+        );
+      }
+    });
+
+    // 3. Delete related missions & slots in chunks of 30 (Firestore 'in' limit)
+    for (let i = 0; i < uniqueIds.length; i += FIRESTORE_IN_LIMIT) {
+      const idChunk = uniqueIds.slice(i, i + FIRESTORE_IN_LIMIT);
+
+      const [missionsSnap, slotsSnap] = await Promise.all([
+        getDocs(query(collection(db, MISSIONS_COLLECTION), where("userId", "in", idChunk))),
+        getDocs(query(collection(db, SLOTS_COLLECTION), where("studentId", "in", idChunk)))
+      ]);
+
+      missionsSnap.forEach((missionDoc) => {
+        operations.push((batch) => batch.delete(missionDoc.ref));
+      });
+
+      slotsSnap.forEach((slotDoc) => {
+        operations.push((batch) => batch.delete(slotDoc.ref));
+      });
+    }
+
+    await commitBatchOperations(operations);
+
+    uniqueIds.forEach((id) => clearMissionCache(id));
+    clearSlotCache();
+
+    return { success: true, deletedCount: uniqueIds.length };
   } catch (error) {
-    console.error("Error deleting user:", error);
+    console.error("Error deleting users:", error);
     throw error;
   }
+};
+
+export const deleteUser = async (id) => {
+  return deleteUsers([id]);
 };
 
 export const loginUser = async (username, password, role) => {

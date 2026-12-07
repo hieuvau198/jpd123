@@ -6,6 +6,14 @@ const COLLECTION_NAME = 'missions';
 // Simple in-memory cache to prevent redundant Firebase queries
 const missionCache = {};
 
+export const clearMissionCache = (userId = null) => {
+  if (userId) {
+    delete missionCache[userId];
+  } else {
+    Object.keys(missionCache).forEach((key) => delete missionCache[key]);
+  }
+};
+
 export const getUserMissions = async (userId, forceRefresh = false) => {
   // 1. Return cached result if available and we aren't forcing a refresh
   if (!forceRefresh && missionCache[userId]) {

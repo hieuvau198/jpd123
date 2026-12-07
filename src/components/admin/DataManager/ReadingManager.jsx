@@ -8,10 +8,10 @@ import {
   saveReadingSet, 
   updateReadingSet, 
   deleteReadingSet 
-} from '../../firebase/readingService';
+} from '../../../firebase/readingService';
 
 // IMPORT DEDICATED READING TAGS
-import readingTagsData from '../../data/system/reading_tags.json';
+import readingTagsData from '../../../data/system/reading_tags.json';
 
 const { Text } = Typography;
 const { Option } = Select;

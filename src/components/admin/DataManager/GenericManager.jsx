@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Upload, Button, Table, message, Popconfirm, Tag as AntTag, Typography, Select, Modal, Alert, Flex } from 'antd';
 // Added Download
 import { UploadCloud, Trash2, RefreshCw, Filter, Eye, CheckCircle, Brain, Download } from 'lucide-react';
-import tagsData from '../../data/system/tags.json';
+import tagsData from '../../../data/system/tags.json';
 
 // --- ADDED FOR CHEMISTRY RENDERING ---
 import 'katex/dist/katex.min.css';

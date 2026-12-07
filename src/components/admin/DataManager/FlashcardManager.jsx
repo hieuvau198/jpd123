@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Upload, Button, Table, message, Popconfirm, Tag as AntTag, Typography, Select, Modal, Input, Space } from 'antd';
 import { UploadCloud, Trash2, RefreshCw, Filter, Download, Eye } from 'lucide-react';
-import { getAllFlashcards, getFlashcardsByTag, saveFlashcardSet, deleteFlashcardSet } from '../../firebase/flashcardService';
-import tagsData from '../../data/system/tags.json';
+import { getAllFlashcards, getFlashcardsByTag, saveFlashcardSet, deleteFlashcardSet } from '../../../firebase/flashcardService';
+import tagsData from '../../../data/system/tags.json';
 
 const { Text } = Typography;
 const { Option } = Select;

@@ -9,6 +9,8 @@ import ProtectedRoute from './components/layout/ProtectedRoute';
 
 // Components
 import AdminDashboard from './components/admin/AdminDashboard';
+import DataManager from './components/admin/DataManager/DataManager';
+import ScheduleManager from './components/admin/Schedule/ScheduleManager';
 import Home from './pages/Home';
 import Login from './pages/Login'; 
 import Profile from './pages/Profile'; 
@@ -64,7 +66,9 @@ export default function App() {
         
         {/* Admin */}
         <Route path="/admin" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
-        <Route path="/admin/users" element={<ProtectedRoute><UserManager /></ProtectedRoute>} /> 
+        <Route path="/admin/data" element={<ProtectedRoute><DataManager /></ProtectedRoute>} />
+        <Route path="/admin/users" element={<ProtectedRoute><UserManager /></ProtectedRoute>} />
+        <Route path="/admin/schedule" element={<ProtectedRoute><ScheduleManager /></ProtectedRoute>} />
         <Route path="/admin/groups" element={<ProtectedRoute><GroupManager /></ProtectedRoute>} />
         <Route path="/admin/user-history" element={<ProtectedRoute><UserHistoryPage /></ProtectedRoute>} />
         

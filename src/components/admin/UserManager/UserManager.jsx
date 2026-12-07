@@ -17,7 +17,7 @@ import {
   getAllUsers,
   createUser,
   updateUser,
-  deleteUser,
+  deleteUsers,
   getAllGroups
 } from '../../../firebase/userService';
 import { getAllHistories } from '../../../firebase/historyService';
@@ -48,6 +48,8 @@ const UserManager = () => {
   const [sortBy, setSortBy] = useState(undefined);
   const [selectedGrades, setSelectedGrades] = useState([]);
   const [selectedRole, setSelectedRole] = useState(undefined);
+  const [isDeleteMode, setIsDeleteMode] = useState(false);
+  const [selectedRowKeys, setSelectedRowKeys] = useState([]);
 
   // Modals state
   const [userModalOpen, setUserModalOpen] = useState(false);
@@ -134,14 +136,22 @@ const UserManager = () => {
     }
   };
 
-  const handleDelete = async (id) => {
+  const handleCancelDeleteMode = () => {
+    setIsDeleteMode(false);
+    setSelectedRowKeys([]);
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedRowKeys.length === 0) return;
     setLoading(true);
     try {
-      await deleteUser(id);
-      message.success('User deleted successfully');
+      await deleteUsers(selectedRowKeys);
+      message.success(`Đã xóa vĩnh viễn ${selectedRowKeys.length} user và dữ liệu liên quan`);
+      setIsDeleteMode(false);
+      setSelectedRowKeys([]);
       fetchData();
     } catch (error) {
-      message.error('Failed to delete user');
+      message.error('Xóa user thất bại');
     } finally {
       setLoading(false);
     }
@@ -262,7 +272,7 @@ const UserManager = () => {
     cols.push({
       title: 'Action',
       key: 'action',
-      width: 140,
+      width: 110,
       render: (_, record) => (
         <Space size="small">
           {/* Nút Xem lịch sử bài làm */}
@@ -297,16 +307,6 @@ const UserManager = () => {
               onClick={() => handleOpenUserModal(record)}
             />
           </Tooltip>
-
-          {/* Nút Xóa */}
-          <Popconfirm
-            title="Delete this user?"
-            onConfirm={() => handleDelete(record.id)}
-            okText="Yes"
-            cancelText="No"
-          >
-            <Button type="text" danger icon={<Trash2 size={16} />} />
-          </Popconfirm>
         </Space>
       )
     });
@@ -349,11 +349,56 @@ const UserManager = () => {
           onReset={handleResetFilters}
         />
 
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+          {!isDeleteMode ? (
+            <Button
+              danger
+              icon={<Trash2 size={15} />}
+              onClick={() => setIsDeleteMode(true)}
+            >
+              Xóa user
+            </Button>
+          ) : (
+            <>
+              <Popconfirm
+                title={`Xóa vĩnh viễn ${selectedRowKeys.length} user đã chọn?`}
+                description="Toàn bộ thông tin liên quan (lịch sử làm bài, nhiệm vụ, lịch học, nhóm) sẽ bị xóa vĩnh viễn."
+                onConfirm={handleBulkDelete}
+                okText="Xóa vĩnh viễn"
+                okButtonProps={{ danger: true }}
+                cancelText="Hủy"
+                disabled={selectedRowKeys.length === 0}
+              >
+                <Button
+                  type="primary"
+                  danger
+                  icon={<Trash2 size={15} />}
+                  disabled={selectedRowKeys.length === 0}
+                  loading={loading}
+                >
+                  Xác nhận xóa ({selectedRowKeys.length})
+                </Button>
+              </Popconfirm>
+              <Button onClick={handleCancelDeleteMode} disabled={loading}>
+                Hủy
+              </Button>
+            </>
+          )}
+        </div>
+
         <Table
           dataSource={filteredUsers}
           columns={columns}
           rowKey="id"
           loading={loading}
+          rowSelection={
+            isDeleteMode
+              ? {
+                  selectedRowKeys,
+                  onChange: (keys) => setSelectedRowKeys(keys)
+                }
+              : undefined
+          }
           pagination={{ pageSize: 8, size: 'small' }}
         />
       </Card>
