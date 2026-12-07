@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Upload, Button, Table, message, Popconfirm, Tag as AntTag, Typography, Modal, Form, Select, Input, InputNumber } from 'antd';
+import { sortDataItems } from './dataSortUtils';
 // 1. ADD 'Edit' ICON HERE
 import { UploadCloud, Trash2, RefreshCw, Plus, Shield, Edit } from 'lucide-react';
 // 2. IMPORT 'updateDefenseSet' HERE
@@ -12,10 +13,11 @@ import { getAllSpeaks } from '../../../firebase/speakService';
 const { Text } = Typography;
 const { Option } = Select;
 
-const DefenseManager = ({ icon, color, uploadText, uploadColor }) => {
+const DefenseManager = ({ icon, color, uploadText, uploadColor, externalSort }) => {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
   const [selectedRowKeys, setSelectedRowKeys] = useState([]);
+  const activeSort = externalSort || 'id_asc';
   
   const [isModalVisible, setIsModalVisible] = useState(false);
   // 3. ADD editingId STATE
@@ -211,6 +213,8 @@ const DefenseManager = ({ icon, color, uploadText, uploadColor }) => {
     },
   ];
 
+  const sortedData = useMemo(() => sortDataItems(data, activeSort), [data, activeSort]);
+
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 }}>
@@ -242,7 +246,7 @@ const DefenseManager = ({ icon, color, uploadText, uploadColor }) => {
       <Table 
         rowSelection={{ selectedRowKeys, onChange: setSelectedRowKeys }}
         columns={columns} 
-        dataSource={data} 
+        dataSource={sortedData} 
         rowKey="id"
         loading={loading}
         pagination={{ pageSize: 10 }}

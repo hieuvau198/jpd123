@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Upload, Button, Table, message, Popconfirm, Tag as AntTag, Typography, Select, Modal, Alert, Flex } from 'antd';
 // Added Download
 import { UploadCloud, Trash2, RefreshCw, Filter, Eye, CheckCircle, Brain, Download } from 'lucide-react';
 import tagsData from '../../../data/system/tags.json';
+import { sortDataItems } from './dataSortUtils';
 
 // --- ADDED FOR CHEMISTRY RENDERING ---
 import 'katex/dist/katex.min.css';
@@ -17,11 +18,13 @@ const compareNaturalById = (a, b) => {
   return keyA.localeCompare(keyB, undefined, { numeric: true, sensitivity: 'base' });
 };
 
-const GenericManager = ({ type, icon, color, uploadText, uploadColor, fetchFn, fetchByTagFn, saveFn, deleteFn }) => {
+const GenericManager = ({ type, icon, color, uploadText, uploadColor, fetchFn, fetchByTagFn, saveFn, deleteFn, externalTag, externalSort }) => {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
   const [selectedRowKeys, setSelectedRowKeys] = useState([]);
-  const [selectedTag, setSelectedTag] = useState(fetchByTagFn ? 'none' : 'all');
+  const [internalTag, setInternalTag] = useState(fetchByTagFn ? 'none' : 'all');
+  const selectedTag = externalTag !== undefined ? externalTag : internalTag;
+  const activeSort = externalSort || 'id_asc';
   const processingFiles = useRef(0);
 
   const [previewVisible, setPreviewVisible] = useState(false);
@@ -187,13 +190,15 @@ const GenericManager = ({ type, icon, color, uploadText, uploadColor, fetchFn, f
     },
   ];
 
+  const sortedData = useMemo(() => sortDataItems(data, activeSort), [data, activeSort]);
+
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 }}>
-        {fetchByTagFn ? (
+      <div style={{ display: 'flex', justifyContent: externalTag !== undefined ? 'flex-end' : 'space-between', alignItems: 'center', marginBottom: 15 }}>
+        {externalTag === undefined && (fetchByTagFn ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <Filter size={16} color="#888" />
-            <Select value={selectedTag} onChange={setSelectedTag} style={{ width: 200 }}>
+            <Select value={internalTag} onChange={setInternalTag} style={{ width: 200 }}>
               <Option value="none">None</Option>
               <Option value="all">All</Option>
               {tagsData.map(tag => (
@@ -201,7 +206,7 @@ const GenericManager = ({ type, icon, color, uploadText, uploadColor, fetchFn, f
               ))}
             </Select>
           </div>
-        ) : <div />}
+        ) : <div />)}
 
         <div style={{ display: 'flex', gap: 10 }}>
           {selectedRowKeys.length > 0 && (
@@ -225,7 +230,7 @@ const GenericManager = ({ type, icon, color, uploadText, uploadColor, fetchFn, f
         </Upload.Dragger>
       </div>
 
-      <Table rowSelection={{ selectedRowKeys, onChange: setSelectedRowKeys }} columns={columns} dataSource={data} rowKey="id" loading={loading} pagination={{ pageSize: 10 }} size="small" />
+      <Table rowSelection={{ selectedRowKeys, onChange: setSelectedRowKeys }} columns={columns} dataSource={sortedData} rowKey="id" loading={loading} pagination={{ pageSize: 10 }} size="small" />
 
       <Modal
         title={`Preview: ${previewData?.title}`}

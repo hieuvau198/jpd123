@@ -1,5 +1,5 @@
 // src/components/admin/ReadingManager.jsx
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Upload, Button, Table, message, Popconfirm, Tag as AntTag, Typography, Select, Modal, Input, Space } from 'antd';
 import { UploadCloud, Trash2, RefreshCw, Filter, Download, Eye, BookOpen } from 'lucide-react';
 import { 
@@ -12,6 +12,7 @@ import {
 
 // IMPORT DEDICATED READING TAGS
 import readingTagsData from '../../../data/system/reading_tags.json';
+import { sortDataItems } from './dataSortUtils';
 
 const { Text } = Typography;
 const { Option } = Select;
@@ -21,12 +22,16 @@ const ReadingManager = ({
   icon = <BookOpen size={20} color="#fa8c16" />, 
   color = "orange", 
   uploadText = "Click or drag JSON reading files to upload", 
-  uploadColor = "#fa8c16" 
+  uploadColor = "#fa8c16",
+  externalTag,
+  externalSort
 }) => {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
   const [selectedRowKeys, setSelectedRowKeys] = useState([]);
-  const [selectedTag, setSelectedTag] = useState('none');
+  const [internalTag, setInternalTag] = useState('none');
+  const selectedTag = externalTag !== undefined ? externalTag : internalTag;
+  const activeSort = externalSort || 'id_asc';
   const processingFiles = useRef(0);
 
   // View / Edit Modal State
@@ -221,24 +226,28 @@ const ReadingManager = ({
     },
   ];
 
+  const sortedData = useMemo(() => sortDataItems(data, activeSort), [data, activeSort]);
+
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 }}>
+      <div style={{ display: 'flex', justifyContent: externalTag !== undefined ? 'flex-end' : 'space-between', alignItems: 'center', marginBottom: 15 }}>
         {/* TAG FILTER */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Filter size={16} color="#888" />
-          <Select 
-            value={selectedTag} 
-            onChange={setSelectedTag} 
-            style={{ width: 220 }}
-          >
-            <Option value="none">None</Option>
-            <Option value="all">All</Option>
-            {readingTagsData.map((tag) => (
-              <Option key={tag.id} value={tag.id}>{tag.name}</Option>
-            ))}
-          </Select>
-        </div>
+        {externalTag === undefined && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Filter size={16} color="#888" />
+            <Select 
+              value={internalTag} 
+              onChange={setInternalTag} 
+              style={{ width: 220 }}
+            >
+              <Option value="none">None</Option>
+              <Option value="all">All</Option>
+              {readingTagsData.map((tag) => (
+                <Option key={tag.id} value={tag.id}>{tag.name}</Option>
+              ))}
+            </Select>
+          </div>
+        )}
 
         <div style={{ display: 'flex', gap: 10 }}>
           {selectedRowKeys.length > 0 && (
@@ -283,7 +292,7 @@ const ReadingManager = ({
       <Table 
         rowSelection={{ selectedRowKeys, onChange: setSelectedRowKeys }}
         columns={columns} 
-        dataSource={data} 
+        dataSource={sortedData} 
         rowKey="id"
         loading={loading}
         pagination={{ pageSize: 10 }}

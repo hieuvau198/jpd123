@@ -1,9 +1,10 @@
 // src/components/admin/ChemReactionManager.jsx
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Upload, Button, Table, message, Popconfirm, Tag as AntTag, Typography, Select, Modal, Alert, Flex } from 'antd';
 // Add Download to imports
 import { UploadCloud, Trash2, RefreshCw, Filter, Eye, Download } from 'lucide-react';
 import tagsData from '../../../data/system/chem_tags.json';
+import { sortDataItems } from './dataSortUtils';
 
 import 'katex/dist/katex.min.css';
 import { BlockMath, InlineMath } from 'react-katex';
@@ -11,10 +12,12 @@ import { BlockMath, InlineMath } from 'react-katex';
 const { Text, Title } = Typography;
 const { Option } = Select;
 
-const ChemReactionManager = ({ icon, color, uploadText, uploadColor, fetchFn, fetchByTagFn, saveFn, deleteFn }) => {
+const ChemReactionManager = ({ icon, color, uploadText, uploadColor, fetchFn, fetchByTagFn, saveFn, deleteFn, externalTag, externalSort }) => {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [selectedTag, setSelectedTag] = useState('none');
+  const [internalTag, setInternalTag] = useState('none');
+  const selectedTag = externalTag !== undefined ? externalTag : internalTag;
+  const activeSort = externalSort || 'id_asc';
   const processingFiles = useRef(0);
 
   const [previewVisible, setPreviewVisible] = useState(false);
@@ -123,17 +126,21 @@ const ChemReactionManager = ({ icon, color, uploadText, uploadColor, fetchFn, fe
     },
   ];
 
+  const sortedData = useMemo(() => sortDataItems(data, activeSort), [data, activeSort]);
+
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Filter size={16} color="#888" />
-          <Select value={selectedTag} onChange={setSelectedTag} style={{ width: 200 }}>
-            <Option value="none">None</Option>
-            <Option value="all">All</Option>
-            {tagsData.map(tag => <Option key={tag.id} value={tag.id}>{tag.name}</Option>)}
-          </Select>
-        </div>
+      <div style={{ display: 'flex', justifyContent: externalTag !== undefined ? 'flex-end' : 'space-between', alignItems: 'center', marginBottom: 15 }}>
+        {externalTag === undefined && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Filter size={16} color="#888" />
+            <Select value={internalTag} onChange={setInternalTag} style={{ width: 200 }}>
+              <Option value="none">None</Option>
+              <Option value="all">All</Option>
+              {tagsData.map(tag => <Option key={tag.id} value={tag.id}>{tag.name}</Option>)}
+            </Select>
+          </div>
+        )}
         <Button icon={<RefreshCw size={16}/>} onClick={loadData} loading={loading} disabled={selectedTag === 'none'}>
           Refresh
         </Button>
@@ -147,7 +154,7 @@ const ChemReactionManager = ({ icon, color, uploadText, uploadColor, fetchFn, fe
         </Upload.Dragger>
       </div>
 
-      <Table columns={columns} dataSource={data} rowKey="id" loading={loading} pagination={{ pageSize: 10 }} size="small" />
+      <Table columns={columns} dataSource={sortedData} rowKey="id" loading={loading} pagination={{ pageSize: 10 }} size="small" />
 
       <Modal
         title={`Preview: ${previewData?.title}`} open={previewVisible} onCancel={() => setPreviewVisible(false)}

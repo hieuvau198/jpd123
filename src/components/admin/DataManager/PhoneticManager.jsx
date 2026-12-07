@@ -1,19 +1,22 @@
 // src/components/admin/PhoneticManager.jsx
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Upload, Button, Table, message, Popconfirm, Tag as AntTag, Typography, Select, Modal, Input } from 'antd';
 import { UploadCloud, Trash2, RefreshCw, Filter, Edit } from 'lucide-react';
 import { getAllPhonetics, getPhoneticsByTag, savePhoneticSet, deletePhoneticSet, updatePhoneticSet } from '../../../firebase/phoneticService';
 import tagsData from '../../../data/system/tags.json';
+import { sortDataItems } from './dataSortUtils';
 
 const { Text } = Typography;
 const { Option } = Select;
 const { TextArea } = Input;
 
-const PhoneticManager = ({ icon, color, uploadText, uploadColor }) => {
+const PhoneticManager = ({ icon, color, uploadText, uploadColor, externalTag, externalSort }) => {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
   const [selectedRowKeys, setSelectedRowKeys] = useState([]);
-  const [selectedTag, setSelectedTag] = useState('none');
+  const [internalTag, setInternalTag] = useState('none');
+  const selectedTag = externalTag !== undefined ? externalTag : internalTag;
+  const activeSort = externalSort || 'id_asc';
   const processingFiles = useRef(0);
 
   // Edit Modal State
@@ -175,23 +178,27 @@ const PhoneticManager = ({ icon, color, uploadText, uploadColor }) => {
     },
   ];
 
+  const sortedData = useMemo(() => sortDataItems(data, activeSort), [data, activeSort]);
+
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Filter size={16} color="#888" />
-          <Select 
-            value={selectedTag} 
-            onChange={setSelectedTag} 
-            style={{ width: 200 }}
-          >
-            <Option value="none">None</Option>
-            <Option value="all">All</Option>
-            {tagsData.map(tag => (
-              <Option key={tag.id} value={tag.id}>{tag.name}</Option>
-            ))}
-          </Select>
-        </div>
+      <div style={{ display: 'flex', justifyContent: externalTag !== undefined ? 'flex-end' : 'space-between', alignItems: 'center', marginBottom: 15 }}>
+        {externalTag === undefined && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Filter size={16} color="#888" />
+            <Select 
+              value={internalTag} 
+              onChange={setInternalTag} 
+              style={{ width: 200 }}
+            >
+              <Option value="none">None</Option>
+              <Option value="all">All</Option>
+              {tagsData.map(tag => (
+                <Option key={tag.id} value={tag.id}>{tag.name}</Option>
+              ))}
+            </Select>
+          </div>
+        )}
 
         <div style={{ display: 'flex', gap: 10 }}>
           {selectedRowKeys.length > 0 && (
@@ -218,7 +225,7 @@ const PhoneticManager = ({ icon, color, uploadText, uploadColor }) => {
       <Table 
         rowSelection={{ selectedRowKeys, onChange: setSelectedRowKeys }}
         columns={columns} 
-        dataSource={data} 
+        dataSource={sortedData} 
         rowKey="id"
         loading={loading}
         pagination={{ pageSize: 10 }}
