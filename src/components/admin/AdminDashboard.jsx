@@ -47,28 +47,7 @@ const AdminDashboard = () => {
   return (
     <div style={{ maxWidth: 1000, margin: '48px auto 24px', padding: 20 }}>
       <div style={{ marginBottom: 28 }}>
-        <div
-          style={{
-            display: 'inline-block',
-            padding: '10px 22px',
-            borderRadius: 12,
-            background: 'rgba(255, 255, 255, 0.92)',
-            backdropFilter: 'blur(8px)',
-            boxShadow: '0 4px 16px rgba(0, 0, 0, 0.12)',
-          }}
-        >
-          <Title
-            level={2}
-            style={{
-              margin: 0,
-              color: '#111827',
-              fontWeight: 700,
-              letterSpacing: '-0.02em',
-            }}
-          >
-            Admin Dashboard
-          </Title>
-        </div>
+        
       </div>
 
       <div

@@ -617,9 +617,11 @@ const ClassManager = () => {
       title: 'Các lớp học đang dạy',
       key: 'classes',
       render: (_, teacher) => {
-        const teacherClasses = classes.filter((c) => c.teacherId === teacher.id);
+        const teacherClasses = classes.filter(
+          (c) => c.teacherId === teacher.id && c.status === 'teaching'
+        );
         if (teacherClasses.length === 0) {
-          return <Text type="secondary">Chưa có lớp</Text>;
+          return <Text type="secondary">Chưa có lớp đang dạy</Text>;
         }
         return (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
