@@ -74,6 +74,7 @@ const ScheduleStudentsTab = ({
   students = [],
   defaultSlots = [],
   allSlots = [],
+  classes = [],
   loading = false,
   onRefresh,
 }) => {
@@ -92,6 +93,7 @@ const ScheduleStudentsTab = ({
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [addDate, setAddDate] = useState(() => dayjs());
   const [addSlotId, setAddSlotId] = useState(undefined);
+  const [addClassId, setAddClassId] = useState('');
   const [addRepeatMode, setAddRepeatMode] = useState('single'); // 'single' | 'week' | 'month'
   const [addWeekdays, setAddWeekdays] = useState(() => [getWeekdayIndexMon0(dayjs())]);
 
@@ -99,7 +101,16 @@ const ScheduleStudentsTab = ({
   const [editingSession, setEditingSession] = useState(null);
   const [editDate, setEditDate] = useState(null);
   const [editSlotId, setEditSlotId] = useState(undefined);
+  const [editClassId, setEditClassId] = useState('');
   const [editStatus, setEditStatus] = useState('pending');
+
+  const classesMap = useMemo(() => {
+    const map = {};
+    (classes || []).forEach((c) => {
+      map[c.id] = c;
+    });
+    return map;
+  }, [classes]);
 
   const resetDraftFromServer = (student, slotsSource) => {
     if (!student) {
@@ -221,6 +232,7 @@ const ScheduleStudentsTab = ({
     const base = dayjs();
     setAddDate(base);
     setAddSlotId(defaultSlots[0]?.id);
+    setAddClassId('');
     setAddRepeatMode('single');
     setAddWeekdays([getWeekdayIndexMon0(base)]);
     setAddModalOpen(true);
@@ -239,7 +251,7 @@ const ScheduleStudentsTab = ({
 
     const existingKeys = new Set(
       draftSessions
-        .filter((s) => s.defaultSlotId === addSlotId)
+        .filter((s) => s.defaultSlotId === addSlotId && (s.classId || '') === (addClassId || ''))
         .map((s) => s.date)
     );
 
@@ -253,6 +265,7 @@ const ScheduleStudentsTab = ({
           studentName: selectedStudent.name || selectedStudent.username || '',
           date: dateStr,
           defaultSlotId: addSlotId,
+          classId: addClassId || '',
           status: 'pending',
           note: '',
           isNew: true,
@@ -296,6 +309,7 @@ const ScheduleStudentsTab = ({
     setEditingSession(record);
     setEditDate(record.date ? dayjs(record.date) : dayjs());
     setEditSlotId(record.defaultSlotId || undefined);
+    setEditClassId(record.classId || '');
     setEditStatus(record.status || 'pending');
   };
 
@@ -313,6 +327,7 @@ const ScheduleStudentsTab = ({
               ...s,
               date: nextDateStr,
               defaultSlotId: editSlotId,
+              classId: editClassId || '',
               status: editStatus,
               isModified: !s.isNew,
             }
@@ -411,6 +426,15 @@ const ScheduleStudentsTab = ({
       },
     },
     {
+      title: 'Lớp học',
+      dataIndex: 'classId',
+      key: 'classId',
+      render: (classId) => {
+        const cls = classesMap[classId];
+        return <Tag color={cls ? 'purple' : 'default'}>{cls?.name || 'Chưa rõ'}</Tag>;
+      },
+    },
+    {
       title: 'Trạng thái',
       dataIndex: 'status',
       key: 'status',
@@ -458,6 +482,11 @@ const ScheduleStudentsTab = ({
         ? `${ds.startTime} - ${ds.endTime} (${ds.title})`
         : `${ds.startTime} - ${ds.endTime}`,
   }));
+
+  const classSelectOptions = [
+    { value: '', label: 'Chưa rõ' },
+    ...classes.map((c) => ({ value: c.id, label: c.name })),
+  ];
 
   const addWeekStart = addDate ? getMondayOfWeek(addDate) : null;
 
@@ -685,6 +714,18 @@ const ScheduleStudentsTab = ({
 
           <div>
             <Text strong style={{ display: 'block', marginBottom: 6 }}>
+              Lớp học
+            </Text>
+            <Select
+              value={addClassId}
+              onChange={setAddClassId}
+              options={classSelectOptions}
+              style={{ width: '100%' }}
+            />
+          </div>
+
+          <div>
+            <Text strong style={{ display: 'block', marginBottom: 6 }}>
               Tùy chọn lặp lại
             </Text>
             <Radio.Group
@@ -761,6 +802,18 @@ const ScheduleStudentsTab = ({
               value={editSlotId}
               onChange={setEditSlotId}
               options={slotSelectOptions}
+              style={{ width: '100%' }}
+            />
+          </div>
+
+          <div>
+            <Text strong style={{ display: 'block', marginBottom: 6 }}>
+              Lớp học
+            </Text>
+            <Select
+              value={editClassId}
+              onChange={setEditClassId}
+              options={classSelectOptions}
               style={{ width: '100%' }}
             />
           </div>

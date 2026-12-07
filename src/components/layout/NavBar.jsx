@@ -74,7 +74,7 @@ export default function NavBar() {
         to="/"
         className="pointer-events-auto bg-white/80 backdrop-blur-md text-black px-4 py-1.5 rounded-full text-sm font-medium shadow-md hover:bg-white transition"
       >
-        Home
+        Trang chủ
       </Link>
 
       {/* RIGHT SIDE BUTTONS (Top Right) */}
@@ -100,7 +100,7 @@ export default function NavBar() {
                 to="/profile"
                 className="pointer-events-auto bg-white/80 backdrop-blur-md text-black px-4 py-1.5 rounded-full text-sm font-medium shadow-md hover:bg-white transition"
               >
-                Profile
+                Hồ sơ
               </Link>
             )}
           </>

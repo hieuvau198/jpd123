@@ -11,6 +11,7 @@ import { clearMissionCache } from './missionService';
 
 const COLLECTION_NAME = 'users';
 const GROUPS_COLLECTION = 'groups';
+const CLASSES_COLLECTION = 'classes';
 const HISTORY_COLLECTION = 'history';
 const MISSIONS_COLLECTION = 'missions';
 const SLOTS_COLLECTION = 'slots';
@@ -41,15 +42,78 @@ export const getAllUsers = async () => {
   }
 };
 
+const slugifyCompact = (str) => {
+  if (!str) return '';
+  return str
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+};
+
+const resolveUniqueStudentUsername = async (baseUsername) => {
+  const snapshot = await getDocs(collection(db, COLLECTION_NAME));
+  const existingSet = new Set();
+  snapshot.forEach((d) => {
+    existingSet.add(d.id.toLowerCase());
+    const uname = d.data()?.username;
+    if (uname) existingSet.add(String(uname).trim().toLowerCase());
+  });
+
+  if (!existingSet.has(baseUsername.toLowerCase())) {
+    return baseUsername;
+  }
+
+  let suffix = 2;
+  while (existingSet.has(`${baseUsername}${suffix}`.toLowerCase())) {
+    suffix += 1;
+  }
+  return `${baseUsername}${suffix}`;
+};
+
 export const createUser = async (userData) => {
   try {
     const { groupIds, ...userFields } = userData;
     const defaultTitleInfo = titlesData[0] || { title: 'Noob', minLevel: 1 };
-    
+    const role = userFields.role || 'Student';
+    const isStudent = role === 'Student';
+
+    let finalUsername = userFields.username?.trim() || '';
+    let finalPassword = userFields.password?.trim() || '';
+
+    if (isStudent && !finalUsername) {
+      const cleanPhone = (userFields.phone || '').replace(/\s+/g, '').trim();
+      let baseUsername = '';
+      if (cleanPhone && cleanPhone !== 'Chưa rõ') {
+        baseUsername = cleanPhone;
+      } else {
+        const gradeSlug = slugifyCompact(userFields.grade || 'Khác');
+        const nameSlug = slugifyCompact(userFields.name || '');
+        baseUsername = `${gradeSlug}${nameSlug}` || 'student';
+      }
+      finalUsername = await resolveUniqueStudentUsername(baseUsername);
+    }
+
+    if (isStudent && !finalPassword) {
+      finalPassword = finalUsername;
+    }
+
     const payload = {
       role: 'Student',
-      grade: userFields.grade || 'Khác',
       ...userFields,
+      username: finalUsername,
+      password: finalPassword,
+      grade: role === 'Teacher' ? (userFields.grade || '') : (userFields.grade || 'Khác'),
+      ...(isStudent
+        ? {
+            phone: userFields.phone?.trim() || 'Chưa rõ',
+            parentPhone: userFields.parentPhone?.trim() || 'Chưa rõ',
+            school: userFields.school?.trim() || 'Chưa rõ',
+            address: userFields.address?.trim() || 'Chưa rõ',
+          }
+        : {}),
       level: userFields.level ?? defaultTitleInfo.minLevel,
       title: userFields.title ?? defaultTitleInfo.title,
       personal_coins: userFields.personal_coins ?? 0,
@@ -58,8 +122,8 @@ export const createUser = async (userData) => {
 
     const batch = writeBatch(db);
     let userId;
-    if (userFields.username) {
-      userId = userFields.username.trim();
+    if (finalUsername) {
+      userId = finalUsername;
       const docRef = doc(db, COLLECTION_NAME, userId);
       batch.set(docRef, payload);
     } else {
@@ -78,7 +142,7 @@ export const createUser = async (userData) => {
     }
 
     await batch.commit();
-    return { success: true, id: userId };
+    return { success: true, id: userId, username: finalUsername, password: finalPassword };
   } catch (error) {
     console.error("Error creating user:", error);
     throw error;
@@ -91,7 +155,20 @@ export const updateUser = async (id, userData) => {
     const batch = writeBatch(db);
     const userRef = doc(db, COLLECTION_NAME, id);
 
-    batch.update(userRef, userFields);
+    const normalizedFields = { ...userFields };
+    if (normalizedFields.role === 'Student' || (normalizedFields.role === undefined && (
+      normalizedFields.phone !== undefined ||
+      normalizedFields.parentPhone !== undefined ||
+      normalizedFields.school !== undefined ||
+      normalizedFields.address !== undefined
+    ))) {
+      if (normalizedFields.phone !== undefined) normalizedFields.phone = normalizedFields.phone?.trim() || 'Chưa rõ';
+      if (normalizedFields.parentPhone !== undefined) normalizedFields.parentPhone = normalizedFields.parentPhone?.trim() || 'Chưa rõ';
+      if (normalizedFields.school !== undefined) normalizedFields.school = normalizedFields.school?.trim() || 'Chưa rõ';
+      if (normalizedFields.address !== undefined) normalizedFields.address = normalizedFields.address?.trim() || 'Chưa rõ';
+    }
+
+    batch.update(userRef, normalizedFields);
 
     if (groupIds !== undefined) {
       const q = query(collection(db, GROUPS_COLLECTION), where("studentIds", "array-contains", id));
@@ -146,8 +223,12 @@ export const deleteUsers = async (ids) => {
       operations.push((batch) => batch.delete(doc(db, HISTORY_COLLECTION, id)));
     });
 
-    // 2. Remove deleted users from any groups' studentIds
-    const groupsSnap = await getDocs(collection(db, GROUPS_COLLECTION));
+    // 2. Remove deleted users from any groups' studentIds & classes' studentIds/teacherId
+    const [groupsSnap, classesSnap] = await Promise.all([
+      getDocs(collection(db, GROUPS_COLLECTION)),
+      getDocs(collection(db, CLASSES_COLLECTION)),
+    ]);
+
     groupsSnap.forEach((groupDoc) => {
       const studentIds = groupDoc.data()?.studentIds || [];
       const matchingIds = studentIds.filter((sId) => idSet.has(sId));
@@ -157,6 +238,22 @@ export const deleteUsers = async (ids) => {
             studentIds: arrayRemove(...matchingIds)
           })
         );
+      }
+    });
+
+    classesSnap.forEach((classDoc) => {
+      const data = classDoc.data() || {};
+      const studentIds = data.studentIds || [];
+      const matchingIds = studentIds.filter((sId) => idSet.has(sId));
+      const updatePayload = {};
+      if (matchingIds.length > 0) {
+        updatePayload.studentIds = arrayRemove(...matchingIds);
+      }
+      if (data.teacherId && idSet.has(data.teacherId)) {
+        updatePayload.teacherId = '';
+      }
+      if (Object.keys(updatePayload).length > 0) {
+        operations.push((batch) => batch.update(classDoc.ref, updatePayload));
       }
     });
 

@@ -11,9 +11,11 @@ import ProtectedRoute from './components/layout/ProtectedRoute';
 import AdminDashboard from './components/admin/AdminDashboard';
 import DataManager from './components/admin/DataManager/DataManager';
 import ScheduleManager from './components/admin/Schedule/ScheduleManager';
+import ClassManager from './components/admin/ClassManager/ClassManager';
 import Home from './pages/Home';
 import Login from './pages/Login'; 
-import Profile from './pages/Profile'; 
+import Profile from './pages/Profile';
+import ProfileSectionPage from './pages/ProfileSectionPage';
 import WordList from './pages/WordList';
 import WordDetail from './pages/WordDetail';
 import QuizList from './pages/QuizList';
@@ -63,12 +65,16 @@ export default function App() {
         {/* PROTECTED ROUTES */}
         <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+        <Route path="/profile/schedule" element={<ProtectedRoute><ProfileSectionPage section="schedule" /></ProtectedRoute>} />
+        <Route path="/profile/history" element={<ProtectedRoute><ProfileSectionPage section="history" /></ProtectedRoute>} />
+        <Route path="/profile/missions" element={<ProtectedRoute><ProfileSectionPage section="missions" /></ProtectedRoute>} />
         
         {/* Admin */}
         <Route path="/admin" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
         <Route path="/admin/data" element={<ProtectedRoute><DataManager /></ProtectedRoute>} />
         <Route path="/admin/users" element={<ProtectedRoute><UserManager /></ProtectedRoute>} />
         <Route path="/admin/schedule" element={<ProtectedRoute><ScheduleManager /></ProtectedRoute>} />
+        <Route path="/admin/classes" element={<ProtectedRoute><ClassManager /></ProtectedRoute>} />
         <Route path="/admin/groups" element={<ProtectedRoute><GroupManager /></ProtectedRoute>} />
         <Route path="/admin/user-history" element={<ProtectedRoute><UserHistoryPage /></ProtectedRoute>} />
         

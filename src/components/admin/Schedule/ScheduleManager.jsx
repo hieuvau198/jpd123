@@ -2,9 +2,10 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Tabs, Typography, message } from 'antd';
-import { ArrowLeft, Home, Calendar } from 'lucide-react';
+import { ArrowLeft, Calendar } from 'lucide-react';
 import { getAllDefaultSlots, getAllSlots } from '../../../firebase/slotService';
 import { getAllUsers } from '../../../firebase/userService';
+import { getAllClasses } from '../../../firebase/classService';
 import ScheduleCalendarTab from './ScheduleCalendarTab';
 import DefaultSlotTab from './DefaultSlotTab';
 import ScheduleStudentsTab from './ScheduleStudentsTab';
@@ -17,19 +18,22 @@ const ScheduleManager = () => {
   const [defaultSlots, setDefaultSlots] = useState([]);
   const [allSlots, setAllSlots] = useState([]);
   const [students, setStudents] = useState([]);
+  const [classes, setClasses] = useState([]);
   const [loading, setLoading] = useState(false);
 
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [dSlots, sList, usersList] = await Promise.all([
+      const [dSlots, sList, usersList, classesList] = await Promise.all([
         getAllDefaultSlots(true),
         getAllSlots(true),
         getAllUsers(),
+        getAllClasses(),
       ]);
       setDefaultSlots(dSlots);
       setAllSlots(sList);
       setStudents(usersList.filter((u) => (u.role || 'Student') !== 'Admin'));
+      setClasses(classesList);
     } catch (error) {
       message.error('Không thể tải dữ liệu lịch học');
     } finally {
@@ -55,6 +59,7 @@ const ScheduleManager = () => {
             defaultSlots={defaultSlots}
             allSlots={allSlots}
             students={students}
+            classes={classes}
             loading={loading}
             onRefresh={fetchData}
           />
@@ -73,6 +78,7 @@ const ScheduleManager = () => {
             students={students}
             defaultSlots={defaultSlots}
             allSlots={allSlots}
+            classes={classes}
             loading={loading}
             onRefresh={fetchData}
           />
@@ -88,22 +94,19 @@ const ScheduleManager = () => {
       <div
         style={{
           display: 'flex',
-          justifyContent: 'space-between',
           alignItems: 'center',
           marginBottom: 16,
+          marginLeft: 108,
           gap: 12,
           flexWrap: 'wrap',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <Button icon={<ArrowLeft size={16} />} onClick={() => navigate('/admin')}>
-            Admin
-          </Button>
-          <Title level={3} style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Calendar size={22} color="#722ed1" /> Lịch học
-          </Title>
-        </div>
-        <Button icon={<Home size={16} />} onClick={() => navigate('/')} />
+        <Button icon={<ArrowLeft size={16} />} onClick={() => navigate('/admin')}>
+          Admin
+        </Button>
+        <Title level={3} style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Calendar size={22} color="#722ed1" /> Lịch học
+        </Title>
       </div>
 
       {/* Top Tabs */}

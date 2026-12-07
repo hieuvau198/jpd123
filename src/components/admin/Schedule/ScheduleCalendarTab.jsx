@@ -28,7 +28,7 @@ import {
   CheckCheck,
 } from 'lucide-react';
 import dayjs from 'dayjs';
-import { saveSlotAttendanceBatch } from '../../../firebase/slotService';
+import { saveSlotAttendanceBatch, deleteAllStudentSlots } from '../../../firebase/slotService';
 
 const { Text } = Typography;
 
@@ -74,23 +74,47 @@ const ScheduleCalendarTab = ({
   defaultSlots = [],
   allSlots = [],
   students = [],
+  classes = [],
   loading = false,
   onRefresh,
 }) => {
   const [viewMode, setViewMode] = useState('day'); // 'day' | 'week' | 'month'
   const [selectedDate, setSelectedDate] = useState(() => dayjs());
 
-  // Modal state for clicking a slot (draft mode: only persists when clicking Lưu)
+  // Modal state for clicking a slot/class (draft mode: only persists when clicking Lưu)
   const [activeSlotModal, setActiveSlotModal] = useState(null); // { dateStr, defaultSlot }
+  const [modalClassId, setModalClassId] = useState(''); // '' = Chưa rõ, or class.id
   const [draftAttendees, setDraftAttendees] = useState([]);
   const [draftDeleteIds, setDraftDeleteIds] = useState([]);
-  const [draftExtraAdditions, setDraftExtraAdditions] = useState([]); // additions for dates other than activeSlotModal.dateStr
+  const [draftExtraAdditions, setDraftExtraAdditions] = useState([]);
   const [hasDraftChanges, setHasDraftChanges] = useState(false);
 
   const [selectedStudentIds, setSelectedStudentIds] = useState([]);
   const [repeatMode, setRepeatMode] = useState('single'); // 'single' | 'week' | 'month'
   const [selectedWeekdays, setSelectedWeekdays] = useState([]); // array of 0..6 (Mon..Sun)
   const [modalLoading, setModalLoading] = useState(false);
+  const [devDeleting, setDevDeleting] = useState(false);
+
+  const handleDeleteAllSlotsDev = async () => {
+    setDevDeleting(true);
+    try {
+      const res = await deleteAllStudentSlots();
+      message.success(`Đã xóa ${res.deletedCount} buổi học (giữ nguyên slot mặc định)`);
+      if (onRefresh) await onRefresh();
+    } catch (error) {
+      message.error('Không thể xóa tất cả buổi học');
+    } finally {
+      setDevDeleting(false);
+    }
+  };
+
+  const classesMap = useMemo(() => {
+    const map = {};
+    (classes || []).forEach((c) => {
+      map[c.id] = c;
+    });
+    return map;
+  }, [classes]);
 
   const slotsByDateAndDefaultId = useMemo(() => {
     const map = {};
@@ -107,30 +131,75 @@ const ScheduleCalendarTab = ({
     return slotsByDateAndDefaultId[`${dateStr}__${defaultSlotId}`] || [];
   };
 
+  const getClassGroupsForSlot = (dateStr, defaultSlotId) => {
+    const attendees = getAttendees(dateStr, defaultSlotId);
+    const groupsMap = {};
+    attendees.forEach((att) => {
+      const cId = att.classId && classesMap[att.classId] ? att.classId : '';
+      if (!groupsMap[cId]) {
+        groupsMap[cId] = {
+          classId: cId,
+          className: cId ? classesMap[cId].name : 'Chưa rõ',
+          attendees: [],
+        };
+      }
+      groupsMap[cId].attendees.push(att);
+    });
+    return Object.values(groupsMap);
+  };
+
   const handleStep = (direction) => {
     const unit = viewMode === 'day' ? 'day' : viewMode === 'week' ? 'week' : 'month';
     setSelectedDate((prev) => prev.add(direction, unit));
   };
 
-  const openSlotModal = (dateStr, defaultSlot) => {
-    const weekdayIdx = getWeekdayIndexMon0(dateStr);
-    const currentAttendees = getAttendees(dateStr, defaultSlot.id).map((att) => ({
-      ...att,
-      isModified: false,
-      isNew: false,
-    }));
-    setActiveSlotModal({ dateStr, defaultSlot });
+  const loadDraftForClass = (dateStr, defaultSlotId, targetClassId) => {
+    const normalizedTarget = targetClassId || '';
+    const currentAttendees = getAttendees(dateStr, defaultSlotId)
+      .filter((att) => {
+        const attClassId = att.classId && classesMap[att.classId] ? att.classId : '';
+        return attClassId === normalizedTarget;
+      })
+      .map((att) => ({
+        ...att,
+        isModified: false,
+        isNew: false,
+      }));
     setDraftAttendees(currentAttendees);
     setDraftDeleteIds([]);
     setDraftExtraAdditions([]);
     setHasDraftChanges(false);
+  };
+
+  const openSlotModal = (dateStr, defaultSlot, initialClassId = undefined) => {
+    const weekdayIdx = getWeekdayIndexMon0(dateStr);
+    const groups = getClassGroupsForSlot(dateStr, defaultSlot.id);
+    const resolvedClassId =
+      initialClassId !== undefined
+        ? initialClassId
+        : groups.length > 0
+        ? groups[0].classId
+        : classes[0]?.id || '';
+
+    setActiveSlotModal({ dateStr, defaultSlot });
+    setModalClassId(resolvedClassId);
+    loadDraftForClass(dateStr, defaultSlot.id, resolvedClassId);
     setSelectedStudentIds([]);
     setRepeatMode('single');
     setSelectedWeekdays([weekdayIdx]);
   };
 
+  const handleModalClassChange = (nextClassId) => {
+    const normalized = nextClassId || '';
+    setModalClassId(normalized);
+    if (activeSlotModal) {
+      loadDraftForClass(activeSlotModal.dateStr, activeSlotModal.defaultSlot.id, normalized);
+    }
+  };
+
   const closeSlotModal = () => {
     setActiveSlotModal(null);
+    setModalClassId('');
     setDraftAttendees([]);
     setDraftDeleteIds([]);
     setDraftExtraAdditions([]);
@@ -208,6 +277,7 @@ const ScheduleCalendarTab = ({
               studentId: student.id,
               studentName,
               defaultSlotId,
+              classId: modalClassId || '',
               date: dStr,
               status: 'pending',
               isNew: true,
@@ -216,7 +286,11 @@ const ScheduleCalendarTab = ({
           }
         } else {
           const alreadyOnServer = (allSlots || []).some(
-            (s) => s.studentId === student.id && s.defaultSlotId === defaultSlotId && s.date === dStr
+            (s) =>
+              s.studentId === student.id &&
+              s.defaultSlotId === defaultSlotId &&
+              (s.classId || '') === (modalClassId || '') &&
+              s.date === dStr
           );
           const alreadyInExtra = nextExtraAdditions.some(
             (s) => s.studentId === student.id && s.date === dStr
@@ -226,6 +300,7 @@ const ScheduleCalendarTab = ({
               studentId: student.id,
               studentName,
               defaultSlotId,
+              classId: modalClassId || '',
               date: dStr,
               status: 'pending',
             });
@@ -287,6 +362,7 @@ const ScheduleCalendarTab = ({
             studentId: att.studentId,
             studentName: att.studentName,
             defaultSlotId: activeSlotModal.defaultSlot.id,
+            classId: modalClassId || '',
             date: activeSlotModal.dateStr,
             status: att.status || 'pending',
           })),
@@ -338,7 +414,8 @@ const ScheduleCalendarTab = ({
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {defaultSlots.map((ds) => {
-          const attendees = getAttendees(dateStr, ds.id);
+          const classGroups = getClassGroupsForSlot(dateStr, ds.id);
+          const totalCount = classGroups.reduce((sum, g) => sum + g.attendees.length, 0);
           const hasCustomTitle = ds.title && ds.title !== `${ds.startTime} - ${ds.endTime}`;
 
           return (
@@ -390,13 +467,32 @@ const ScheduleCalendarTab = ({
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                {attendees.map((att) => (
-                  <Tag key={att.id} color={STATUS_COLOR[att.status] || 'default'} style={{ margin: 0 }}>
-                    {att.studentName || att.studentId}
-                  </Tag>
-                ))}
+                {classGroups.length === 0 ? (
+                  <Text type="secondary" style={{ fontSize: 13 }}>
+                    Chưa có lớp dạy slot này
+                  </Text>
+                ) : (
+                  classGroups.map((grp) => (
+                    <Tag
+                      key={grp.classId || '__unknown__'}
+                      color={grp.classId ? 'purple' : 'default'}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openSlotModal(dateStr, ds, grp.classId);
+                      }}
+                      style={{
+                        margin: 0,
+                        padding: '4px 10px',
+                        fontSize: 13,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {grp.className} ({grp.attendees.length} HS)
+                    </Tag>
+                  ))
+                )}
                 <Tag
-                  color={attendees.length > 0 ? 'blue' : 'default'}
+                  color={totalCount > 0 ? 'blue' : 'default'}
                   style={{
                     margin: 0,
                     padding: '3px 10px',
@@ -407,7 +503,7 @@ const ScheduleCalendarTab = ({
                     gap: 5,
                   }}
                 >
-                  <Users size={13} /> {attendees.length} học sinh
+                  <Users size={13} /> {totalCount} HS
                 </Tag>
               </div>
             </div>
@@ -418,12 +514,12 @@ const ScheduleCalendarTab = ({
   };
 
   const renderSlotPill = (dateStr, ds) => {
-    const attendees = getAttendees(dateStr, ds.id);
-    const count = attendees.length;
+    const classGroups = getClassGroupsForSlot(dateStr, ds.id);
+    const count = classGroups.reduce((sum, g) => sum + g.attendees.length, 0);
     const tooltipTitle =
-      count > 0
-        ? attendees.map((a) => a.studentName || a.studentId).join(', ')
-        : 'Nhấn để thêm học sinh';
+      classGroups.length > 0
+        ? classGroups.map((g) => `${g.className} (${g.attendees.length} HS)`).join(', ')
+        : 'Nhấn để thêm lớp / học sinh';
 
     return (
       <Tooltip key={ds.id} title={tooltipTitle}>
@@ -431,9 +527,8 @@ const ScheduleCalendarTab = ({
           onClick={() => openSlotModal(dateStr, ds)}
           style={{
             display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 6,
+            flexDirection: 'column',
+            gap: 3,
             padding: '5px 8px',
             borderRadius: 6,
             background: count > 0 ? '#e6f4ff' : '#fafafa',
@@ -442,18 +537,37 @@ const ScheduleCalendarTab = ({
             cursor: 'pointer',
           }}
         >
-          <span style={{ fontWeight: 500, color: '#262626', whiteSpace: 'nowrap' }}>
-            {ds.startTime} - {ds.endTime}
-          </span>
-          <span
-            style={{
-              fontWeight: 600,
-              color: count > 0 ? '#1677ff' : '#8c8c8c',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {count} HS
-          </span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
+            <span style={{ fontWeight: 500, color: '#262626', whiteSpace: 'nowrap' }}>
+              {ds.startTime} - {ds.endTime}
+            </span>
+            <span
+              style={{
+                fontWeight: 600,
+                color: count > 0 ? '#1677ff' : '#8c8c8c',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {classGroups.length > 0 ? `${classGroups.length} lớp` : '0'}
+            </span>
+          </div>
+          {classGroups.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
+              {classGroups.map((g) => (
+                <Tag
+                  key={g.classId || '__unknown__'}
+                  color={g.classId ? 'purple' : 'default'}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openSlotModal(dateStr, ds, g.classId);
+                  }}
+                  style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 5px' }}
+                >
+                  {g.className}
+                </Tag>
+              ))}
+            </div>
+          )}
         </div>
       </Tooltip>
     );
@@ -667,11 +781,23 @@ const ScheduleCalendarTab = ({
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <span style={{ fontWeight: 600, color: '#595959', fontSize: 13 }}>{renderRangeLabel()}</span>
           <Button icon={<RefreshCw size={15} />} onClick={onRefresh} loading={loading}>
             Làm mới
           </Button>
+          <Popconfirm
+            title="Xóa tất cả buổi học (Dev)?"
+            description="Toàn bộ dữ liệu buổi học của học sinh sẽ bị xóa vĩnh viễn (không xóa slot mặc định)."
+            onConfirm={handleDeleteAllSlotsDev}
+            okText="Xóa tất cả"
+            cancelText="Hủy"
+            okButtonProps={{ danger: true }}
+          >
+            <Button danger icon={<Trash2 size={15} />} loading={devDeleting}>
+              Xóa tất cả (Dev)
+            </Button>
+          </Popconfirm>
         </div>
       </div>
 
@@ -716,6 +842,20 @@ const ScheduleCalendarTab = ({
       >
         {activeSlotModal && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            {/* Chọn lớp học cho slot này */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <Text strong style={{ whiteSpace: 'nowrap' }}>Lớp học:</Text>
+              <Select
+                value={modalClassId}
+                onChange={handleModalClassChange}
+                style={{ flex: 1, minWidth: 220 }}
+                options={[
+                  { value: '', label: 'Chưa rõ (Không gắn lớp)' },
+                  ...classes.map((c) => ({ value: c.id, label: c.name })),
+                ]}
+              />
+            </div>
+
             {/* Danh sách học sinh đang có trong slot */}
             <div>
               <div

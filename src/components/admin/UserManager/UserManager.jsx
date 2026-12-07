@@ -1,5 +1,6 @@
 // src/components/admin/UserManager/UserManager.jsx
 import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Table,
   Button,
@@ -8,11 +9,10 @@ import {
   Space,
   Popconfirm,
   message,
-  Card,
   Typography,
   Tooltip
 } from 'antd';
-import { UserPlus, Edit2, Trash2, Users, Coins, Search, History, Calendar } from 'lucide-react';
+import { UserPlus, Edit2, Trash2, Users, Search, History, Calendar, ArrowLeft, Coins } from 'lucide-react';
 import {
   getAllUsers,
   createUser,
@@ -21,6 +21,7 @@ import {
   getAllGroups
 } from '../../../firebase/userService';
 import { getAllHistories } from '../../../firebase/historyService';
+import { getAllSubjects } from '../../../firebase/subjectService';
 import gradesData from '../../../data/system/grades.json';
 import UserFilter from './UserFilter';
 import UserModal from './UserModal';
@@ -41,8 +42,10 @@ const normalizeVietnamese = (str) => {
 };
 
 const UserManager = () => {
+  const navigate = useNavigate();
   const [users, setUsers] = useState([]);
   const [groups, setGroups] = useState([]);
+  const [subjects, setSubjects] = useState([]);
   const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [sortBy, setSortBy] = useState(undefined);
@@ -73,10 +76,11 @@ const UserManager = () => {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [usersList, groupsList, historiesMap] = await Promise.all([
+      const [usersList, groupsList, historiesMap, subjectsList] = await Promise.all([
         getAllUsers(),
         getAllGroups(),
-        getAllHistories()
+        getAllHistories(),
+        getAllSubjects()
       ]);
 
       const enrichedUsers = usersList.map((user) => {
@@ -99,6 +103,7 @@ const UserManager = () => {
 
       setUsers(enrichedUsers);
       setGroups(groupsList);
+      setSubjects(subjectsList);
     } catch (error) {
       message.error('Failed to load user management data');
     } finally {
@@ -123,8 +128,12 @@ const UserManager = () => {
         await updateUser(editingUser.id, values);
         message.success('User updated successfully');
       } else {
-        await createUser(values);
-        message.success('User created successfully');
+        const res = await createUser(values);
+        message.success(
+          res?.username
+            ? `Đã tạo user: ${res.username} (Pass: ${res.password})`
+            : 'User created successfully'
+        );
       }
       setUserModalOpen(false);
       setEditingUser(null);
@@ -217,7 +226,7 @@ const UserManager = () => {
             {isMobile && (
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 4 }}>
                 <span style={{ fontSize: 12, color: '#8c8c8c' }}>@{record.username}</span>
-                <Tag color={record.role === 'Admin' ? 'geekblue' : 'green'} style={{ margin: 0, fontSize: 11 }}>
+                <Tag color={record.role === 'Admin' ? 'geekblue' : record.role === 'Teacher' ? 'purple' : 'green'} style={{ margin: 0, fontSize: 11 }}>
                   {record.role || 'Student'}
                 </Tag>
                 {record.grade && (
@@ -247,13 +256,23 @@ const UserManager = () => {
           title: 'Role',
           dataIndex: 'role',
           key: 'role',
-          render: (role) => <Tag color={role === 'Admin' ? 'geekblue' : 'green'}>{role || 'Student'}</Tag>
+          render: (role) => (
+            <Tag color={role === 'Admin' ? 'geekblue' : role === 'Teacher' ? 'purple' : 'green'}>
+              {role || 'Student'}
+            </Tag>
+          )
         },
         {
-          title: 'Grade',
+          title: 'Grade / Môn',
           dataIndex: 'grade',
           key: 'grade',
-          render: (grade) => <Tag color="purple">{grade || 'N/A'}</Tag>
+          render: (grade, record) => {
+            if (record.role === 'Teacher') {
+              const sub = subjects.find((s) => s.id === record.subjectId);
+              return <Tag color="cyan">{sub?.name || 'Chưa rõ môn'}</Tag>;
+            }
+            return <Tag color="purple">{grade || 'N/A'}</Tag>;
+          }
         },
         {
           title: 'Level / Title',
@@ -312,19 +331,33 @@ const UserManager = () => {
     });
 
     return cols;
-  }, [isMobile]);
+  }, [isMobile, subjects]);
 
   return (
-    <div style={{ maxWidth: 1100, margin: '20px auto', padding: '0 16px' }}>
-      <Card styles={{ body: { padding: '16px' } }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+    <div style={{ width: '100%', padding: '20px 24px', background: '#fff', minHeight: '100vh' }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: 16,
+          marginLeft: 108,
+          gap: 12,
+          flexWrap: 'wrap',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <Button icon={<ArrowLeft size={16} />} onClick={() => navigate('/admin')}>
+            Admin
+          </Button>
           <Title level={3} style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8, fontSize: 'clamp(18px, 4vw, 24px)' }}>
             <Users size={22} color="#1890ff" /> User Management
           </Title>
-          <Button type="primary" icon={<UserPlus size={16} />} onClick={() => handleOpenUserModal()}>
-            Add User
-          </Button>
         </div>
+        <Button type="primary" icon={<UserPlus size={16} />} onClick={() => handleOpenUserModal()}>
+          Add User
+        </Button>
+      </div>
 
         <div style={{ marginBottom: 12 }}>
           <Input
@@ -401,13 +434,13 @@ const UserManager = () => {
           }
           pagination={{ pageSize: 8, size: 'small' }}
         />
-      </Card>
 
       {/* User Create / Edit Modal */}
       <UserModal
         open={userModalOpen}
         user={editingUser}
         groups={groups}
+        subjects={subjects}
         loading={loading}
         onCancel={() => {
           setUserModalOpen(false);

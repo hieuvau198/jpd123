@@ -4,7 +4,6 @@ import { useNavigate } from 'react-router-dom';
 import { Typography, Button, Tabs, Select } from 'antd';
 import {
   ArrowLeft,
-  Home,
   FileJson,
   FileQuestion,
   Wrench,
@@ -285,22 +284,19 @@ const DataManager = () => {
       <div
         style={{
           display: 'flex',
-          justifyContent: 'space-between',
           alignItems: 'center',
           marginBottom: 16,
+          marginLeft: 108,
           gap: 12,
           flexWrap: 'wrap',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <Button icon={<ArrowLeft size={16} />} onClick={() => navigate('/admin')}>
-            Admin
-          </Button>
-          <Title level={3} style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Database size={22} color="#1890ff" /> Quản lý Dữ liệu
-          </Title>
-        </div>
-        <Button icon={<Home size={16} />} onClick={() => navigate('/')} />
+        <Button icon={<ArrowLeft size={16} />} onClick={() => navigate('/admin')}>
+          Admin
+        </Button>
+        <Title level={3} style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Database size={22} color="#1890ff" /> Quản lý Dữ liệu
+        </Title>
       </div>
 
       {/* Unified Category Tabs */}

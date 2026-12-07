@@ -139,6 +139,23 @@ export const getAllSlots = async (forceRefresh = false) => {
   }
 };
 
+export const getSlotsByDateAndDefaultSlotId = async (dateStr, defaultSlotId) => {
+  if (!dateStr || !defaultSlotId) return [];
+  try {
+    const q = query(
+      collection(db, SLOTS_COLLECTION),
+      where('date', '==', dateStr)
+    );
+    const snapshot = await getDocs(q);
+    return snapshot.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .filter((item) => item.defaultSlotId === defaultSlotId);
+  } catch (error) {
+    console.error('Lỗi khi lấy danh sách học sinh trong slot:', error);
+    return [];
+  }
+};
+
 export const getSlotsByStudentId = async (studentId, forceRefresh = false) => {
   if (!forceRefresh && cache.slotsByStudent[studentId]) {
     return cache.slotsByStudent[studentId];
@@ -200,6 +217,24 @@ export const deleteStudentSlot = async (id) => {
   }
 };
 
+export const deleteAllStudentSlots = async () => {
+  try {
+    const snapshot = await getDocs(collection(db, SLOTS_COLLECTION));
+    const docs = snapshot.docs;
+    for (let i = 0; i < docs.length; i += FIRESTORE_BATCH_LIMIT) {
+      const chunk = docs.slice(i, i + FIRESTORE_BATCH_LIMIT);
+      const batch = writeBatch(db);
+      chunk.forEach((d) => batch.delete(d.ref));
+      await batch.commit();
+    }
+    clearSlotCache();
+    return { success: true, deletedCount: docs.length };
+  } catch (error) {
+    console.error('Lỗi khi xóa tất cả buổi học:', error);
+    throw error;
+  }
+};
+
 export const saveSlotAttendanceBatch = async ({
   additions = [],
   updates = [],
@@ -224,12 +259,13 @@ export const saveSlotAttendanceBatch = async ({
     }
   });
 
-  additions.forEach(({ studentId, studentName, defaultSlotId, date, status = 'pending' }) => {
+  additions.forEach(({ studentId, studentName, defaultSlotId, classId = '', date, status = 'pending' }) => {
     if (!studentId || !defaultSlotId || !date) return;
     const docRef = doc(collection(db, SLOTS_COLLECTION));
     operations.push((batch) =>
       batch.set(docRef, {
         defaultSlotId,
+        classId: classId || '',
         studentId,
         studentName: studentName || '',
         date,
@@ -276,6 +312,7 @@ export const updateStudentSlot = async (id, data) => {
 export const addStudentsToSlotsBatch = async ({
   students = [],
   defaultSlotId,
+  classId = '',
   dates = [],
   existingSlots = [],
 }) => {
@@ -284,9 +321,10 @@ export const addStudentsToSlotsBatch = async ({
     return { success: true, addedCount: 0 };
   }
 
+  const normalizedClassId = classId || '';
   const existingSet = new Set(
     existingSlots
-      .filter((s) => s.defaultSlotId === defaultSlotId)
+      .filter((s) => s.defaultSlotId === defaultSlotId && (s.classId || '') === normalizedClassId)
       .map((s) => `${s.studentId}__${s.date}`)
   );
 
@@ -316,6 +354,7 @@ export const addStudentsToSlotsBatch = async ({
         const docRef = doc(collection(db, SLOTS_COLLECTION));
         batch.set(docRef, {
           defaultSlotId,
+          classId: normalizedClassId,
           studentId,
           studentName,
           date: dateStr,
@@ -375,6 +414,7 @@ export const syncStudentSlots = async (studentId, currentSlots, deletedIds = [])
 
       const payload = {
         defaultSlotId: slot.defaultSlotId || '',
+        classId: slot.classId || '',
         studentId: studentId,
         studentName: slot.studentName || '',
         date: slot.date,

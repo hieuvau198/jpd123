@@ -5,33 +5,40 @@ import gradesData from '../../../data/system/grades.json';
 
 const { Option } = Select;
 
-const UserModal = ({ open, onCancel, onSubmit, user = null, groups = [], loading = false }) => {
+const UserModal = ({ open, onCancel, onSubmit, user = null, groups = [], subjects = [], loading = false }) => {
   const [form] = Form.useForm();
   const isEditing = Boolean(user);
+  const selectedRole = Form.useWatch('role', form);
 
   useEffect(() => {
     if (open) {
       if (user) {
-        const userGroupIds = groups
-          .filter((g) => g.studentIds && g.studentIds.includes(user.id))
-          .map((g) => g.id);
         form.setFieldsValue({
           name: user.name,
           username: user.username,
           password: user.password,
           role: user.role || 'Student',
           grade: user.grade || gradesData[0],
-          groupIds: userGroupIds,
+          subjectId: user.subjectId || undefined,
+          phone: user.phone === 'Chưa rõ' ? '' : (user.phone || ''),
+          parentPhone: user.parentPhone === 'Chưa rõ' ? '' : (user.parentPhone || ''),
+          school: user.school === 'Chưa rõ' ? '' : (user.school || ''),
+          address: user.address === 'Chưa rõ' ? '' : (user.address || ''),
         });
       } else {
         form.resetFields();
         form.setFieldsValue({
           role: 'Student',
           grade: gradesData[0],
+          subjectId: undefined,
+          phone: '',
+          parentPhone: '',
+          school: '',
+          address: '',
         });
       }
     }
-  }, [open, user, groups, form]);
+  }, [open, user, form]);
 
   const handleOk = async () => {
     try {
@@ -63,17 +70,38 @@ const UserModal = ({ open, onCancel, onSubmit, user = null, groups = [], loading
         <Form.Item
           name="username"
           label="Username"
-          rules={[{ required: true, message: 'Please enter username' }]}
+          rules={
+            !isEditing && (selectedRole || 'Student') === 'Student'
+              ? []
+              : [{ required: true, message: 'Please enter username' }]
+          }
         >
-          <Input placeholder="khanhbang" disabled={isEditing} />
+          <Input
+            placeholder={
+              !isEditing && (selectedRole || 'Student') === 'Student'
+                ? 'Để trống để tự tạo (theo SĐT hoặc lớp+tên)'
+                : 'khanhbang'
+            }
+            disabled={isEditing}
+          />
         </Form.Item>
 
         <Form.Item
           name="password"
           label="Password"
-          rules={[{ required: true, message: 'Please enter password' }]}
+          rules={
+            !isEditing && (selectedRole || 'Student') === 'Student'
+              ? []
+              : [{ required: true, message: 'Please enter password' }]
+          }
         >
-          <Input.Password placeholder="Password" />
+          <Input.Password
+            placeholder={
+              !isEditing && (selectedRole || 'Student') === 'Student'
+                ? 'Để trống để tự tạo giống username'
+                : 'Password'
+            }
+          />
         </Form.Item>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
@@ -84,34 +112,62 @@ const UserModal = ({ open, onCancel, onSubmit, user = null, groups = [], loading
           >
             <Select>
               <Option value="Student">Student</Option>
+              <Option value="Teacher">Teacher</Option>
               <Option value="Admin">Admin</Option>
             </Select>
           </Form.Item>
 
-          <Form.Item
-            name="grade"
-            label="Grade"
-            rules={[{ required: true, message: 'Please select a grade' }]}
-          >
-            <Select placeholder="Select Grade" showSearch>
-              {gradesData.map((grade) => (
-                <Option key={grade} value={grade}>
-                  {grade}
-                </Option>
-              ))}
-            </Select>
-          </Form.Item>
+          {selectedRole === 'Teacher' ? (
+            <Form.Item
+              name="subjectId"
+              label="Môn giảng dạy"
+              rules={[{ required: true, message: 'Vui lòng chọn môn học' }]}
+            >
+              <Select placeholder="Chọn môn học" showSearch optionFilterProp="children">
+                {subjects.map((sub) => (
+                  <Option key={sub.id} value={sub.id}>
+                    {sub.name}
+                  </Option>
+                ))}
+              </Select>
+            </Form.Item>
+          ) : (
+            <Form.Item
+              name="grade"
+              label="Grade"
+              rules={[{ required: true, message: 'Please select a grade' }]}
+            >
+              <Select placeholder="Select Grade" showSearch>
+                {gradesData.map((grade) => (
+                  <Option key={grade} value={grade}>
+                    {grade}
+                  </Option>
+                ))}
+              </Select>
+            </Form.Item>
+          )}
         </div>
 
-        <Form.Item name="groupIds" label="Groups">
-          <Select mode="multiple" placeholder="Assign to groups">
-            {groups.map((group) => (
-              <Option key={group.id} value={group.id}>
-                {group.name || group.id}
-              </Option>
-            ))}
-          </Select>
-        </Form.Item>
+        {(selectedRole || 'Student') === 'Student' && (
+          <>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <Form.Item name="phone" label="SĐT cá nhân">
+                <Input placeholder="Chưa rõ" />
+              </Form.Item>
+              <Form.Item name="parentPhone" label="SĐT phụ huynh">
+                <Input placeholder="Chưa rõ" />
+              </Form.Item>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <Form.Item name="school" label="Trường đang học">
+                <Input placeholder="Chưa rõ" />
+              </Form.Item>
+              <Form.Item name="address" label="Địa chỉ">
+                <Input placeholder="Chưa rõ" />
+              </Form.Item>
+            </div>
+          </>
+        )}
       </Form>
     </Modal>
   );

@@ -12,6 +12,7 @@ const SORT_OPTIONS = [
 
 const ROLE_OPTIONS = [
   { value: 'Student', label: 'Student' },
+  { value: 'Teacher', label: 'Teacher' },
   { value: 'Admin', label: 'Admin' },
 ];
 
