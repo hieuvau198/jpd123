@@ -37,6 +37,7 @@ import { getAllClasses, saveClass, deleteClass } from '../../../firebase/classSe
 import { getAllSubjects, saveSubject, deleteSubject } from '../../../firebase/subjectService';
 import { getAllUsers, createUser } from '../../../firebase/userService';
 import { getAllDefaultSlots, getAllSlots } from '../../../firebase/slotService';
+import { getAllPaymentMethods } from '../../../firebase/paymentMethodService';
 import gradesData from '../../../data/system/grades.json';
 import ClassSessionsPanel from './ClassSessionsPanel';
 import ClassTuitionPanel from './ClassTuitionPanel';
@@ -90,6 +91,7 @@ const ClassManager = () => {
   const [users, setUsers] = useState([]);
   const [defaultSlots, setDefaultSlots] = useState([]);
   const [allSlots, setAllSlots] = useState([]);
+  const [paymentMethods, setPaymentMethods] = useState([]);
   const [loading, setLoading] = useState(false);
 
   // Class list filters
@@ -132,18 +134,20 @@ const ClassManager = () => {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [classesList, subjectsList, usersList, dSlots, sList] = await Promise.all([
+      const [classesList, subjectsList, usersList, dSlots, sList, methodsList] = await Promise.all([
         getAllClasses(),
         getAllSubjects(),
         getAllUsers(),
         getAllDefaultSlots(true),
         getAllSlots(true),
+        getAllPaymentMethods(),
       ]);
       setClasses(classesList);
       setSubjects(subjectsList);
       setUsers(usersList);
       setDefaultSlots(dSlots);
       setAllSlots(sList);
+      setPaymentMethods(methodsList);
 
       // Keep selectedClass synced with latest data
       setSelectedClass((prev) => {
@@ -180,6 +184,10 @@ const ClassManager = () => {
   }, [selectedClass, detailForm]);
 
   const teachers = useMemo(() => users.filter((u) => u.role === 'Teacher'), [users]);
+  const receivers = useMemo(
+    () => users.filter((u) => u.role === 'Admin' || u.role === 'Teacher'),
+    [users]
+  );
   const students = useMemo(
     () => users.filter((u) => (u.role || 'Student') === 'Student'),
     [users]
@@ -995,6 +1003,8 @@ const ClassManager = () => {
                   <ClassTuitionPanel
                     selectedClass={selectedClass}
                     students={students}
+                    receivers={receivers}
+                    paymentMethods={paymentMethods}
                     onRefresh={fetchData}
                   />
                 )}
@@ -1248,6 +1258,14 @@ const ClassManager = () => {
               options={subjects.map((s) => ({ value: s.id, label: s.name }))}
             />
           </Form.Item>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <Form.Item name="phone" label="SĐT">
+              <Input placeholder="Chưa rõ" />
+            </Form.Item>
+            <Form.Item name="school" label="Trường đang dạy">
+              <Input placeholder="Chưa rõ" />
+            </Form.Item>
+          </div>
         </Form>
       </Modal>
 

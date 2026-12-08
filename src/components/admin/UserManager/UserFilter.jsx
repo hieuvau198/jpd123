@@ -16,6 +16,11 @@ const ROLE_OPTIONS = [
   { value: 'Admin', label: 'Admin' },
 ];
 
+const USER_STATUS_OPTIONS = [
+  { value: 'active', label: 'Đang học / Đang dạy' },
+  { value: 'inactive', label: 'Đã nghỉ / Đã nghỉ dạy' },
+];
+
 const UserFilter = ({
   sortBy,
   setSortBy,
@@ -23,10 +28,14 @@ const UserFilter = ({
   setSelectedGrades,
   selectedRole,
   setSelectedRole,
+  selectedStatus,
+  setSelectedStatus,
   gradesData,
   onReset,
 }) => {
-  const hasActiveFilters = Boolean(sortBy || selectedGrades.length > 0 || selectedRole);
+  const hasActiveFilters = Boolean(
+    sortBy || selectedGrades.length > 0 || selectedRole || selectedStatus
+  );
 
   return (
     <div
@@ -81,6 +90,19 @@ const UserFilter = ({
           value={selectedRole}
           onChange={setSelectedRole}
           options={ROLE_OPTIONS}
+          style={{ width: '100%' }}
+          size="middle"
+        />
+      </div>
+
+      {/* Status */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '0 1 190px', minWidth: 165 }}>
+        <Select
+          allowClear
+          placeholder="Trạng thái"
+          value={selectedStatus}
+          onChange={setSelectedStatus}
+          options={USER_STATUS_OPTIONS}
           style={{ width: '100%' }}
           size="middle"
         />

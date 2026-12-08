@@ -248,13 +248,17 @@ export const saveSlotAttendanceBatch = async ({
     }
   });
 
-  updates.forEach(({ id, status }) => {
+  updates.forEach(({ id, status, date, defaultSlotId }) => {
     if (id && !id.startsWith('temp_')) {
+      const updatePayload = {
+        updatedAt: serverTimestamp(),
+      };
+      if (status !== undefined) updatePayload.status = status;
+      if (date !== undefined) updatePayload.date = date;
+      if (defaultSlotId !== undefined) updatePayload.defaultSlotId = defaultSlotId;
+
       operations.push((batch) =>
-        batch.update(doc(db, SLOTS_COLLECTION, id), {
-          status,
-          updatedAt: serverTimestamp(),
-        })
+        batch.update(doc(db, SLOTS_COLLECTION, id), updatePayload)
       );
     }
   });

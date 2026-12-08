@@ -12,7 +12,8 @@ import {
   Badge,
   message,
 } from 'antd';
-import { Save, RotateCcw, CheckCheck, Coins } from 'lucide-react';
+import { Save, RotateCcw, CheckCheck, Coins, Edit2, ChevronUp } from 'lucide-react';
+import dayjs from 'dayjs';
 import { saveClassTuition } from '../../../firebase/classService';
 
 const { Text } = Typography;
@@ -24,12 +25,26 @@ const TUITION_STATUS_OPTIONS = [
   { value: 'dropped', label: 'Đã ngưng học' },
 ];
 
+const STATUS_TAG_CONFIG = {
+  paid: { label: 'Đã đóng', color: 'success' },
+  discounted: { label: 'Miễn giảm', color: 'processing' },
+  unpaid: { label: 'Chưa đóng', color: 'warning' },
+  dropped: { label: 'Đã ngưng học', color: 'default' },
+};
+
 const formatCurrency = (val) => `${Number(val || 0).toLocaleString('vi-VN')} đ`;
 
-const ClassTuitionPanel = ({ selectedClass, students = [], onRefresh }) => {
+const ClassTuitionPanel = ({
+  selectedClass,
+  students = [],
+  receivers = [],
+  paymentMethods = [],
+  onRefresh,
+}) => {
   const defaultTuition = Number(selectedClass?.defaultTuition) || 0;
   const [draftRecords, setDraftRecords] = useState({});
   const [statusFilter, setStatusFilter] = useState('all');
+  const [expandedRowKeys, setExpandedRowKeys] = useState([]);
   const [hasChanges, setHasChanges] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -37,6 +52,27 @@ const ClassTuitionPanel = ({ selectedClass, students = [], onRefresh }) => {
     const idSet = new Set(selectedClass?.studentIds || []);
     return students.filter((s) => idSet.has(s.id));
   }, [selectedClass, students]);
+
+  const receiversMap = useMemo(() => {
+    const map = {};
+    receivers.forEach((r) => {
+      map[r.id] = r;
+    });
+    return map;
+  }, [receivers]);
+
+  const paymentMethodsMap = useMemo(() => {
+    const map = {};
+    paymentMethods.forEach((m) => {
+      map[m.id] = m;
+    });
+    return map;
+  }, [paymentMethods]);
+
+  const activePaymentMethods = useMemo(
+    () => paymentMethods.filter((m) => m.isActive !== false),
+    [paymentMethods]
+  );
 
   const resetDraft = () => {
     const serverRecords = selectedClass?.tuitionRecords || {};
@@ -48,14 +84,25 @@ const ClassTuitionPanel = ({ selectedClass, students = [], onRefresh }) => {
             status: existing.status || 'unpaid',
             paidAmount: Number(existing.paidAmount ?? (existing.status === 'paid' ? defaultTuition : 0)),
             note: existing.note || '',
+            paidAt: existing.paidAt || null,
+            receiverId: existing.receiverId || '',
+            receiverName: existing.receiverName || '',
+            paymentMethodId: existing.paymentMethodId || '',
+            paymentMethodName: existing.paymentMethodName || '',
           }
         : {
             status: 'unpaid',
             paidAmount: 0,
             note: '',
+            paidAt: null,
+            receiverId: '',
+            receiverName: '',
+            paymentMethodId: '',
+            paymentMethodName: '',
           };
     });
     setDraftRecords(initial);
+    setExpandedRowKeys([]);
     setHasChanges(false);
   };
 
@@ -63,14 +110,43 @@ const ClassTuitionPanel = ({ selectedClass, students = [], onRefresh }) => {
     resetDraft();
   }, [selectedClass, students]);
 
+  const toggleExpandRow = (studentId) => {
+    setExpandedRowKeys((prev) =>
+      prev.includes(studentId) ? prev.filter((k) => k !== studentId) : [studentId]
+    );
+  };
+
   const handleStatusChange = (studentId, nextStatus) => {
     setDraftRecords((prev) => {
-      const current = prev[studentId] || { status: 'unpaid', paidAmount: 0, note: '' };
+      const current = prev[studentId] || {
+        status: 'unpaid',
+        paidAmount: 0,
+        note: '',
+        paidAt: null,
+        receiverId: '',
+        receiverName: '',
+        paymentMethodId: '',
+        paymentMethodName: '',
+      };
       let nextAmount = current.paidAmount;
+      let nextPaidAt = current.paidAt || null;
+      let nextReceiverId = current.receiverId || '';
+      let nextReceiverName = current.receiverName || '';
+      let nextPaymentMethodId = current.paymentMethodId || '';
+      let nextPaymentMethodName = current.paymentMethodName || '';
+
       if (nextStatus === 'paid') {
         nextAmount = defaultTuition;
+        nextPaidAt = current.paidAt || new Date().toISOString();
+      } else if (nextStatus === 'discounted') {
+        nextPaidAt = current.paidAt || new Date().toISOString();
       } else if (nextStatus === 'unpaid' || nextStatus === 'dropped') {
         nextAmount = 0;
+        nextPaidAt = null;
+        nextReceiverId = '';
+        nextReceiverName = '';
+        nextPaymentMethodId = '';
+        nextPaymentMethodName = '';
       }
       return {
         ...prev,
@@ -78,6 +154,11 @@ const ClassTuitionPanel = ({ selectedClass, students = [], onRefresh }) => {
           ...current,
           status: nextStatus,
           paidAmount: nextAmount,
+          paidAt: nextPaidAt,
+          receiverId: nextReceiverId,
+          receiverName: nextReceiverName,
+          paymentMethodId: nextPaymentMethodId,
+          paymentMethodName: nextPaymentMethodName,
         },
       };
     });
@@ -106,16 +187,46 @@ const ClassTuitionPanel = ({ selectedClass, students = [], onRefresh }) => {
     setHasChanges(true);
   };
 
+  const handleReceiverChange = (studentId, receiverId) => {
+    const recUser = receiverId ? receiversMap[receiverId] : null;
+    const receiverName = recUser ? recUser.name || recUser.username || '' : '';
+    setDraftRecords((prev) => ({
+      ...prev,
+      [studentId]: {
+        ...(prev[studentId] || { status: 'paid', paidAmount: defaultTuition }),
+        receiverId: receiverId || '',
+        receiverName,
+      },
+    }));
+    setHasChanges(true);
+  };
+
+  const handlePaymentMethodChange = (studentId, paymentMethodId) => {
+    const methodObj = paymentMethodId ? paymentMethodsMap[paymentMethodId] : null;
+    const paymentMethodName = methodObj ? methodObj.name || '' : '';
+    setDraftRecords((prev) => ({
+      ...prev,
+      [studentId]: {
+        ...(prev[studentId] || { status: 'paid', paidAmount: defaultTuition }),
+        paymentMethodId: paymentMethodId || '',
+        paymentMethodName,
+      },
+    }));
+    setHasChanges(true);
+  };
+
   const handleMarkAllPaid = () => {
+    const nowIso = new Date().toISOString();
     setDraftRecords((prev) => {
       const next = { ...prev };
       classStudents.forEach((s) => {
-        const current = next[s.id] || { status: 'unpaid', paidAmount: 0, note: '' };
+        const current = next[s.id] || { status: 'unpaid', paidAmount: 0, note: '', paidAt: null };
         if (current.status !== 'dropped') {
           next[s.id] = {
             ...current,
             status: 'paid',
             paidAmount: defaultTuition,
+            paidAt: current.paidAt || nowIso,
           };
         }
       });
@@ -131,6 +242,7 @@ const ClassTuitionPanel = ({ selectedClass, students = [], onRefresh }) => {
       await saveClassTuition(selectedClass.id, draftRecords);
       message.success('Đã lưu thông tin học phí!');
       setHasChanges(false);
+      setExpandedRowKeys([]);
       if (onRefresh) await onRefresh();
     } catch (error) {
       message.error('Không thể lưu thông tin học phí');
@@ -178,72 +290,245 @@ const ClassTuitionPanel = ({ selectedClass, students = [], onRefresh }) => {
 
   const columns = [
     {
-      title: 'Học sinh',
-      key: 'student',
-      render: (_, s) => (
-        <div>
-          <Text strong>{s.name || s.username}</Text>
-          <div style={{ fontSize: 12, color: '#8c8c8c' }}>{s.grade || 'N/A'}</div>
-        </div>
-      ),
-    },
-    {
-      title: 'Trạng thái',
-      key: 'status',
-      width: 145,
-      render: (_, s) => {
-        const rec = draftRecords[s.id] || { status: 'unpaid' };
-        return (
-          <Select
-            size="small"
-            value={rec.status}
-            onChange={(val) => handleStatusChange(s.id, val)}
-            options={TUITION_STATUS_OPTIONS}
-            style={{ width: '100%' }}
-            disabled={saving}
-          />
-        );
-      },
-    },
-    {
-      title: 'Số tiền (VNĐ)',
-      key: 'paidAmount',
-      width: 145,
+      title: 'Học sinh & Thông tin học phí',
+      key: 'studentSummary',
       render: (_, s) => {
         const rec = draftRecords[s.id] || { status: 'unpaid', paidAmount: 0 };
-        const isDisabled = rec.status === 'dropped' || rec.status === 'unpaid' || saving;
+        const stCfg = STATUS_TAG_CONFIG[rec.status] || STATUS_TAG_CONFIG.unpaid;
+        const isPaidOrDiscounted = rec.status === 'paid' || rec.status === 'discounted';
+        const receiverDisplay = rec.receiverId
+          ? receiversMap[rec.receiverId]?.name || receiversMap[rec.receiverId]?.username || rec.receiverName
+          : rec.receiverName;
+        const methodDisplay = rec.paymentMethodId
+          ? paymentMethodsMap[rec.paymentMethodId]?.name || rec.paymentMethodName
+          : rec.paymentMethodName;
+
         return (
-          <InputNumber
-            size="small"
-            min={0}
-            step={50000}
-            value={rec.paidAmount}
-            onChange={(val) => handleAmountChange(s.id, val)}
-            disabled={isDisabled}
-            formatter={(value) => `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-            parser={(value) => value.replace(/,/g, '')}
-            style={{ width: '100%' }}
-          />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {/* Row 1: Student name & grade */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <Text strong>{s.name || s.username}</Text>
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                ({s.grade || 'N/A'})
+              </Text>
+              {s.status === 'inactive' && (
+                <Tag color="default" style={{ margin: 0, fontSize: 11 }}>
+                  Đã nghỉ
+                </Tag>
+              )}
+            </div>
+
+            {/* Row 2: Status tag + Amount + Paid date */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <Tag color={stCfg.color} style={{ margin: 0 }}>
+                {stCfg.label}
+              </Tag>
+              {isPaidOrDiscounted ? (
+                <Text strong style={{ color: '#389e0d', fontSize: 13 }}>
+                  {formatCurrency(rec.paidAmount)}
+                </Text>
+              ) : rec.status === 'unpaid' ? (
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  0 đ
+                </Text>
+              ) : null}
+              {isPaidOrDiscounted && rec.paidAt && (
+                <Text type="secondary" style={{ fontSize: 11 }}>
+                  • {dayjs(rec.paidAt).format('DD/MM/YYYY HH:mm')}
+                </Text>
+              )}
+            </div>
+
+            {/* Row 3: Receiver & Payment Method */}
+            {isPaidOrDiscounted && (receiverDisplay || methodDisplay) && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+                {receiverDisplay && (
+                  <Tag color="geekblue" style={{ margin: 0, fontSize: 11 }}>
+                    Nhận: {receiverDisplay}
+                  </Tag>
+                )}
+                {methodDisplay && (
+                  <Tag color="gold" style={{ margin: 0, fontSize: 11 }}>
+                    {methodDisplay}
+                  </Tag>
+                )}
+              </div>
+            )}
+
+            {/* Row 4: Note */}
+            {rec.note && (
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                Ghi chú: {rec.note}
+              </Text>
+            )}
+          </div>
         );
       },
     },
     {
-      title: 'Ghi chú',
-      key: 'note',
+      title: 'Thao tác',
+      key: 'action',
+      width: 90,
+      align: 'right',
       render: (_, s) => {
-        const rec = draftRecords[s.id] || { note: '' };
+        const isExpanded = expandedRowKeys.includes(s.id);
         return (
-          <Input
+          <Button
             size="small"
-            placeholder="VD: Miễn giảm 50%..."
-            value={rec.note}
-            onChange={(e) => handleNoteChange(s.id, e.target.value)}
+            type={isExpanded ? 'primary' : 'default'}
+            icon={isExpanded ? <ChevronUp size={13} /> : <Edit2 size={13} />}
+            onClick={() => toggleExpandRow(s.id)}
             disabled={saving}
-          />
+          >
+            {isExpanded ? 'Đóng' : 'Sửa'}
+          </Button>
         );
       },
     },
   ];
+
+  const renderExpandedRow = (s) => {
+    const rec = draftRecords[s.id] || {
+      status: 'unpaid',
+      paidAmount: 0,
+      note: '',
+      paidAt: null,
+      receiverId: '',
+      receiverName: '',
+      paymentMethodId: '',
+      paymentMethodName: '',
+    };
+    const isDisabled = rec.status === 'dropped' || rec.status === 'unpaid' || saving;
+
+    const receiverOptions = receivers.map((r) => ({
+      value: r.id,
+      label: `${r.name || r.username} (${r.role === 'Admin' ? 'Admin' : 'GV'})`,
+    }));
+    if (rec.receiverId && !receiversMap[rec.receiverId]) {
+      receiverOptions.push({
+        value: rec.receiverId,
+        label: rec.receiverName || rec.receiverId,
+      });
+    }
+
+    const methodOptions = activePaymentMethods.map((m) => ({
+      value: m.id,
+      label: m.name,
+    }));
+    if (rec.paymentMethodId && !activePaymentMethods.some((m) => m.id === rec.paymentMethodId)) {
+      const existingMethod = paymentMethodsMap[rec.paymentMethodId];
+      methodOptions.push({
+        value: rec.paymentMethodId,
+        label: existingMethod
+          ? `${existingMethod.name} (Tạm ngưng)`
+          : rec.paymentMethodName || rec.paymentMethodId,
+      });
+    }
+
+    return (
+      <div
+        style={{
+          padding: 12,
+          background: '#f8fafc',
+          border: '1px solid #e6f4ff',
+          borderRadius: 8,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 10,
+        }}
+      >
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <div>
+            <Text strong style={{ display: 'block', fontSize: 12, marginBottom: 4 }}>
+              Trạng thái
+            </Text>
+            <Select
+              value={rec.status}
+              onChange={(val) => handleStatusChange(s.id, val)}
+              options={TUITION_STATUS_OPTIONS}
+              style={{ width: '100%' }}
+              disabled={saving}
+            />
+          </div>
+
+          <div>
+            <Text strong style={{ display: 'block', fontSize: 12, marginBottom: 4 }}>
+              Số tiền (VNĐ)
+            </Text>
+            <InputNumber
+              min={0}
+              step={50000}
+              value={rec.paidAmount}
+              onChange={(val) => handleAmountChange(s.id, val)}
+              disabled={isDisabled}
+              formatter={(value) => `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
+              parser={(value) => value.replace(/,/g, '')}
+              style={{ width: '100%' }}
+            />
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <div>
+            <Text strong style={{ display: 'block', fontSize: 12, marginBottom: 4 }}>
+              Người nhận
+            </Text>
+            <Select
+              allowClear
+              showSearch
+              placeholder="Chọn người nhận"
+              value={rec.receiverId || undefined}
+              onChange={(val) => handleReceiverChange(s.id, val)}
+              disabled={isDisabled}
+              optionFilterProp="label"
+              options={receiverOptions}
+              style={{ width: '100%' }}
+            />
+          </div>
+
+          <div>
+            <Text strong style={{ display: 'block', fontSize: 12, marginBottom: 4 }}>
+              Hình thức thanh toán
+            </Text>
+            <Select
+              allowClear
+              showSearch
+              placeholder="Chọn hình thức"
+              value={rec.paymentMethodId || undefined}
+              onChange={(val) => handlePaymentMethodChange(s.id, val)}
+              disabled={isDisabled}
+              optionFilterProp="label"
+              options={methodOptions}
+              style={{ width: '100%' }}
+            />
+          </div>
+        </div>
+
+        <div>
+          <Text strong style={{ display: 'block', fontSize: 12, marginBottom: 4 }}>
+            Ghi chú
+          </Text>
+          <Input
+            placeholder="VD: Miễn giảm 50%, chuyển khoản..."
+            value={rec.note}
+            onChange={(e) => handleNoteChange(s.id, e.target.value)}
+            disabled={saving}
+          />
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 2 }}>
+          <Text type="secondary" style={{ fontSize: 12 }}>
+            {rec.paidAt && (rec.status === 'paid' || rec.status === 'discounted')
+              ? `Thời gian ghi nhận: ${dayjs(rec.paidAt).format('DD/MM/YYYY HH:mm')}`
+              : 'Chưa có thời gian thanh toán'}
+          </Text>
+          <Button size="small" type="primary" ghost onClick={() => toggleExpandRow(s.id)}>
+            Thu gọn
+          </Button>
+        </div>
+      </div>
+    );
+  };
 
   if (classStudents.length === 0) {
     return (
@@ -334,7 +619,11 @@ const ClassTuitionPanel = ({ selectedClass, students = [], onRefresh }) => {
         loading={saving}
         pagination={{ pageSize: 8, size: 'small' }}
         size="small"
-        scroll={{ x: true }}
+        expandable={{
+          expandedRowKeys,
+          showExpandColumn: false,
+          expandedRowRender: renderExpandedRow,
+        }}
       />
 
       {/* Save / Revert Footer */}

@@ -18,6 +18,7 @@ const UserModal = ({ open, onCancel, onSubmit, user = null, groups = [], subject
           username: user.username,
           password: user.password,
           role: user.role || 'Student',
+          status: user.status || 'active',
           grade: user.grade || gradesData[0],
           subjectId: user.subjectId || undefined,
           phone: user.phone === 'Chưa rõ' ? '' : (user.phone || ''),
@@ -29,6 +30,7 @@ const UserModal = ({ open, onCancel, onSubmit, user = null, groups = [], subject
         form.resetFields();
         form.setFieldsValue({
           role: 'Student',
+          status: 'active',
           grade: gradesData[0],
           subjectId: undefined,
           phone: '',
@@ -117,6 +119,31 @@ const UserModal = ({ open, onCancel, onSubmit, user = null, groups = [], subject
             </Select>
           </Form.Item>
 
+          <Form.Item
+            name="status"
+            label="Trạng thái"
+            rules={[{ required: true, message: 'Vui lòng chọn trạng thái' }]}
+          >
+            <Select>
+              <Option value="active">
+                {selectedRole === 'Teacher'
+                  ? 'Đang dạy'
+                  : selectedRole === 'Admin'
+                    ? 'Đang hoạt động'
+                    : 'Đang học'}
+              </Option>
+              <Option value="inactive">
+                {selectedRole === 'Teacher'
+                  ? 'Đã nghỉ dạy'
+                  : selectedRole === 'Admin'
+                    ? 'Ngưng hoạt động'
+                    : 'Đã nghỉ'}
+              </Option>
+            </Select>
+          </Form.Item>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 12 }}>
           {selectedRole === 'Teacher' ? (
             <Form.Item
               name="subjectId"
@@ -167,6 +194,17 @@ const UserModal = ({ open, onCancel, onSubmit, user = null, groups = [], subject
               </Form.Item>
             </div>
           </>
+        )}
+
+        {selectedRole === 'Teacher' && (
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <Form.Item name="phone" label="SĐT">
+              <Input placeholder="Chưa rõ" />
+            </Form.Item>
+            <Form.Item name="school" label="Trường đang dạy">
+              <Input placeholder="Chưa rõ" />
+            </Form.Item>
+          </div>
         )}
       </Form>
     </Modal>

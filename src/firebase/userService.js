@@ -1,7 +1,7 @@
 // src/firebase/userService.js
 import { db } from './firebase-config';
 import { 
-  collection, getDocs, doc, addDoc, updateDoc, deleteDoc, 
+  collection, getDocs, getDoc, doc, addDoc, updateDoc, deleteDoc, 
   serverTimestamp, query, where, orderBy, limit, setDoc, 
   writeBatch, arrayUnion, arrayRemove 
 } from 'firebase/firestore'; 
@@ -39,6 +39,26 @@ export const getAllUsers = async () => {
   } catch (error) {
     console.error("Error fetching users:", error);
     return [];
+  }
+};
+
+export const getUserById = async (userId) => {
+  if (!userId) return null;
+  try {
+    const docSnap = await getDoc(doc(db, COLLECTION_NAME, String(userId)));
+    if (docSnap.exists()) {
+      return { id: docSnap.id, ...docSnap.data() };
+    }
+    const q = query(collection(db, COLLECTION_NAME), where('username', '==', String(userId)), limit(1));
+    const qSnap = await getDocs(q);
+    if (!qSnap.empty) {
+      const d = qSnap.docs[0];
+      return { id: d.id, ...d.data() };
+    }
+    return null;
+  } catch (error) {
+    console.error('Error fetching user by id:', error);
+    return null;
   }
 };
 
@@ -102,6 +122,7 @@ export const createUser = async (userData) => {
 
     const payload = {
       role: 'Student',
+      status: userFields.status || 'active',
       ...userFields,
       username: finalUsername,
       password: finalPassword,
@@ -113,7 +134,12 @@ export const createUser = async (userData) => {
             school: userFields.school?.trim() || 'Chưa rõ',
             address: userFields.address?.trim() || 'Chưa rõ',
           }
-        : {}),
+        : role === 'Teacher'
+          ? {
+              phone: userFields.phone?.trim() || 'Chưa rõ',
+              school: userFields.school?.trim() || 'Chưa rõ',
+            }
+          : {}),
       level: userFields.level ?? defaultTitleInfo.minLevel,
       title: userFields.title ?? defaultTitleInfo.title,
       personal_coins: userFields.personal_coins ?? 0,

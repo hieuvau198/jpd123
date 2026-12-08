@@ -61,8 +61,23 @@ export const saveClass = async (data) => {
 
 export const saveClassTuition = async (classId, tuitionRecords) => {
   try {
+    const nowIso = new Date().toISOString();
+    const normalizedRecords = {};
+    Object.entries(tuitionRecords || {}).forEach(([studentId, rec]) => {
+      if (!rec) return;
+      const isPaidStatus = rec.status === 'paid' || rec.status === 'discounted';
+      normalizedRecords[studentId] = {
+        ...rec,
+        paidAt: isPaidStatus ? rec.paidAt || nowIso : null,
+        receiverId: isPaidStatus ? rec.receiverId || '' : '',
+        receiverName: isPaidStatus ? rec.receiverName || '' : '',
+        paymentMethodId: isPaidStatus ? rec.paymentMethodId || '' : '',
+        paymentMethodName: isPaidStatus ? rec.paymentMethodName || '' : '',
+      };
+    });
+
     await updateDoc(doc(db, CLASSES_COLLECTION, classId), {
-      tuitionRecords: tuitionRecords || {},
+      tuitionRecords: normalizedRecords,
       updatedAt: serverTimestamp(),
     });
     return { success: true };

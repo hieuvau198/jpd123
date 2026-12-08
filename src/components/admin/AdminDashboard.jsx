@@ -2,7 +2,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Typography, Card } from 'antd';
-import { Database, Users, Calendar, BookOpen } from 'lucide-react';
+import { Database, Users, Calendar, BookOpen, TrendingUp } from 'lucide-react';
 
 const { Title } = Typography;
 
@@ -38,6 +38,14 @@ const ADMIN_SECTIONS = [
     icon: BookOpen,
     accentColor: '#fa8c16',
     bgTint: '#fff7e6',
+  },
+  {
+    key: 'revenue',
+    title: 'Doanh thu',
+    path: '/admin/revenue',
+    icon: TrendingUp,
+    accentColor: '#13c2c2',
+    bgTint: '#e6fffb',
   },
 ];
 

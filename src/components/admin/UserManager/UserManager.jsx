@@ -51,6 +51,7 @@ const UserManager = () => {
   const [sortBy, setSortBy] = useState(undefined);
   const [selectedGrades, setSelectedGrades] = useState([]);
   const [selectedRole, setSelectedRole] = useState(undefined);
+  const [selectedStatus, setSelectedStatus] = useState(undefined);
   const [isDeleteMode, setIsDeleteMode] = useState(false);
   const [selectedRowKeys, setSelectedRowKeys] = useState([]);
 
@@ -170,6 +171,25 @@ const UserManager = () => {
     setSortBy(undefined);
     setSelectedGrades([]);
     setSelectedRole(undefined);
+    setSelectedStatus(undefined);
+  };
+
+  const getUserStatusMeta = (record) => {
+    const isInactive = record.status === 'inactive';
+    const role = record.role || 'Student';
+    if (role === 'Teacher') {
+      return isInactive
+        ? { label: 'Đã nghỉ dạy', color: 'default' }
+        : { label: 'Đang dạy', color: 'success' };
+    }
+    if (role === 'Admin') {
+      return isInactive
+        ? { label: 'Ngưng hoạt động', color: 'default' }
+        : { label: 'Đang hoạt động', color: 'success' };
+    }
+    return isInactive
+      ? { label: 'Đã nghỉ', color: 'default' }
+      : { label: 'Đang học', color: 'success' };
   };
 
   const filteredUsers = useMemo(() => {
@@ -192,6 +212,10 @@ const UserManager = () => {
         return false;
       }
 
+      if (selectedStatus && (u.status || 'active') !== selectedStatus) {
+        return false;
+      }
+
       return true;
     });
 
@@ -211,7 +235,7 @@ const UserManager = () => {
           return 0;
       }
     });
-  }, [users, searchTerm, selectedGrades, selectedRole, sortBy]);
+  }, [users, searchTerm, selectedGrades, selectedRole, selectedStatus, sortBy]);
 
   const columns = useMemo(() => {
     const cols = [
@@ -229,6 +253,14 @@ const UserManager = () => {
                 <Tag color={record.role === 'Admin' ? 'geekblue' : record.role === 'Teacher' ? 'purple' : 'green'} style={{ margin: 0, fontSize: 11 }}>
                   {record.role || 'Student'}
                 </Tag>
+                {(() => {
+                  const stMeta = getUserStatusMeta(record);
+                  return (
+                    <Tag color={stMeta.color} style={{ margin: 0, fontSize: 11 }}>
+                      {stMeta.label}
+                    </Tag>
+                  );
+                })()}
                 {record.grade && (
                   <Tag color="purple" style={{ margin: 0, fontSize: 11 }}>{record.grade}</Tag>
                 )}
@@ -261,6 +293,14 @@ const UserManager = () => {
               {role || 'Student'}
             </Tag>
           )
+        },
+        {
+          title: 'Trạng thái',
+          key: 'status',
+          render: (_, record) => {
+            const stMeta = getUserStatusMeta(record);
+            return <Tag color={stMeta.color}>{stMeta.label}</Tag>;
+          }
         },
         {
           title: 'Grade / Môn',
@@ -378,6 +418,8 @@ const UserManager = () => {
           setSelectedGrades={setSelectedGrades}
           selectedRole={selectedRole}
           setSelectedRole={setSelectedRole}
+          selectedStatus={selectedStatus}
+          setSelectedStatus={setSelectedStatus}
           gradesData={gradesData}
           onReset={handleResetFilters}
         />

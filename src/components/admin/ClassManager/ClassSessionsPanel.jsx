@@ -78,6 +78,8 @@ const ClassSessionsPanel = ({
 
   // Edit session modal state (draft mode)
   const [editingSession, setEditingSession] = useState(null); // { date, defaultSlotId }
+  const [draftDate, setDraftDate] = useState(null);
+  const [draftDefaultSlotId, setDraftDefaultSlotId] = useState(undefined);
   const [draftAttendees, setDraftAttendees] = useState([]);
   const [draftDeleteIds, setDraftDeleteIds] = useState([]);
   const [hasDraftChanges, setHasDraftChanges] = useState(false);
@@ -100,6 +102,11 @@ const ClassSessionsPanel = ({
     () => students.filter((s) => classStudentIdsSet.has(s.id)),
     [students, classStudentIdsSet]
   );
+
+  const availableStudentsToAdd = useMemo(() => {
+    const existingIds = new Set(draftAttendees.map((a) => a.studentId));
+    return classStudents.filter((s) => !existingIds.has(s.id));
+  }, [classStudents, draftAttendees]);
 
   // Group allSlots for this class by (date, defaultSlotId)
   const classSessions = useMemo(() => {
@@ -262,6 +269,8 @@ const ClassSessionsPanel = ({
   // --- Edit session modal (draft mode) ---
   const openEditSessionModal = (session) => {
     setEditingSession({ date: session.date, defaultSlotId: session.defaultSlotId });
+    setDraftDate(session.date ? dayjs(session.date) : dayjs());
+    setDraftDefaultSlotId(session.defaultSlotId);
     setDraftAttendees(
       (session.attendees || []).map((a) => ({
         ...a,
@@ -327,27 +336,68 @@ const ClassSessionsPanel = ({
 
   const handleSaveEditSession = async () => {
     if (!editingSession) return;
+    const targetDateStr = draftDate ? draftDate.format('YYYY-MM-DD') : editingSession.date;
+    const targetSlotId = draftDefaultSlotId || editingSession.defaultSlotId;
+    if (!targetDateStr || !targetSlotId) {
+      message.warning('Vui lòng chọn ngày và khung giờ hợp lệ');
+      return;
+    }
+
+    const isSessionMoved =
+      targetDateStr !== editingSession.date || targetSlotId !== editingSession.defaultSlotId;
+
+    const targetExistingStudentIds = new Set(
+      isSessionMoved
+        ? (allSlots || [])
+            .filter(
+              (s) =>
+                s.classId === selectedClass.id &&
+                s.date === targetDateStr &&
+                s.defaultSlotId === targetSlotId
+            )
+            .map((s) => s.studentId)
+        : []
+    );
+
     setActionLoading(true);
     try {
       const additions = draftAttendees
-        .filter((a) => a.isNew)
+        .filter((a) => a.isNew && (!isSessionMoved || !targetExistingStudentIds.has(a.studentId)))
         .map((a) => ({
           studentId: a.studentId,
           studentName: a.studentName,
-          defaultSlotId: editingSession.defaultSlotId,
+          defaultSlotId: targetSlotId,
           classId: selectedClass.id,
-          date: editingSession.date,
+          date: targetDateStr,
           status: a.status || 'pending',
         }));
 
-      const updates = draftAttendees
-        .filter((a) => !a.isNew && a.isModified)
-        .map((a) => ({ id: a.id, status: a.status }));
+      const updates = [];
+      const extraDeleteIds = [];
+
+      draftAttendees
+        .filter((a) => !a.isNew)
+        .forEach((a) => {
+          if (isSessionMoved) {
+            if (targetExistingStudentIds.has(a.studentId)) {
+              extraDeleteIds.push(a.id);
+            } else {
+              updates.push({
+                id: a.id,
+                status: a.status,
+                date: targetDateStr,
+                defaultSlotId: targetSlotId,
+              });
+            }
+          } else if (a.isModified) {
+            updates.push({ id: a.id, status: a.status });
+          }
+        });
 
       await saveSlotAttendanceBatch({
         additions,
         updates,
-        deleteIds: draftDeleteIds,
+        deleteIds: [...draftDeleteIds, ...extraDeleteIds],
       });
 
       message.success('Đã lưu thay đổi buổi học!');
@@ -638,9 +688,9 @@ const ClassSessionsPanel = ({
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <Clock size={18} color="#1890ff" />
               <span>
-                Buổi học {dayjs(editingSession.date).format('DD/MM/YYYY')} •{' '}
-                {defaultSlotsMap[editingSession.defaultSlotId]
-                  ? `${defaultSlotsMap[editingSession.defaultSlotId].startTime} - ${defaultSlotsMap[editingSession.defaultSlotId].endTime}`
+                Buổi học {(draftDate || dayjs(editingSession.date)).format('DD/MM/YYYY')} •{' '}
+                {defaultSlotsMap[draftDefaultSlotId || editingSession.defaultSlotId]
+                  ? `${defaultSlotsMap[draftDefaultSlotId || editingSession.defaultSlotId].startTime} - ${defaultSlotsMap[draftDefaultSlotId || editingSession.defaultSlotId].endTime}`
                   : 'Chưa rõ'}
               </span>
             </div>
@@ -668,6 +718,51 @@ const ClassSessionsPanel = ({
       >
         {editingSession && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: 12,
+                padding: 12,
+                background: '#fafafa',
+                borderRadius: 8,
+                border: '1px solid #f0f0f0',
+              }}
+            >
+              <div>
+                <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 13 }}>
+                  Ngày học
+                </Text>
+                <DatePicker
+                  value={draftDate}
+                  onChange={(val) => {
+                    if (val) {
+                      setDraftDate(val);
+                      setHasDraftChanges(true);
+                    }
+                  }}
+                  format="DD/MM/YYYY"
+                  allowClear={false}
+                  style={{ width: '100%' }}
+                />
+              </div>
+              <div>
+                <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 13 }}>
+                  Khung giờ (Slot)
+                </Text>
+                <Select
+                  placeholder="Chọn slot"
+                  value={draftDefaultSlotId}
+                  onChange={(val) => {
+                    setDraftDefaultSlotId(val);
+                    setHasDraftChanges(true);
+                  }}
+                  options={slotOptions}
+                  style={{ width: '100%' }}
+                />
+              </div>
+            </div>
+
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <Text strong>Danh sách học sinh ({draftAttendees.length})</Text>
               {draftAttendees.length > 0 && (
@@ -738,11 +833,11 @@ const ClassSessionsPanel = ({
                 mode="multiple"
                 allowClear
                 showSearch
-                placeholder="Thêm học sinh khác vào buổi này..."
+                placeholder="Thêm học sinh của lớp vào buổi này..."
                 value={extraAddStudentIds}
                 onChange={setExtraAddStudentIds}
                 optionFilterProp="label"
-                options={students.map((s) => ({
+                options={availableStudentsToAdd.map((s) => ({
                   value: s.id,
                   label: `${s.name || s.username} (${s.grade || 'N/A'})`,
                 }))}
