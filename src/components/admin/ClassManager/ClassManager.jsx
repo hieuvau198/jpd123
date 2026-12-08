@@ -17,6 +17,7 @@ import {
   Popconfirm,
   Popover,
   Space,
+  Switch,
   message,
 } from 'antd';
 import {
@@ -38,6 +39,7 @@ import { getAllSubjects, saveSubject, deleteSubject } from '../../../firebase/su
 import { getAllUsers, createUser } from '../../../firebase/userService';
 import { getAllDefaultSlots, getAllSlots } from '../../../firebase/slotService';
 import { getAllPaymentMethods } from '../../../firebase/paymentMethodService';
+import { getAllSlotRequests } from '../../../firebase/slotRequestService';
 import gradesData from '../../../data/system/grades.json';
 import ClassSessionsPanel from './ClassSessionsPanel';
 import ClassTuitionPanel from './ClassTuitionPanel';
@@ -92,6 +94,7 @@ const ClassManager = () => {
   const [defaultSlots, setDefaultSlots] = useState([]);
   const [allSlots, setAllSlots] = useState([]);
   const [paymentMethods, setPaymentMethods] = useState([]);
+  const [slotRequests, setSlotRequests] = useState([]);
   const [loading, setLoading] = useState(false);
 
   // Class list filters
@@ -134,13 +137,14 @@ const ClassManager = () => {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [classesList, subjectsList, usersList, dSlots, sList, methodsList] = await Promise.all([
+      const [classesList, subjectsList, usersList, dSlots, sList, methodsList, requestsList] = await Promise.all([
         getAllClasses(),
         getAllSubjects(),
         getAllUsers(),
         getAllDefaultSlots(true),
         getAllSlots(true),
         getAllPaymentMethods(),
+        getAllSlotRequests(),
       ]);
       setClasses(classesList);
       setSubjects(subjectsList);
@@ -148,6 +152,7 @@ const ClassManager = () => {
       setDefaultSlots(dSlots);
       setAllSlots(sList);
       setPaymentMethods(methodsList);
+      setSlotRequests(requestsList);
 
       // Keep selectedClass synced with latest data
       setSelectedClass((prev) => {
@@ -175,6 +180,7 @@ const ClassManager = () => {
         subjectId: selectedClass.subjectId || undefined,
         teacherId: selectedClass.teacherId || undefined,
         studentIds: selectedClass.studentIds || [],
+        isPublicSchedule: selectedClass.isPublicSchedule !== false,
         dateRange:
           selectedClass.startDate && selectedClass.endDate
             ? [dayjs(selectedClass.startDate), dayjs(selectedClass.endDate)]
@@ -271,6 +277,7 @@ const ClassManager = () => {
       status: 'upcoming',
       defaultTuition: 0,
       studentIds: [],
+      isPublicSchedule: true,
     });
     setCreateClassModalOpen(true);
   };
@@ -298,6 +305,7 @@ const ClassManager = () => {
         studentIds: values.studentIds || [],
         startDate: values.dateRange?.[0] ? values.dateRange[0].format('YYYY-MM-DD') : '',
         endDate: values.dateRange?.[1] ? values.dateRange[1].format('YYYY-MM-DD') : '',
+        isPublicSchedule: values.isPublicSchedule !== false,
       });
       message.success('Đã tạo lớp học mới');
       setCreateClassModalOpen(false);
@@ -315,6 +323,7 @@ const ClassManager = () => {
           studentIds: values.studentIds || [],
           startDate: values.dateRange?.[0] ? values.dateRange[0].format('YYYY-MM-DD') : '',
           endDate: values.dateRange?.[1] ? values.dateRange[1].format('YYYY-MM-DD') : '',
+          isPublicSchedule: values.isPublicSchedule !== false,
         });
       }
     } catch (error) {
@@ -343,6 +352,7 @@ const ClassManager = () => {
         studentIds: selectedClass.studentIds || [],
         startDate: values.dateRange?.[0] ? values.dateRange[0].format('YYYY-MM-DD') : '',
         endDate: values.dateRange?.[1] ? values.dateRange[1].format('YYYY-MM-DD') : '',
+        isPublicSchedule: values.isPublicSchedule !== false,
       });
       message.success('Đã lưu thông tin lớp học');
       await fetchData();
@@ -855,7 +865,15 @@ const ClassManager = () => {
                   items={[
                     { key: 'info', label: 'Thông tin' },
                     { key: 'students', label: 'Học sinh' },
-                    { key: 'sessions', label: 'Lịch học' },
+                    {
+                      key: 'sessions',
+                      label: (() => {
+                        const pendingCnt = slotRequests.filter(
+                          (r) => r.classId === selectedClass.id && r.status === 'pending'
+                        ).length;
+                        return pendingCnt > 0 ? `Lịch học (${pendingCnt} yêu cầu)` : 'Lịch học';
+                      })(),
+                    },
                     { key: 'tuition', label: 'Học phí' },
                   ]}
                   style={{ marginBottom: 12 }}
@@ -920,6 +938,15 @@ const ClassManager = () => {
                         />
                       </Form.Item>
                     </div>
+
+                    <Form.Item
+                      name="isPublicSchedule"
+                      label="Công khai lịch học"
+                      valuePropName="checked"
+                      extra="Cho phép học sinh ngoài lớp xem lịch học và danh sách học sinh của lớp này"
+                    >
+                      <Switch checkedChildren="Công khai" unCheckedChildren="Riêng tư" />
+                    </Form.Item>
 
                     <div
                       style={{
@@ -995,6 +1022,7 @@ const ClassManager = () => {
                     students={students}
                     defaultSlots={defaultSlots}
                     allSlots={allSlots}
+                    slotRequests={slotRequests.filter((r) => r.classId === selectedClass.id)}
                     onRefresh={fetchData}
                   />
                 )}
@@ -1120,6 +1148,15 @@ const ClassManager = () => {
               />
             </Form.Item>
           </div>
+
+          <Form.Item
+            name="isPublicSchedule"
+            label="Công khai lịch học"
+            valuePropName="checked"
+            extra="Cho phép học sinh ngoài lớp xem lịch học và danh sách học sinh của lớp này"
+          >
+            <Switch checkedChildren="Công khai" unCheckedChildren="Riêng tư" />
+          </Form.Item>
 
           <div
             style={{

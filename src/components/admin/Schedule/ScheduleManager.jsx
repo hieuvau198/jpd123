@@ -1,14 +1,16 @@
 // src/components/admin/Schedule/ScheduleManager.jsx
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Tabs, Typography, message } from 'antd';
+import { Button, Tabs, Typography, Badge, message } from 'antd';
 import { ArrowLeft, Calendar } from 'lucide-react';
 import { getAllDefaultSlots, getAllSlots } from '../../../firebase/slotService';
 import { getAllUsers } from '../../../firebase/userService';
 import { getAllClasses } from '../../../firebase/classService';
+import { getAllSlotRequests } from '../../../firebase/slotRequestService';
 import ScheduleCalendarTab from './ScheduleCalendarTab';
 import DefaultSlotTab from './DefaultSlotTab';
 import ScheduleStudentsTab from './ScheduleStudentsTab';
+import ScheduleRequestsTab from './ScheduleRequestsTab';
 
 const { Title } = Typography;
 
@@ -19,21 +21,24 @@ const ScheduleManager = () => {
   const [allSlots, setAllSlots] = useState([]);
   const [students, setStudents] = useState([]);
   const [classes, setClasses] = useState([]);
+  const [slotRequests, setSlotRequests] = useState([]);
   const [loading, setLoading] = useState(false);
 
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [dSlots, sList, usersList, classesList] = await Promise.all([
+      const [dSlots, sList, usersList, classesList, requestsList] = await Promise.all([
         getAllDefaultSlots(true),
         getAllSlots(true),
         getAllUsers(),
         getAllClasses(),
+        getAllSlotRequests(),
       ]);
       setDefaultSlots(dSlots);
       setAllSlots(sList);
       setStudents(usersList.filter((u) => (u.role || 'Student') !== 'Admin'));
       setClasses(classesList);
+      setSlotRequests(requestsList);
     } catch (error) {
       message.error('Không thể tải dữ liệu lịch học');
     } finally {
@@ -45,10 +50,21 @@ const ScheduleManager = () => {
     fetchData();
   }, []);
 
+  const pendingRequestsCount = slotRequests.filter((r) => r.status === 'pending').length;
+
   const tabItems = [
     { key: 'calendar', label: 'Lịch học' },
     { key: 'slots', label: 'Slot' },
     { key: 'students', label: 'Học sinh' },
+    {
+      key: 'requests',
+      label: (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          Yêu cầu tham gia
+          {pendingRequestsCount > 0 && <Badge count={pendingRequestsCount} size="small" />}
+        </span>
+      ),
+    },
   ];
 
   const renderContent = () => {
@@ -79,6 +95,18 @@ const ScheduleManager = () => {
             defaultSlots={defaultSlots}
             allSlots={allSlots}
             classes={classes}
+            loading={loading}
+            onRefresh={fetchData}
+          />
+        );
+      case 'requests':
+        return (
+          <ScheduleRequestsTab
+            slotRequests={slotRequests}
+            defaultSlots={defaultSlots}
+            allSlots={allSlots}
+            classes={classes}
+            students={students}
             loading={loading}
             onRefresh={fetchData}
           />

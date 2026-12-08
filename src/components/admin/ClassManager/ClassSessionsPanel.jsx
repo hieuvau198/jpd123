@@ -27,12 +27,18 @@ import {
   Save,
   CheckCheck,
   UserPlus,
+  Check,
+  X,
 } from 'lucide-react';
 import dayjs from 'dayjs';
 import {
   addStudentsToSlotsBatch,
   saveSlotAttendanceBatch,
 } from '../../../firebase/slotService';
+import {
+  approveSlotRequests,
+  rejectSlotRequests,
+} from '../../../firebase/slotRequestService';
 
 const { Text } = Typography;
 
@@ -62,6 +68,7 @@ const ClassSessionsPanel = ({
   students = [],
   defaultSlots = [],
   allSlots = [],
+  slotRequests = [],
   onRefresh,
 }) => {
   const [filterMode, setFilterMode] = useState('month'); // 'week' | 'month' | 'all'
@@ -107,6 +114,39 @@ const ClassSessionsPanel = ({
     const existingIds = new Set(draftAttendees.map((a) => a.studentId));
     return classStudents.filter((s) => !existingIds.has(s.id));
   }, [classStudents, draftAttendees]);
+
+  const pendingRequests = useMemo(
+    () => (slotRequests || []).filter((r) => r.status === 'pending'),
+    [slotRequests]
+  );
+
+  const handleApproveRequests = async (reqsToApprove) => {
+    if (!reqsToApprove || reqsToApprove.length === 0) return;
+    setActionLoading(true);
+    try {
+      await approveSlotRequests(reqsToApprove, allSlots);
+      message.success(`Đã duyệt ${reqsToApprove.length} yêu cầu tham gia buổi học`);
+      if (onRefresh) await onRefresh();
+    } catch (error) {
+      message.error('Không thể duyệt yêu cầu');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleRejectRequests = async (reqIds) => {
+    if (!reqIds || reqIds.length === 0) return;
+    setActionLoading(true);
+    try {
+      await rejectSlotRequests(reqIds);
+      message.success(`Đã từ chối ${reqIds.length} yêu cầu`);
+      if (onRefresh) await onRefresh();
+    } catch (error) {
+      message.error('Không thể từ chối yêu cầu');
+    } finally {
+      setActionLoading(false);
+    }
+  };
 
   // Group allSlots for this class by (date, defaultSlotId)
   const classSessions = useMemo(() => {
@@ -491,6 +531,88 @@ const ClassSessionsPanel = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {/* Pending Registration Requests Banner */}
+      {pendingRequests.length > 0 && (
+        <div
+          style={{
+            padding: '10px 12px',
+            background: '#e6f4ff',
+            border: '1px solid #91caff',
+            borderRadius: 8,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <Text strong style={{ color: '#0958d9', fontSize: 13 }}>
+              Yêu cầu đăng ký tham gia ({pendingRequests.length} chờ duyệt)
+            </Text>
+            <Button
+              size="small"
+              type="primary"
+              icon={<CheckCheck size={13} />}
+              onClick={() => handleApproveRequests(pendingRequests)}
+              loading={actionLoading}
+            >
+              Duyệt tất cả
+            </Button>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 200, overflowY: 'auto' }}>
+            {pendingRequests.map((req) => {
+              const ds = defaultSlotsMap[req.defaultSlotId];
+              const d = dayjs(req.date);
+              return (
+                <div
+                  key={req.id}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: 8,
+                    padding: '6px 10px',
+                    background: '#fff',
+                    borderRadius: 6,
+                    border: '1px solid #bae0ff',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <Text strong>{req.studentName || req.studentId}</Text>
+                    <Tag color="blue" style={{ margin: 0 }}>
+                      {d.isValid() ? d.format('DD/MM/YYYY') : req.date}
+                    </Tag>
+                    <Tag color="purple" style={{ margin: 0 }}>
+                      {ds ? `${ds.startTime} - ${ds.endTime}` : 'Slot'}
+                    </Tag>
+                  </div>
+                  <Space size="small">
+                    <Button
+                      size="small"
+                      type="primary"
+                      icon={<Check size={13} />}
+                      onClick={() => handleApproveRequests([req])}
+                      disabled={actionLoading}
+                    >
+                      Duyệt
+                    </Button>
+                    <Button
+                      size="small"
+                      danger
+                      icon={<X size={13} />}
+                      onClick={() => handleRejectRequests([req.id])}
+                      disabled={actionLoading}
+                    >
+                      Từ chối
+                    </Button>
+                  </Space>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Filter & Add Slot Bar */}
       <div
         style={{

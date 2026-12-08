@@ -37,6 +37,7 @@ export const saveClass = async (data) => {
       startDate: data.startDate || '',
       endDate: data.endDate || '',
       fixedSchedules: Array.isArray(data.fixedSchedules) ? data.fixedSchedules : [],
+      isPublicSchedule: data.isPublicSchedule !== false,
       updatedAt: serverTimestamp(),
     };
 
