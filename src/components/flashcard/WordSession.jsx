@@ -44,6 +44,34 @@ const WordSession = ({ data, onHome, initialNumbers }) => {
 
   const canUseStudyingMode = isWordStudyingModeData(data);
 
+  const handleEnterStudyingMode = () => {
+    if (typeof document !== 'undefined') {
+      const el = document.documentElement;
+      const requestFs =
+        el.requestFullscreen ||
+        el.webkitRequestFullscreen ||
+        el.mozRequestFullScreen ||
+        el.msRequestFullscreen;
+      const fsElement =
+        document.fullscreenElement ||
+        document.webkitFullscreenElement ||
+        document.mozFullScreenElement ||
+        document.msFullscreenElement;
+
+      if (requestFs && !fsElement) {
+        try {
+          const res = requestFs.call(el);
+          if (res && typeof res.catch === 'function') {
+            res.catch(() => {});
+          }
+        } catch {
+          // Ignore fullscreen rejection on unsupported browsers
+        }
+      }
+    }
+    setMode('studying');
+  };
+
   if (mode === 'studying') return <WordStudyingSession data={data} onHome={onHome} onBack={() => setMode(null)} />;
   if (mode === 'view') return <FlashcardSession data={sessionData} onHome={onHome} onBack={() => setMode(null)} />;
   if (mode === 'mc') return <MCSession data={sessionData} onHome={onHome} onBack={() => setMode(null)} />; 
@@ -60,10 +88,9 @@ const WordSession = ({ data, onHome, initialNumbers }) => {
         
         <Flex wrap="wrap" gap="large" justify="center">
           {canUseStudyingMode && (
-            <Card hoverable onClick={() => setMode('studying')} style={{ width: 240, textAlign: 'center' }}>
+            <Card hoverable onClick={handleEnterStudyingMode} style={{ width: 240, textAlign: 'center' }}>
               <BookOpenCheck size={48} style={{ marginBottom: 16, color: '#4f46e5' }} />
-              <Title level={4}>Word Studying</Title>
-              <Text type="secondary">Học từng nhóm từ & luyện tập.</Text>
+              <Title level={4} style={{ marginBottom: 0 }}>Học Từ</Title>
             </Card>
           )}
 

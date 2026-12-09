@@ -1,7 +1,7 @@
 // src/components/flashcard/studying/WordStudyingPracticeStep.jsx
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Card, Button, Typography, Progress, Tag, Flex } from 'antd';
-import { Volume2, RotateCcw, ArrowRight, CheckCircle2, XCircle, Sparkles } from 'lucide-react';
+import { Volume2, RotateCcw, CheckCircle2, Sparkles } from 'lucide-react';
 import { speakText } from '../../../utils/speechUtils';
 import { buildSubPhaseQuestions, shuffleArray } from './wordStudyingUtils';
 
@@ -147,7 +147,8 @@ const WordStudyingPracticeStep = ({
       speakText(currentQ.word.origin, 'en-US');
     }
 
-    const delay = isCorrect ? 850 : 2400;
+    const wrongDelay = currentQ.subPhase === 'context' ? 9600 : 4800;
+    const delay = isCorrect ? 850 : wrongDelay;
     timerRef.current = setTimeout(() => {
       advanceQuestion(isCorrect);
     }, delay);
@@ -338,45 +339,13 @@ const WordStudyingPracticeStep = ({
         })}
       </div>
 
-      {/* Feedback Bar */}
-      {isAnswered && (
-        <div
-          className={`rounded-xl p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-            isCorrectSelected
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-              : 'bg-rose-50 border-rose-200 text-rose-800'
-          }`}
-        >
-          <div className="flex items-center gap-2.5">
-            {isCorrectSelected ? (
-              <CheckCircle2 size={22} className="text-emerald-600 shrink-0" />
-            ) : (
-              <XCircle size={22} className="text-rose-600 shrink-0" />
-            )}
-            <div className="text-sm sm:text-base font-medium">
-              {isCorrectSelected ? (
-                <span>Chính xác!</span>
-              ) : (
-                <span>
-                  Đáp án đúng là <strong>{currentQ.correctAnswer}</strong>. Câu hỏi này sẽ được lặp
-                  lại ở cuối phần này.
-                </span>
-              )}
-            </div>
+      {/* Feedback Bar (only shown on correct answer; wrong answers auto-advance after delay) */}
+      {isAnswered && isCorrectSelected && (
+        <div className="rounded-xl p-4 border flex items-center gap-2.5 bg-emerald-50 border-emerald-200 text-emerald-800">
+          <CheckCircle2 size={22} className="text-emerald-600 shrink-0" />
+          <div className="text-sm sm:text-base font-medium">
+            <span>Chính xác!</span>
           </div>
-
-          {!isCorrectSelected && (
-            <Button
-              type="primary"
-              danger
-              size="middle"
-              onClick={() => advanceQuestion(false)}
-              className="rounded-lg flex items-center gap-1 shrink-0"
-            >
-              <span>Tiếp tục</span>
-              <ArrowRight size={15} />
-            </Button>
-          )}
         </div>
       )}
     </div>
