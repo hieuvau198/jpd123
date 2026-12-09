@@ -12,6 +12,7 @@ import {
   Tabs,
   Select,
   Tooltip,
+  Input,
   message,
 } from 'antd';
 import {
@@ -91,8 +92,8 @@ const ProfileSchedule = ({ user }) => {
   const [requestActionKey, setRequestActionKey] = useState(null);
   const [selectedWeekDate, setSelectedWeekDate] = useState(() => dayjs());
 
-  // Filters for Tab 2 (Center public schedule)
-  const [publicWeekDate, setPublicWeekDate] = useState(() => dayjs());
+  // Filters for Tab 2 (Center public schedule - by day)
+  const [publicDate, setPublicDate] = useState(() => dayjs());
   const [filterSubjectId, setFilterSubjectId] = useState(undefined);
   const [filterTeacherId, setFilterTeacherId] = useState(undefined);
 
@@ -103,6 +104,11 @@ const ProfileSchedule = ({ user }) => {
 
   // Modal state for viewing public session attendees (Tab 2)
   const [activePublicSession, setActivePublicSession] = useState(null);
+
+  // Modal state for registering into an empty slot (Tab 2)
+  const [emptySlotModal, setEmptySlotModal] = useState(null);
+  const [emptySlotClassId, setEmptySlotClassId] = useState('');
+  const [emptySlotNote, setEmptySlotNote] = useState('');
 
   const currentStudentId = user?.id || user?.username;
 
@@ -207,16 +213,70 @@ const ProfileSchedule = ({ user }) => {
 
   const teachers = useMemo(() => users.filter((u) => u.role === 'Teacher'), [users]);
 
+  const myEnrolledClasses = useMemo(
+    () =>
+      classes.filter(
+        (c) =>
+          Array.isArray(c.studentIds) &&
+          c.studentIds.includes(currentStudentId) &&
+          c.status !== 'cancelled'
+      ),
+    [classes, currentStudentId]
+  );
+
   const myPendingRequestsMap = useMemo(() => {
     const map = {};
     myRequests.forEach((req) => {
       if (req.status === 'pending') {
-        const key = `${req.date}__${req.defaultSlotId}__${req.classId}`;
+        const key = `${req.date}__${req.defaultSlotId}__${req.classId || ''}`;
         map[key] = req;
       }
     });
     return map;
   }, [myRequests]);
+
+  const myPendingSlotRequestsBySlotKey = useMemo(() => {
+    const map = {};
+    myRequests.forEach((req) => {
+      if (req.status === 'pending') {
+        const key = `${req.date}__${req.defaultSlotId}`;
+        if (!map[key]) map[key] = req;
+      }
+    });
+    return map;
+  }, [myRequests]);
+
+  const openEmptySlotRegisterModal = (emptyItem, dayLabel) => {
+    setEmptySlotModal({ ...emptyItem, dayLabel });
+    setEmptySlotClassId(myEnrolledClasses[0]?.id || '');
+    setEmptySlotNote('');
+  };
+
+  const handleConfirmEmptySlotRegister = async () => {
+    if (!currentStudentId || !emptySlotModal) return;
+    setRequestActionKey(emptySlotModal.key);
+    try {
+      const selectedClass = emptySlotClassId ? classesMap[emptySlotClassId] : null;
+      await createSlotRequest({
+        studentId: currentStudentId,
+        studentName: user?.name || user?.username || currentStudentId,
+        classId: emptySlotClassId || '',
+        className: selectedClass?.name || 'Slot trống',
+        defaultSlotId: emptySlotModal.defaultSlotId,
+        date: emptySlotModal.date,
+        note: emptySlotNote,
+      });
+      message.success('Đã gửi yêu cầu đăng ký slot trống!');
+      const updatedReqs = await getSlotRequestsByStudent(currentStudentId);
+      setMyRequests(updatedReqs || []);
+      setEmptySlotModal(null);
+      setEmptySlotNote('');
+    } catch (error) {
+      message.error('Không thể gửi yêu cầu đăng ký');
+    } finally {
+      setRequestActionKey(null);
+    }
+  };
 
   const handleRegisterSession = async (sess) => {
     if (!currentStudentId || !sess) return;
@@ -312,13 +372,7 @@ const ProfileSchedule = ({ user }) => {
     }
   };
 
-  // --- Tab 2: Public Center Schedule ---
-  const publicWeekStart = useMemo(() => getMondayOfWeek(publicWeekDate), [publicWeekDate]);
-  const publicWeekDays = useMemo(
-    () => Array.from({ length: 7 }, (_, i) => publicWeekStart.add(i, 'day')),
-    [publicWeekStart]
-  );
-
+  // --- Tab 2: Public Center Schedule (by day) ---
   const publicSessions = useMemo(() => {
     const groupsMap = {};
     allSlots.forEach((slotDoc) => {
@@ -371,20 +425,53 @@ const ProfileSchedule = ({ user }) => {
     return map;
   }, [publicSessions]);
 
-  const activePublicDaysInWeek = useMemo(() => {
-    return publicWeekDays
-      .map((dayObj, idx) => ({
-        dayObj,
-        dayLabel: WEEKDAY_LABELS[idx],
-        dateStr: dayObj.format('YYYY-MM-DD'),
-        daySessions: publicSessionsByDate[dayObj.format('YYYY-MM-DD')] || [],
-      }))
-      .filter((item) => item.daySessions.length > 0);
-  }, [publicWeekDays, publicSessionsByDate]);
+  const occupiedSlotKeys = useMemo(() => {
+    const set = new Set();
+    allSlots.forEach((slotDoc) => {
+      if (slotDoc.date && slotDoc.defaultSlotId) {
+        set.add(`${slotDoc.date}__${slotDoc.defaultSlotId}`);
+      }
+    });
+    return set;
+  }, [allSlots]);
+
+  const selectedPublicDay = useMemo(() => {
+    const hasFilter = Boolean(filterSubjectId || filterTeacherId);
+    const dateStr = publicDate.format('YYYY-MM-DD');
+    const dayLabel = WEEKDAY_LABELS[getWeekdayIndexMon0(publicDate)];
+    const daySessions = publicSessionsByDate[dateStr] || [];
+    const dayEmptySlots = hasFilter
+      ? []
+      : defaultSlots
+          .filter((ds) => !occupiedSlotKeys.has(`${dateStr}__${ds.id}`))
+          .map((ds) => ({
+            key: `empty__${dateStr}__${ds.id}`,
+            slotKey: `${dateStr}__${ds.id}`,
+            date: dateStr,
+            defaultSlotId: ds.id,
+            startTime: ds.startTime || '',
+            endTime: ds.endTime || '',
+            timeRange: `${ds.startTime} - ${ds.endTime}`,
+            title: ds.title && ds.title !== `${ds.startTime} - ${ds.endTime}` ? ds.title : '',
+            itemType: 'empty',
+          }));
+
+    const dayItems = [
+      ...daySessions.map((sess) => ({ ...sess, itemType: 'session' })),
+      ...dayEmptySlots,
+    ].sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
+
+    return {
+      dayObj: publicDate,
+      dayLabel,
+      dateStr,
+      dayItems,
+    };
+  }, [publicDate, publicSessionsByDate, defaultSlots, occupiedSlotKeys, filterSubjectId, filterTeacherId]);
 
   const todayStr = dayjs().format('YYYY-MM-DD');
   const weekRangeText = `${weekStart.format('DD/MM')} - ${weekStart.add(6, 'day').format('DD/MM/YYYY')}`;
-  const publicWeekRangeText = `${publicWeekStart.format('DD/MM')} - ${publicWeekStart.add(6, 'day').format('DD/MM/YYYY')}`;
+  const publicDateText = `${selectedPublicDay.dayLabel}, ${publicDate.format('DD/MM/YYYY')}`;
 
   return (
     <Card
@@ -568,7 +655,7 @@ const ProfileSchedule = ({ user }) => {
                     </div>
                   </div>
                 );
-              })}
+              })()}
             </div>
           )}
         </>
@@ -576,7 +663,7 @@ const ProfileSchedule = ({ user }) => {
 
       {activeTab === 'center' && (
         <>
-          {/* Week Navigation & Quick Filters for Public Schedule */}
+          {/* Day Navigation & Quick Filters for Public Schedule */}
           <div
             style={{
               display: 'flex',
@@ -601,24 +688,25 @@ const ProfileSchedule = ({ user }) => {
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                 <Button
                   icon={<ChevronLeft size={15} />}
-                  onClick={() => setPublicWeekDate((prev) => prev.subtract(1, 'week'))}
+                  onClick={() => setPublicDate((prev) => prev.subtract(1, 'day'))}
                 />
                 <DatePicker
-                  picker="week"
-                  value={publicWeekDate}
-                  onChange={(val) => val && setPublicWeekDate(val)}
+                  picker="date"
+                  format="DD/MM/YYYY"
+                  value={publicDate}
+                  onChange={(val) => val && setPublicDate(val)}
                   allowClear={false}
                   style={{ maxWidth: 160 }}
                 />
                 <Button
                   icon={<ChevronRight size={15} />}
-                  onClick={() => setPublicWeekDate((prev) => prev.add(1, 'week'))}
+                  onClick={() => setPublicDate((prev) => prev.add(1, 'day'))}
                 />
-                <Button onClick={() => setPublicWeekDate(dayjs())}>Tuần này</Button>
+                <Button onClick={() => setPublicDate(dayjs())}>Hôm nay</Button>
               </div>
 
               <Text strong style={{ color: '#595959', fontSize: 13 }}>
-                {publicWeekRangeText}
+                {publicDateText}
               </Text>
             </div>
 
@@ -668,14 +756,15 @@ const ProfileSchedule = ({ user }) => {
               <Spin />
               <div style={{ fontSize: 13, color: '#8c8c8c', marginTop: 8 }}>Đang tải lịch học trung tâm...</div>
             </div>
-          ) : activePublicDaysInWeek.length === 0 ? (
+          ) : selectedPublicDay.dayItems.length === 0 ? (
             <Empty
               image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description="Không có buổi học công khai nào phù hợp trong tuần này."
+              description="Không có buổi học công khai nào phù hợp trong ngày này."
             />
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {activePublicDaysInWeek.map(({ dayObj, dayLabel, dateStr, daySessions }) => {
+              {(() => {
+                const { dayObj, dayLabel, dateStr, dayItems } = selectedPublicDay;
                 const isToday = dateStr === todayStr;
 
                 return (
@@ -712,12 +801,80 @@ const ProfileSchedule = ({ user }) => {
                         {isToday && <Tag color="blue" style={{ margin: 0 }}>Hôm nay</Tag>}
                       </div>
                       <Text type="secondary" style={{ fontSize: 12 }}>
-                        {daySessions.length} buổi
+                        {dayItems.length} slot
                       </Text>
                     </div>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      {daySessions.map((sess) => {
+                      {dayItems.map((item) => {
+                        if (item.itemType === 'empty') {
+                          const pendingEmptyReq = myPendingSlotRequestsBySlotKey[item.slotKey];
+                          const isActionLoading = requestActionKey === item.key;
+
+                          return (
+                            <div
+                              key={item.key}
+                              style={{
+                                padding: '10px 12px',
+                                borderRadius: 8,
+                                background: pendingEmptyReq ? '#e6f4ff' : '#fcfcfc',
+                                border: pendingEmptyReq ? '1px solid #91caff' : '1px dashed #d9d9d9',
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                flexWrap: 'wrap',
+                                gap: 8,
+                              }}
+                            >
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                <Clock size={14} color="#8c8c8c" />
+                                <span style={{ fontWeight: 600, fontSize: 14, color: '#595959' }}>
+                                  {item.timeRange}
+                                </span>
+                                {item.title && (
+                                  <Text type="secondary" style={{ fontSize: 12 }}>
+                                    ({item.title})
+                                  </Text>
+                                )}
+                                <Tag color="default" style={{ margin: 0, fontSize: 11 }}>
+                                  Slot trống
+                                </Tag>
+                              </div>
+
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                {pendingEmptyReq ? (
+                                  <>
+                                    <Tag color="processing" style={{ margin: 0 }}>
+                                      Đang chờ duyệt
+                                    </Tag>
+                                    <Button
+                                      size="small"
+                                      danger
+                                      icon={<XCircle size={12} />}
+                                      loading={isActionLoading}
+                                      onClick={() => handleCancelRequest(pendingEmptyReq.id, item.key)}
+                                    >
+                                      Hủy
+                                    </Button>
+                                  </>
+                                ) : (
+                                  <Button
+                                    size="small"
+                                    type="primary"
+                                    ghost
+                                    icon={<UserPlus size={12} />}
+                                    loading={isActionLoading}
+                                    onClick={() => openEmptySlotRegisterModal(item, dayLabel)}
+                                  >
+                                    Đăng ký slot trống
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        }
+
+                        const sess = item;
                         const isEnrolled = sess.attendees.some(
                           (a) => a.studentId === currentStudentId
                         );
@@ -835,7 +992,7 @@ const ProfileSchedule = ({ user }) => {
                     </div>
                   </div>
                 );
-              })}
+              })()}
             </div>
           )}
         </>
@@ -1033,6 +1190,83 @@ const ProfileSchedule = ({ user }) => {
                 })}
               </div>
             )}
+          </div>
+        )}
+      </Modal>
+      {/* Modal đăng ký vào slot trống (Tab 2) */}
+      <Modal
+        title={
+          emptySlotModal ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <UserPlus size={18} color="#1677ff" />
+              <span>Đăng ký slot trống</span>
+              <Tag color="blue">{emptySlotModal.timeRange}</Tag>
+            </div>
+          ) : null
+        }
+        open={Boolean(emptySlotModal)}
+        onCancel={() => setEmptySlotModal(null)}
+        footer={[
+          <Button
+            key="cancel"
+            onClick={() => setEmptySlotModal(null)}
+            disabled={requestActionKey === emptySlotModal?.key}
+          >
+            Hủy
+          </Button>,
+          <Button
+            key="submit"
+            type="primary"
+            icon={<UserPlus size={14} />}
+            loading={requestActionKey === emptySlotModal?.key}
+            onClick={handleConfirmEmptySlotRegister}
+          >
+            Gửi yêu cầu đăng ký
+          </Button>,
+        ]}
+        destroyOnHidden
+      >
+        {emptySlotModal && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div style={{ padding: '10px 12px', background: '#f8fbff', borderRadius: 8, border: '1px solid #e6f4ff' }}>
+              <Text strong>
+                {emptySlotModal.dayLabel} • {dayjs(emptySlotModal.date).format('DD/MM/YYYY')}
+              </Text>
+              <div style={{ fontSize: 13, color: '#595959', marginTop: 2 }}>
+                Khung giờ: <strong>{emptySlotModal.timeRange}</strong>
+                {emptySlotModal.title ? ` (${emptySlotModal.title})` : ''}
+              </div>
+            </div>
+
+            <div>
+              <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 13 }}>
+                Lớp học đăng ký:
+              </Text>
+              <Select
+                value={emptySlotClassId}
+                onChange={setEmptySlotClassId}
+                style={{ width: '100%' }}
+                options={[
+                  ...myEnrolledClasses.map((c) => ({
+                    value: c.id,
+                    label: `${c.name} (${c.grade || 'Tự do'})`,
+                  })),
+                  { value: '', label: 'Đăng ký tự do (Chưa gắn lớp)' },
+                ]}
+              />
+            </div>
+
+            <div>
+              <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 13 }}>
+                Ghi chú (không bắt buộc):
+              </Text>
+              <Input.TextArea
+                rows={2}
+                placeholder="Ví dụ: Em muốn đăng ký học bù hoặc học thêm khung giờ này..."
+                value={emptySlotNote}
+                onChange={(e) => setEmptySlotNote(e.target.value)}
+              />
+            </div>
           </div>
         )}
       </Modal>

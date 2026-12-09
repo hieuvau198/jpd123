@@ -51,13 +51,13 @@ export const getSlotRequestsByStudent = async (studentId) => {
 export const createSlotRequest = async ({
   studentId,
   studentName = '',
-  classId,
+  classId = '',
   className = '',
   defaultSlotId,
   date,
   note = '',
 }) => {
-  if (!studentId || !classId || !defaultSlotId || !date) {
+  if (!studentId || !defaultSlotId || !date) {
     throw new Error('Thiếu thông tin đăng ký buổi học');
   }
 
@@ -72,7 +72,7 @@ export const createSlotRequest = async ({
       const data = d.data();
       return (
         data.status === 'pending' &&
-        data.classId === classId &&
+        (data.classId || '') === (classId || '') &&
         data.defaultSlotId === defaultSlotId &&
         data.date === date
       );
@@ -85,8 +85,8 @@ export const createSlotRequest = async ({
     const docRef = await addDoc(collection(db, SLOT_REQUESTS_COLLECTION), {
       studentId,
       studentName,
-      classId,
-      className,
+      classId: classId || '',
+      className: className || '',
       defaultSlotId,
       date,
       status: 'pending',

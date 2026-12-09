@@ -6,6 +6,7 @@ import { ArrowLeft, Calendar } from 'lucide-react';
 import { getAllDefaultSlots, getAllSlots } from '../../../firebase/slotService';
 import { getAllUsers } from '../../../firebase/userService';
 import { getAllClasses } from '../../../firebase/classService';
+import { getAllSubjects } from '../../../firebase/subjectService';
 import { getAllSlotRequests } from '../../../firebase/slotRequestService';
 import ScheduleCalendarTab from './ScheduleCalendarTab';
 import DefaultSlotTab from './DefaultSlotTab';
@@ -20,24 +21,29 @@ const ScheduleManager = () => {
   const [defaultSlots, setDefaultSlots] = useState([]);
   const [allSlots, setAllSlots] = useState([]);
   const [students, setStudents] = useState([]);
+  const [teachers, setTeachers] = useState([]);
   const [classes, setClasses] = useState([]);
+  const [subjects, setSubjects] = useState([]);
   const [slotRequests, setSlotRequests] = useState([]);
   const [loading, setLoading] = useState(false);
 
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [dSlots, sList, usersList, classesList, requestsList] = await Promise.all([
+      const [dSlots, sList, usersList, classesList, subjectsList, requestsList] = await Promise.all([
         getAllDefaultSlots(true),
         getAllSlots(true),
         getAllUsers(),
         getAllClasses(),
+        getAllSubjects(),
         getAllSlotRequests(),
       ]);
       setDefaultSlots(dSlots);
       setAllSlots(sList);
       setStudents(usersList.filter((u) => (u.role || 'Student') !== 'Admin'));
+      setTeachers(usersList.filter((u) => u.role === 'Teacher'));
       setClasses(classesList);
+      setSubjects(subjectsList);
       setSlotRequests(requestsList);
     } catch (error) {
       message.error('Không thể tải dữ liệu lịch học');
@@ -75,7 +81,9 @@ const ScheduleManager = () => {
             defaultSlots={defaultSlots}
             allSlots={allSlots}
             students={students}
+            teachers={teachers}
             classes={classes}
+            subjects={subjects}
             loading={loading}
             onRefresh={fetchData}
           />

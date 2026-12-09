@@ -527,6 +527,11 @@ const ScheduleRequestsTab = ({
                               Đăng ký: {dayjs(req.createdAt.toDate()).format('DD/MM HH:mm')}
                             </Text>
                           )}
+                          {req.note && (
+                            <Text type="secondary" style={{ fontSize: 12 }}>
+                              • Ghi chú: {req.note}
+                            </Text>
+                          )}
                         </div>
 
                         {req.status === 'pending' && (

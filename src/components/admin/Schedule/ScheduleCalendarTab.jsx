@@ -27,6 +27,9 @@ import {
   Save,
   CheckCheck,
   UserCheck,
+  BookOpen,
+  User,
+  RotateCcw,
 } from 'lucide-react';
 import dayjs from 'dayjs';
 import { saveSlotAttendanceBatch, deleteAllStudentSlots } from '../../../firebase/slotService';
@@ -76,12 +79,16 @@ const ScheduleCalendarTab = ({
   defaultSlots = [],
   allSlots = [],
   students = [],
+  teachers = [],
   classes = [],
+  subjects = [],
   loading = false,
   onRefresh,
 }) => {
   const [viewMode, setViewMode] = useState('week'); // 'day' | 'week' | 'month'
   const [selectedDate, setSelectedDate] = useState(() => dayjs());
+  const [filterTeacherId, setFilterTeacherId] = useState(undefined);
+  const [filterSubjectId, setFilterSubjectId] = useState(undefined);
   const [quickModalSlot, setQuickModalSlot] = useState(null); // { dateStr, defaultSlot }
 
   // Modal state for clicking a slot/class (draft mode: only persists when clicking Lưu)
@@ -119,7 +126,7 @@ const ScheduleCalendarTab = ({
     return map;
   }, [classes]);
 
-  const slotsByDateAndDefaultId = useMemo(() => {
+  const rawSlotsByDateAndDefaultId = useMemo(() => {
     const map = {};
     (allSlots || []).forEach((slot) => {
       if (!slot?.date || !slot?.defaultSlotId) return;
@@ -129,6 +136,32 @@ const ScheduleCalendarTab = ({
     });
     return map;
   }, [allSlots]);
+
+  const filteredSlots = useMemo(() => {
+    if (!filterTeacherId && !filterSubjectId) return allSlots;
+    return (allSlots || []).filter((slot) => {
+      const cls = slot?.classId ? classesMap[slot.classId] : null;
+      if (!cls) return false;
+      if (filterTeacherId && cls.teacherId !== filterTeacherId) return false;
+      if (filterSubjectId && cls.subjectId !== filterSubjectId) return false;
+      return true;
+    });
+  }, [allSlots, classesMap, filterTeacherId, filterSubjectId]);
+
+  const slotsByDateAndDefaultId = useMemo(() => {
+    const map = {};
+    (filteredSlots || []).forEach((slot) => {
+      if (!slot?.date || !slot?.defaultSlotId) return;
+      const key = `${slot.date}__${slot.defaultSlotId}`;
+      if (!map[key]) map[key] = [];
+      map[key].push(slot);
+    });
+    return map;
+  }, [filteredSlots]);
+
+  const getRawAttendees = (dateStr, defaultSlotId) => {
+    return rawSlotsByDateAndDefaultId[`${dateStr}__${defaultSlotId}`] || [];
+  };
 
   const getAttendees = (dateStr, defaultSlotId) => {
     return slotsByDateAndDefaultId[`${dateStr}__${defaultSlotId}`] || [];
@@ -158,7 +191,7 @@ const ScheduleCalendarTab = ({
 
   const loadDraftForClass = (dateStr, defaultSlotId, targetClassId) => {
     const normalizedTarget = targetClassId || '';
-    const currentAttendees = getAttendees(dateStr, defaultSlotId)
+    const currentAttendees = getRawAttendees(dateStr, defaultSlotId)
       .filter((att) => {
         const attClassId = att.classId && classesMap[att.classId] ? att.classId : '';
         return attClassId === normalizedTarget;
@@ -177,12 +210,17 @@ const ScheduleCalendarTab = ({
   const openSlotModal = (dateStr, defaultSlot, initialClassId = undefined) => {
     const weekdayIdx = getWeekdayIndexMon0(dateStr);
     const groups = getClassGroupsForSlot(dateStr, defaultSlot.id);
+    const defaultMatchingClass = classes.find((c) => {
+      if (filterTeacherId && c.teacherId !== filterTeacherId) return false;
+      if (filterSubjectId && c.subjectId !== filterSubjectId) return false;
+      return true;
+    });
     const resolvedClassId =
       initialClassId !== undefined
         ? initialClassId
         : groups.length > 0
         ? groups[0].classId
-        : classes[0]?.id || '';
+        : defaultMatchingClass?.id || classes[0]?.id || '';
 
     setActiveSlotModal({ dateStr, defaultSlot });
     setModalClassId(resolvedClassId);
@@ -814,6 +852,69 @@ const ScheduleCalendarTab = ({
             </Button>
           </Popconfirm>
         </div>
+
+        {/* Filter theo Giáo viên và Môn học */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            flexWrap: 'wrap',
+            width: '100%',
+            paddingTop: 8,
+            borderTop: '1px solid #f0f0f0',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '1 1 220px', maxWidth: 280 }}>
+            <User size={15} style={{ color: '#595959', flexShrink: 0 }} />
+            <Select
+              allowClear
+              showSearch
+              placeholder="Lọc theo giáo viên"
+              value={filterTeacherId}
+              onChange={setFilterTeacherId}
+              filterOption={(input, option) =>
+                normalizeVietnamese(option?.label || '').includes(normalizeVietnamese(input))
+              }
+              options={teachers.map((t) => ({
+                value: t.id,
+                label: t.name || t.username || 'Unnamed',
+              }))}
+              style={{ width: '100%' }}
+            />
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '1 1 220px', maxWidth: 280 }}>
+            <BookOpen size={15} style={{ color: '#595959', flexShrink: 0 }} />
+            <Select
+              allowClear
+              showSearch
+              placeholder="Lọc theo môn học"
+              value={filterSubjectId}
+              onChange={setFilterSubjectId}
+              filterOption={(input, option) =>
+                normalizeVietnamese(option?.label || '').includes(normalizeVietnamese(input))
+              }
+              options={subjects.map((s) => ({
+                value: s.id,
+                label: s.name,
+              }))}
+              style={{ width: '100%' }}
+            />
+          </div>
+
+          {(filterTeacherId || filterSubjectId) && (
+            <Button
+              icon={<RotateCcw size={14} />}
+              onClick={() => {
+                setFilterTeacherId(undefined);
+                setFilterSubjectId(undefined);
+              }}
+            >
+              Xóa bộ lọc
+            </Button>
+          )}
+        </div>
       </div>
 
       <Spin spinning={loading}>
@@ -1073,7 +1174,7 @@ const ScheduleCalendarTab = ({
         slotContext={quickModalSlot}
         attendees={
           quickModalSlot
-            ? getAttendees(quickModalSlot.dateStr, quickModalSlot.defaultSlot.id)
+            ? getRawAttendees(quickModalSlot.dateStr, quickModalSlot.defaultSlot.id)
             : []
         }
         students={students}
