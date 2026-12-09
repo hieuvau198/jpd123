@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 
 import GenericManager from './GenericManager';
+import QuizManager from './QuizManager';
 import FlashcardManager from './FlashcardManager';
 import DefenseManager from './DefenseManager';
 import PhoneticManager from './PhoneticManager';
@@ -41,12 +42,6 @@ import {
   saveChemistrySet,
   deleteChemistrySet,
 } from '@/features/practice/chemistry/quiz/services/chemistryService';
-import {
-  getAllQuizzes,
-  getQuizzesByTag,
-  saveQuizSet,
-  deleteQuizSet,
-} from '@/features/practice/quizzes/services/quizService';
 import { getAllRepairs, saveRepairSet, deleteRepairSet } from '@/features/practice/repairs/services/repairService';
 import { getAllSpeaks, saveSpeakSet, deleteSpeakSet } from '@/features/practice/speaking/services/speakService';
 import {
@@ -138,16 +133,11 @@ const DataManager = () => {
         );
       case 'quiz':
         return (
-          <GenericManager
-            type="quiz"
+          <QuizManager
             icon={<FileQuestion color="#52c41a" size={24} />}
             color="green"
-            uploadText="Import Ngữ pháp / Quizzes (JSON)"
+            uploadText="Import Bài tập (JSON — Học / Thực hành)"
             uploadColor="#52c41a"
-            fetchFn={getAllQuizzes}
-            fetchByTagFn={getQuizzesByTag}
-            saveFn={saveQuizSet}
-            deleteFn={deleteQuizSet}
             externalTag={selectedTag}
             externalSort={sortBy}
           />

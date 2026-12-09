@@ -1,0 +1,117 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { BookOpen } from 'lucide-react';
+import TheoryOverviewView from './TheoryOverviewView';
+import LearnStageRunner from './LearnStageRunner';
+
+const getProgressStorageKey = (quizId) => {
+  try {
+    const storedUser = JSON.parse(localStorage.getItem('userSession') || '{}');
+    const userPart = storedUser?.id || 'guest';
+    return `exercise_learn_progress_${userPart}_${quizId}`;
+  } catch {
+    return `exercise_learn_progress_guest_${quizId}`;
+  }
+};
+
+const LearnModeView = ({ data, onHome, isLightMode = true }) => {
+  const learn = data?.learn ?? data?.modes?.learn;
+  const theory = learn?.theory || { sections: [] };
+  const stages = Array.isArray(learn?.stages) ? learn.stages : [];
+
+  const [subView, setSubView] = useState('theory'); // 'theory' | 'stages'
+  const [completedStageIds, setCompletedStageIds] = useState([]);
+
+  useEffect(() => {
+    if (!data?.id) return;
+    try {
+      const raw = localStorage.getItem(getProgressStorageKey(data.id));
+      const parsed = raw ? JSON.parse(raw) : [];
+      setCompletedStageIds(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      setCompletedStageIds([]);
+    }
+    setSubView('theory');
+  }, [data?.id]);
+
+  const handleMarkStageCompleted = useCallback(
+    (stageId) => {
+      if (!stageId || !data?.id) return;
+      setCompletedStageIds((prev) => {
+        if (prev.includes(stageId)) return prev;
+        const next = [...prev, stageId];
+        try {
+          localStorage.setItem(getProgressStorageKey(data.id), JSON.stringify(next));
+        } catch {
+          // ignore storage quota errors
+        }
+        return next;
+      });
+    },
+    [data?.id]
+  );
+
+  const handleResetAllProgress = useCallback(() => {
+    if (!data?.id) return;
+    setCompletedStageIds([]);
+    try {
+      localStorage.removeItem(getProgressStorageKey(data.id));
+    } catch {
+      // ignore
+    }
+  }, [data?.id]);
+
+  if (!learn || (!theory?.sections?.length && !stages.length)) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-16">
+        <div
+          className={`rounded-2xl border p-8 sm:p-10 text-center flex flex-col items-center gap-4 ${
+            isLightMode
+              ? 'bg-white border-slate-200 text-slate-700 shadow-sm'
+              : 'bg-[#08102d] border-slate-800 text-slate-300'
+          }`}
+        >
+          <div className="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
+            <BookOpen size={32} />
+          </div>
+          <h2 className={`text-xl font-extrabold m-0 ${isLightMode ? 'text-slate-900' : 'text-white'}`}>
+            Chưa có dữ liệu Chế độ Học
+          </h2>
+          <p className="text-sm sm:text-base m-0 opacity-80 max-w-md">
+            Bài tập này hiện chưa được import dữ liệu cho chế độ Học. Quản trị viên có thể bổ sung
+            file JSON chế độ Học với cùng mã bài tập <code>{data?.id}</code>.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (subView === 'stages') {
+    return (
+      <LearnStageRunner
+        quizId={data.id}
+        quizTitle={data.title}
+        stages={stages}
+        completedStageIds={completedStageIds}
+        onMarkStageCompleted={handleMarkStageCompleted}
+        onResetAllProgress={handleResetAllProgress}
+        onBackToTheory={() => setSubView('theory')}
+        onHome={onHome}
+        isLightMode={isLightMode}
+      />
+    );
+  }
+
+  return (
+    <TheoryOverviewView
+      title={data.title}
+      description={data.description}
+      theory={theory}
+      stages={stages}
+      completedStageIds={completedStageIds}
+      onStartLearn={() => setSubView('stages')}
+      isLightMode={isLightMode}
+    />
+  );
+};
+
+export default LearnModeView;

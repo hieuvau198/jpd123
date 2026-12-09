@@ -1,56 +1,56 @@
-// src/pages/QuizDetail.jsx
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Result, Button, Spin } from 'antd';
-import QuizSession from '@/features/practice/quizzes/components/QuizSession';
-import QuizBSession from '@/features/practice/quizzes/components/quiz_b/QuizBSession'; // <-- Thêm import này
+import ExerciseSession from '@/features/practice/quizzes/components/ExerciseSession';
 import { getQuizById } from '@/features/practice/quizzes/services/quizService';
 
 const QuizDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const numbersParam = searchParams.get('numbers');
-  const initialNumbers = numbersParam ? parseInt(numbersParam, 10) : null;
+  const backTag = searchParams.get('tag');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetch = async () => {
+    let active = true;
+    const fetchQuiz = async () => {
+      setLoading(true);
       const res = await getQuizById(id);
-      setData(res);
-      setLoading(false);
+      if (active) {
+        setData(res);
+        setLoading(false);
+      }
     };
-    fetch();
+    fetchQuiz();
+    return () => {
+      active = false;
+    };
   }, [id]);
 
-  if (loading) return <Spin size="large" style={{ display: 'block', margin: '100px auto' }} />;
-  if (!data) return (
-    <Result
-      status="404"
-      title="Quiz Not Found"
-      extra={<Button type="primary" onClick={() => navigate('/quizzes')}>Back to List</Button>}
-    />
-  );
+  const handleBackToList = () => {
+    navigate(backTag ? `/quizzes?tag=${backTag}` : '/quizzes');
+  };
 
-  // --- CHECK KIỂU QUIZ B ---
-  if (data?.typeChildren === 'quiz-b') {
+  if (loading) {
+    return <Spin size="large" style={{ display: 'block', margin: '120px auto' }} />;
+  }
+
+  if (!data) {
     return (
-      <QuizBSession
-        data={data}
-        onHome={() => navigate('/quizzes')}
+      <Result
+        status="404"
+        title="Không tìm thấy bài tập"
+        extra={
+          <Button type="primary" onClick={handleBackToList}>
+            Quay lại danh sách
+          </Button>
+        }
       />
     );
   }
 
-  // Kiểu Quiz thông thường
-  return (
-    <QuizSession 
-      data={data} 
-      onHome={() => navigate('/quizzes')} 
-      initialNumbers={initialNumbers}
-    />
-  );
+  return <ExerciseSession data={data} onHome={handleBackToList} />;
 };
 
 export default QuizDetail;

@@ -3,6 +3,7 @@ import { Button, Popconfirm, Tag as AntTag, Typography, Select, Modal, Alert, Ra
 import { Trash2 } from 'lucide-react';
 import tagsData from '@/shared/data/tags.json';
 import { normalizeText } from '@/shared/utils/textUtils';
+import { detectQuizModes, MODE_LABELS } from '@/features/practice/quizzes/services/quizService';
 import {
   buildValidTagSet,
   buildSelectedTagSet,
@@ -80,7 +81,7 @@ const QuizQuickCleanupModal = ({ open, onClose, fetchFn, deleteFn, onCompleted }
 
   return (
     <Modal
-      title="Dọn dẹp nhanh dữ liệu Bài tập (Quiz, Quiz-B, ...)"
+      title="Dọn dẹp nhanh dữ liệu Bài tập"
       open={open}
       onCancel={() => !deleting && onClose()}
       width={640}
@@ -114,7 +115,7 @@ const QuizQuickCleanupModal = ({ open, onClose, fetchFn, deleteFn, onCompleted }
         <Alert
           type="warning"
           showIcon
-          message={`Tổng số bài tập hiện có trong hệ thống: ${allItems.length} (bao gồm tất cả các dạng quiz, quiz-b...)`}
+          message={`Tổng số bài tập hiện có trong hệ thống: ${allItems.length}`}
         />
 
         <div>
@@ -182,7 +183,12 @@ const QuizQuickCleanupModal = ({ open, onClose, fetchFn, deleteFn, onCompleted }
                 >
                   <Text ellipsis style={{ maxWidth: 340 }}>
                     <Text code>{item.id}</Text> {item.title || ''}
-                    {item.typeChildren ? ` [${item.typeChildren}]` : ''}
+                    {(() => {
+                      const { modes } = detectQuizModes(item);
+                      return modes.length
+                        ? ` [${modes.map((m) => MODE_LABELS[m]).join(', ')}]`
+                        : '';
+                    })()}
                   </Text>
                   <div>
                     {Array.isArray(item.tags) && item.tags.length > 0 ? (
