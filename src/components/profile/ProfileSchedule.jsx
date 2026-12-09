@@ -655,7 +655,7 @@ const ProfileSchedule = ({ user }) => {
                     </div>
                   </div>
                 );
-              })()}
+              })}
             </div>
           )}
         </>
