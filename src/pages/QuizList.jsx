@@ -64,7 +64,7 @@ const QuizList = () => {
           <div>
             <h2 className="mt-8 text-3xl sm:text-4xl font-bold text-white drop-shadow-md flex items-center gap-3">
               <Library className="text-yellow-300" />
-              Grammar
+              Bài tập
             </h2>
           </div>
         </div>

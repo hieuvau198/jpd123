@@ -87,7 +87,7 @@ const Home = () => {
                 >
                   <BookOpen size={48} color="#1890ff" style={{ marginBottom: 16 }} />
                   <Title level={3} style={{ color: '#1890ff', margin: 0 }}>
-                    Words
+                    Từ vựng
                   </Title>
                 </Card>
               </Link>
@@ -107,7 +107,7 @@ const Home = () => {
                 >
                   <FileQuestion size={48} color="#52c41a" style={{ marginBottom: 16 }} />
                   <Title level={3} style={{ color: '#52c41a', margin: 0 }}>
-                    Grammar
+                    Bài tập
                   </Title>
                 </Card>
               </Link>

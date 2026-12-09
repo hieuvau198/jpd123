@@ -214,3 +214,54 @@ export const buildSubPhaseQuestions = (groupItems, allItems, subPhase, groupInde
 
   return [];
 };
+
+/**
+ * Build test questions for 'Kiểm tra' mode:
+ * - ~75% of words (15 for a 20-word set) shuffled randomly using their 1st context (contexts[0])
+ * - followed by the remaining ~25% (5 for a 20-word set) shuffled randomly using their 2nd context (contexts[1], falling back to contexts[0] if absent)
+ */
+export const buildWordTestQuestions = (data) => {
+  const groups = normalizeWordStudyingGroups(data);
+  const allItems = groups.flatMap((g) => g.items);
+  const itemsWithContext = allItems.filter((item) => item.contexts && item.contexts.length > 0);
+  if (itemsWithContext.length === 0) return [];
+
+  const total = itemsWithContext.length;
+  const secondCount = Math.round(total * 0.25);
+
+  const withSecondContext = shuffleArray(
+    itemsWithContext.filter((item) => item.contexts.length >= 2)
+  );
+  const withoutSecondContext = shuffleArray(
+    itemsWithContext.filter((item) => item.contexts.length < 2)
+  );
+
+  const secondBatchItems = [
+    ...withSecondContext.slice(0, secondCount),
+    ...withoutSecondContext.slice(0, Math.max(0, secondCount - withSecondContext.length)),
+  ];
+  const secondBatchIds = new Set(secondBatchItems.map((item) => item.id));
+  const firstBatchItems = shuffleArray(
+    itemsWithContext.filter((item) => !secondBatchIds.has(item.id))
+  );
+  const shuffledSecondBatch = shuffleArray(secondBatchItems);
+
+  const buildContextQuestion = (item, ctxIndex, stage) => {
+    const ctx = item.contexts[ctxIndex] || item.contexts[0];
+    return {
+      questionKey: `test_s${stage}_${item.id}`,
+      wordId: item.id,
+      word: item,
+      contextStage: stage,
+      prompt: ctx.text,
+      promptMeaning: ctx.meaning || '',
+      correctAnswer: item.origin,
+      options: buildOptions(item, allItems, allItems, 'origin'),
+    };
+  };
+
+  return [
+    ...firstBatchItems.map((item) => buildContextQuestion(item, 0, 1)),
+    ...shuffledSecondBatch.map((item) => buildContextQuestion(item, 1, 2)),
+  ];
+};

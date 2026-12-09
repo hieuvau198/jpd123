@@ -1,5 +1,5 @@
 // src/components/flashcard/WordStudyingSession.jsx
-import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { Button, Typography, Progress, Result, Flex, Modal } from 'antd';
 import { ArrowLeft, BookOpenCheck, Maximize2, Minimize2 } from 'lucide-react';
 import SessionResult from '../SessionResult';
@@ -10,54 +10,9 @@ import {
   isWordStudyingModeData,
   normalizeWordStudyingGroups,
 } from './studying/wordStudyingUtils';
+import { useStudyingExitGuard } from './studying/useStudyingExitGuard';
 
 const { Title, Text } = Typography;
-
-const getFullscreenElement = () => {
-  if (typeof document === 'undefined') return null;
-  return (
-    document.fullscreenElement ||
-    document.webkitFullscreenElement ||
-    document.mozFullScreenElement ||
-    document.msFullscreenElement ||
-    null
-  );
-};
-
-const requestFullscreenSafe = () => {
-  if (typeof document === 'undefined' || getFullscreenElement()) return;
-  const el = document.documentElement;
-  const requestFs =
-    el.requestFullscreen ||
-    el.webkitRequestFullscreen ||
-    el.mozRequestFullScreen ||
-    el.msRequestFullscreen;
-  if (requestFs) {
-    try {
-      const res = requestFs.call(el);
-      if (res && typeof res.catch === 'function') res.catch(() => {});
-    } catch {
-      // Ignore unsupported browsers
-    }
-  }
-};
-
-const exitFullscreenSafe = () => {
-  if (typeof document === 'undefined' || !getFullscreenElement()) return;
-  const exitFs =
-    document.exitFullscreen ||
-    document.webkitExitFullscreen ||
-    document.mozCancelFullScreen ||
-    document.msExitFullscreen;
-  if (exitFs) {
-    try {
-      const res = exitFs.call(document);
-      if (res && typeof res.catch === 'function') res.catch(() => {});
-    } catch {
-      // Ignore
-    }
-  }
-};
 
 const WordStudyingSession = ({ data, onBack }) => {
   const isValidData = useMemo(() => isWordStudyingModeData(data), [data]);
@@ -68,10 +23,6 @@ const WordStudyingSession = ({ data, onBack }) => {
   const [step, setStep] = useState('show'); // 'show' | 'practice' | 'group_complete' | 'session_complete'
   const [practiceRunId, setPracticeRunId] = useState(0);
   const [groupResults, setGroupResults] = useState({});
-  const [isFullscreen, setIsFullscreen] = useState(() => Boolean(getFullscreenElement()));
-  const [exitModalOpen, setExitModalOpen] = useState(false);
-
-  const guardActiveRef = useRef(true);
 
   const stopSpeech = useCallback(() => {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -79,72 +30,20 @@ const WordStudyingSession = ({ data, onBack }) => {
     }
   }, []);
 
-  // Track fullscreen changes
-  useEffect(() => {
-    const handleFsChange = () => {
-      setIsFullscreen(Boolean(getFullscreenElement()));
-    };
-    document.addEventListener('fullscreenchange', handleFsChange);
-    document.addEventListener('webkitfullscreenchange', handleFsChange);
-    return () => {
-      document.removeEventListener('fullscreenchange', handleFsChange);
-      document.removeEventListener('webkitfullscreenchange', handleFsChange);
-    };
-  }, []);
-
-  // Guard against accidental mobile Back button & tab close while studying
   const isGuardEnabled = isValidData && groups.length > 0 && step !== 'session_complete';
 
-  useEffect(() => {
-    if (!isGuardEnabled) return undefined;
-
-    guardActiveRef.current = true;
-    if (!window.history.state?.wordStudyingGuard) {
-      window.history.pushState({ wordStudyingGuard: true }, '', window.location.href);
-    }
-
-    const handlePopState = () => {
-      if (!guardActiveRef.current) return;
-      // Re-push sentinel state so the user stays in Học Từ and must confirm via modal
-      window.history.pushState({ wordStudyingGuard: true }, '', window.location.href);
-      setExitModalOpen(true);
-    };
-
-    const handleBeforeUnload = (e) => {
-      if (!guardActiveRef.current) return;
-      e.preventDefault();
-      e.returnValue = '';
-    };
-
-    window.addEventListener('popstate', handlePopState);
-    window.addEventListener('beforeunload', handleBeforeUnload);
-
-    return () => {
-      window.removeEventListener('popstate', handlePopState);
-      window.removeEventListener('beforeunload', handleBeforeUnload);
-    };
-  }, [isGuardEnabled]);
-
-  const confirmExit = useCallback(() => {
-    guardActiveRef.current = false;
-    setExitModalOpen(false);
-    stopSpeech();
-    exitFullscreenSafe();
-    if (onBack) onBack();
-  }, [onBack, stopSpeech]);
-
-  const handleContinueStudying = () => {
-    setExitModalOpen(false);
-    requestFullscreenSafe();
-  };
-
-  const handleBack = () => {
-    if (isGuardEnabled) {
-      setExitModalOpen(true);
-      return;
-    }
-    confirmExit();
-  };
+  const {
+    isFullscreen,
+    exitModalOpen,
+    handleBack,
+    confirmExit,
+    handleContinue: handleContinueStudying,
+    toggleFullscreen,
+  } = useStudyingExitGuard({
+    isGuardEnabled,
+    onBack,
+    onCleanup: stopSpeech,
+  });
 
   const handleStartPractice = () => {
     stopSpeech();
@@ -294,7 +193,7 @@ const WordStudyingSession = ({ data, onBack }) => {
               shape="circle"
               size="small"
               icon={isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-              onClick={() => (isFullscreen ? exitFullscreenSafe() : requestFullscreenSafe())}
+              onClick={toggleFullscreen}
               aria-label={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
               title={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
             />

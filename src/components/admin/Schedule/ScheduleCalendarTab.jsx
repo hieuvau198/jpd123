@@ -26,9 +26,11 @@ import {
   Trash2,
   Save,
   CheckCheck,
+  UserCheck,
 } from 'lucide-react';
 import dayjs from 'dayjs';
 import { saveSlotAttendanceBatch, deleteAllStudentSlots } from '../../../firebase/slotService';
+import QuickAttendanceModal from './QuickAttendanceModal';
 
 const { Text } = Typography;
 
@@ -78,8 +80,9 @@ const ScheduleCalendarTab = ({
   loading = false,
   onRefresh,
 }) => {
-  const [viewMode, setViewMode] = useState('day'); // 'day' | 'week' | 'month'
+  const [viewMode, setViewMode] = useState('week'); // 'day' | 'week' | 'month'
   const [selectedDate, setSelectedDate] = useState(() => dayjs());
+  const [quickModalSlot, setQuickModalSlot] = useState(null); // { dateStr, defaultSlot }
 
   // Modal state for clicking a slot/class (draft mode: only persists when clicking Lưu)
   const [activeSlotModal, setActiveSlotModal] = useState(null); // { dateStr, defaultSlot }
@@ -505,6 +508,18 @@ const ScheduleCalendarTab = ({
                 >
                   <Users size={13} /> {totalCount} HS
                 </Tag>
+                <Button
+                  size="small"
+                  type="primary"
+                  ghost
+                  icon={<UserCheck size={14} />}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setQuickModalSlot({ dateStr, defaultSlot: ds });
+                  }}
+                >
+                  Điểm danh nhanh
+                </Button>
               </div>
             </div>
           );
@@ -1051,6 +1066,21 @@ const ScheduleCalendarTab = ({
           </div>
         )}
       </Modal>
+
+      {/* Modal điểm danh nhanh (chế độ xem theo ngày) */}
+      <QuickAttendanceModal
+        open={Boolean(quickModalSlot)}
+        slotContext={quickModalSlot}
+        attendees={
+          quickModalSlot
+            ? getAttendees(quickModalSlot.dateStr, quickModalSlot.defaultSlot.id)
+            : []
+        }
+        students={students}
+        classes={classes}
+        onClose={() => setQuickModalSlot(null)}
+        onRefresh={onRefresh}
+      />
     </div>
   );
 };

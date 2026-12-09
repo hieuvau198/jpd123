@@ -6,8 +6,8 @@ import { ArrowUpDown, GraduationCap, Shield, RotateCcw } from 'lucide-react';
 const SORT_OPTIONS = [
   { value: 'coin_desc', label: 'Điểm cao nhất' },
   { value: 'coin_asc', label: 'Điểm thấp nhất' },
-  { value: 'last_attempt_desc', label: 'Làm bài gần nhất' },
-  { value: 'last_attempt_asc', label: 'Làm bài trễ nhất' },
+  { value: 'last_attempt_desc', label: 'Hoạt động gần nhất' },
+  { value: 'last_attempt_asc', label: 'Ngừng hoạt động lâu nhất' },
 ];
 
 const ROLE_OPTIONS = [

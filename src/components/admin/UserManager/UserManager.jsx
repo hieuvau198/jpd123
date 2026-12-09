@@ -315,11 +315,6 @@ const UserManager = () => {
           }
         },
         {
-          title: 'Level / Title',
-          key: 'level_title',
-          render: (_, record) => <span>Lvl {record.level || 1} - {record.title || 'Noob'}</span>
-        },
-        {
           title: 'Coins',
           dataIndex: 'personal_coins',
           key: 'coins',

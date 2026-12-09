@@ -129,7 +129,7 @@ const WordList = () => {
           <div>
             <h2 className="text-3xl sm:text-4xl font-bold text-white drop-shadow-md flex items-center gap-3">
               <Layers className="text-yellow-300" />
-              Words Library
+              Từ vựng
             </h2>
           </div>
         </div>
