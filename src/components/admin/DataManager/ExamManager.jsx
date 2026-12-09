@@ -21,7 +21,6 @@ import {
   Download,
   Eye,
   ClipboardCheck,
-  FileDown,
 } from 'lucide-react';
 import {
   getAllExams,
@@ -31,7 +30,6 @@ import {
   deleteExamSet,
 } from '../../../firebase/examService';
 import tagsData from '../../../data/system/tags.json';
-import sampleExamJson from '../../../assets/exam-english-9-hk1-sample.json';
 import { sortDataItems } from './dataSortUtils';
 
 const { Text } = Typography;
@@ -160,10 +158,6 @@ const ExamManager = ({
     URL.revokeObjectURL(url);
   };
 
-  const handleDownloadSample = () => {
-    handleDownload(sampleExamJson);
-  };
-
   const handleView = (record) => {
     setEditingId(record.id);
     setJsonContent(JSON.stringify(record, null, 2));
@@ -285,9 +279,6 @@ const ExamManager = ({
         )}
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <Button icon={<FileDown size={16} />} onClick={handleDownloadSample}>
-            Tải JSON mẫu (TA 9 HK1)
-          </Button>
           {selectedRowKeys.length > 0 && (
             <Popconfirm
               title={`Delete ${selectedRowKeys.length} items?`}

@@ -1,12 +1,15 @@
 // src/components/profile/ProfileHistory.jsx
 import React, { useEffect, useState } from 'react';
-import { Card, Table, Typography, Tag, Space } from 'antd';
-import { Award, RotateCcw, Coins, BookOpen, Layers } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Card, Table, Typography, Tag, Space, Button, message } from 'antd';
+import { RotateCcw, Coins, Play } from 'lucide-react';
 import { getUserHistory } from '../../firebase/historyService';
+import { getPracticeRoute } from '../../utils/practiceRouteUtils';
 
 const { Title, Text } = Typography;
 
 const ProfileHistory = ({ user }) => {
+  const navigate = useNavigate();
   const [historyData, setHistoryData] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -27,6 +30,15 @@ const ProfileHistory = ({ user }) => {
     fetchHistory();
   }, [user]);
 
+  const handleOpenPractice = (record) => {
+    const targetPath = getPracticeRoute(record?.type, record?.id);
+    if (targetPath) {
+      navigate(targetPath);
+    } else {
+      message.warning('Không tìm thấy đường dẫn cho bài tập này.');
+    }
+  };
+
   // Tính tổng số bài đã làm và tổng số lượt thử
   const totalPractices = historyData.length;
   const totalAttempts = historyData.reduce(
@@ -40,7 +52,13 @@ const ProfileHistory = ({ user }) => {
       key: 'practice_details',
       render: (_, record) => (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <Text strong style={{ fontSize: 'clamp(13px, 3.5vw, 15px)', color: '#262626' }}>
+          <Text
+            strong
+            style={{
+              fontSize: 'clamp(13px, 3.5vw, 15px)',
+              color: '#1677ff',
+            }}
+          >
             {record.name || 'Unknown Practice'}
           </Text>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -69,28 +87,48 @@ const ProfileHistory = ({ user }) => {
       title: 'Performance',
       key: 'performance',
       align: 'right',
-      width: 140,
+      width: 170,
       render: (_, record) => {
         const score = record.completion || 0;
         const color = score >= 80 ? '#52c41a' : score >= 50 ? '#fa8c16' : '#ff4d4f';
+        const canRetry = Boolean(getPracticeRoute(record?.type, record?.id));
+
         return (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3 }}>
-            <span style={{ color, fontWeight: 700, fontSize: 'clamp(14px, 4vw, 16px)' }}>
-              {score}%
-            </span>
-            <div
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 3,
-                color: '#faad14',
-                fontWeight: 600,
-                fontSize: '12px',
-              }}
-            >
-              <Coins size={13} />
-              <span>+{record.earnedCoins || 0}</span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3 }}>
+              <span style={{ color, fontWeight: 700, fontSize: 'clamp(14px, 4vw, 16px)' }}>
+                {score}%
+              </span>
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 3,
+                  color: '#faad14',
+                  fontWeight: 600,
+                  fontSize: '12px',
+                }}
+              >
+                <Coins size={13} />
+                <span>+{record.earnedCoins || 0}</span>
+              </div>
             </div>
+
+            {canRetry && (
+              <Button
+                type="primary"
+                size="small"
+                ghost
+                icon={<Play size={12} />}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleOpenPractice(record);
+                }}
+                style={{ borderRadius: 8, fontWeight: 600, fontSize: 12 }}
+              >
+                Làm lại
+              </Button>
+            )}
           </div>
         );
       },
@@ -150,9 +188,16 @@ const ProfileHistory = ({ user }) => {
         columns={columns}
         rowKey="id"
         loading={loading}
-        pagination={{ pageSize: 5, size: 'small' }}
+        pagination={{ pageSize: 10, size: 'small' }}
         showHeader={false}
         locale={{ emptyText: 'Chưa có lịch sử làm bài nào.' }}
+        onRow={(record) => {
+          const canRetry = Boolean(getPracticeRoute(record?.type, record?.id));
+          return {
+            onClick: () => canRetry && handleOpenPractice(record),
+            style: { cursor: canRetry ? 'pointer' : 'default' },
+          };
+        }}
       />
     </Card>
   );

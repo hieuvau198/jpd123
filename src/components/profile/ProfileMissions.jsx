@@ -5,6 +5,7 @@ import dayjs from 'dayjs';
 import { useNavigate } from 'react-router-dom';
 import { Trophy } from 'lucide-react';
 import { getUserMissions } from '../../firebase/missionService';
+import { getPracticeRoute } from '../../utils/practiceRouteUtils';
 
 const { Title } = Typography;
 
@@ -52,20 +53,14 @@ const ProfileMissions = ({ currentUser }) => {
   };
 
   const handleGoToPractice = (mission) => {
-    const routeMap = {
-      'Flashcard': '/flashcard',
-      'Quiz': '/quiz',
-      'Phonetic': '/phonetic',
-      'Repair': '/repair',
-      'Speak': '/speak',
-      'Defense': '/challenge',
-      'Chem Quiz': '/chem-quiz',
-      'Chem Reaction': '/chem-reaction'
-    };
-    const basePath = routeMap[mission.type];
-    if (basePath) {
-      const queryParam = mission.targetQuestions ? `?numbers=${mission.targetQuestions}` : '';
-      navigate(`${basePath}/${mission.practiceId}${queryParam}`);
+    const queryParam = mission.targetQuestions ? `?numbers=${mission.targetQuestions}` : '';
+    const targetPath = getPracticeRoute(
+      mission.type,
+      mission.practiceId || mission.readingId,
+      queryParam
+    );
+    if (targetPath) {
+      navigate(targetPath);
     }
   };
 

@@ -1,10 +1,12 @@
 // src/components/RecentPracticeRecords.jsx
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Card, Typography, Spin, Button, Empty, Tooltip } from 'antd';
 import { History, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
 import { getAllHistories } from '../firebase/historyService';
 import { getAllUsers } from '../firebase/userService';
 import { getRatingInfo } from './flashcard/wordConstants';
+import { getPracticeRoute } from '../utils/practiceRouteUtils';
 
 const { Title, Text } = Typography;
 
@@ -30,6 +32,7 @@ const formatStudentName = (fullName) => {
 };
 
 const RecentPracticeRecords = () => {
+  const navigate = useNavigate();
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
@@ -62,6 +65,8 @@ const RecentPracticeRecords = () => {
               allRecords.push({
                 key: `${userId}-${item.id}-${item.lastAccessed}`,
                 userId,
+                practiceId: item.id,
+                practiceType: item.type,
                 studentName,
                 practiceName: item.name || item.id || 'Bài luyện tập',
                 score: typeof item.completion === 'number' ? item.completion : 0,
@@ -148,10 +153,13 @@ const RecentPracticeRecords = () => {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {displayedRecords.map((item) => {
             const rating = getRatingInfo(item.score);
+            const targetPath = getPracticeRoute(item.practiceType, item.practiceId);
 
             return (
               <div
                 key={item.key}
+                onClick={() => targetPath && navigate(targetPath)}
+                title={targetPath ? 'Bấm để làm bài này' : undefined}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -161,6 +169,8 @@ const RecentPracticeRecords = () => {
                   backgroundColor: '#ffffff',
                   border: '1px solid #f0f2f7',
                   boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
+                  cursor: targetPath ? 'pointer' : 'default',
+                  transition: 'all 0.2s ease',
                 }}
               >
                 {/* Ảnh nhỏ đại diện cấp độ theo Session Result */}
