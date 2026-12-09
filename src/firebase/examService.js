@@ -24,11 +24,29 @@ export const getAllExams = async () => {
   try {
     const querySnapshot = await getDocs(collection(db, COLLECTION_NAME));
     const exams = [];
+    const backfillPromises = [];
+    const nowIso = new Date().toISOString();
+
     querySnapshot.forEach((d) => {
-      const data = { ...d.data(), id: d.id, type: 'exam' };
+      const rawData = d.data();
+      let createdAt = rawData.createdAt || rawData.created_at;
+      if (!createdAt) {
+        createdAt = rawData.updatedAt || nowIso;
+        backfillPromises.push(
+          setDoc(doc(db, COLLECTION_NAME, d.id), { createdAt }, { merge: true }).catch((err) => {
+            console.error(`Failed to backfill createdAt for exam ${d.id}:`, err);
+          })
+        );
+      }
+      const data = { ...rawData, id: d.id, type: 'exam', createdAt };
       exams.push(data);
       cache.byId[d.id] = data;
     });
+
+    if (backfillPromises.length > 0) {
+      await Promise.all(backfillPromises);
+    }
+
     cache.all = exams;
     return exams;
   } catch (error) {
@@ -94,7 +112,11 @@ export const saveExamSet = async (data) => {
     if (docSnap.exists()) {
       return { success: false, message: 'ID already exists' };
     }
-    const payload = { ...data, type: 'exam' };
+    const payload = {
+      ...data,
+      type: 'exam',
+      createdAt: data.createdAt || data.created_at || new Date().toISOString(),
+    };
     await setDoc(docRef, payload);
     clearExamCache();
     return { success: true, message: 'Saved successfully' };
@@ -107,7 +129,12 @@ export const saveExamSet = async (data) => {
 export const updateExamSet = async (id, data) => {
   try {
     const docRef = doc(db, COLLECTION_NAME, id);
-    const payload = { ...data, id, type: 'exam' };
+    const payload = {
+      ...data,
+      id,
+      type: 'exam',
+      createdAt: data.createdAt || data.created_at || new Date().toISOString(),
+    };
     await setDoc(docRef, payload);
     clearExamCache();
     return { success: true, message: 'Updated successfully' };

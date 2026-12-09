@@ -10,7 +10,6 @@ import {
   Swords,
   FlaskConical,
   Beaker,
-  Sparkles,
   Puzzle,
   FileText,
   BookMarked,
@@ -50,8 +49,8 @@ const Home = () => {
       </div>
 
       <Row gutter={[32, 32]}>
-        {/* CỘT TRÁI: Hall of Fame & Hoạt động gần đây */}
-        <Col xs={24} lg={8}>
+        {/* CỘT TRÁI (desktop) / DƯỚI (mobile): Hall of Fame & Hoạt động gần đây */}
+        <Col xs={{ span: 24, order: 2 }} lg={{ span: 8, order: 1 }}>
           <HallOfFame />
 
           <div style={{ marginTop: 24 }}>
@@ -59,20 +58,8 @@ const Home = () => {
           </div>
         </Col>
 
-        {/* CỘT PHẢI: Danh sách Activities */}
-        <Col xs={24} lg={16}>
-          <Title level={3} style={{ marginBottom: 20, color: '#262626' }}>
-            <Sparkles
-              size={24}
-              style={{
-                marginRight: 8,
-                verticalAlign: 'middle',
-                color: '#faad14',
-              }}
-            />
-            Activities
-          </Title>
-
+        {/* CỘT PHẢI (desktop) / TRÊN (mobile): Danh sách tính năng */}
+        <Col xs={{ span: 24, order: 1 }} lg={{ span: 16, order: 2 }}>
           <Row gutter={[20, 20]}>
             <Col xs={24} sm={12} md={8}>
               <Link to="/flashcards" style={{ textDecoration: 'none' }}>

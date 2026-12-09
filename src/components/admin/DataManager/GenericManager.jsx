@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Upload, Button, Table, message, Popconfirm, Tag as AntTag, Typography, Select, Modal, Alert, Flex } from 'antd';
+import { Upload, Button, Table, message, Popconfirm, Tag as AntTag, Typography, Select, Modal, Alert, Flex, Radio, Space } from 'antd';
 // Added Download
-import { UploadCloud, Trash2, RefreshCw, Filter, Eye, CheckCircle, Brain, Download } from 'lucide-react';
+import { UploadCloud, Trash2, RefreshCw, Filter, Eye, CheckCircle, Brain, Download, Eraser } from 'lucide-react';
 import tagsData from '../../../data/system/tags.json';
 import { sortDataItems } from './dataSortUtils';
 
@@ -29,6 +29,94 @@ const GenericManager = ({ type, icon, color, uploadText, uploadColor, fetchFn, f
 
   const [previewVisible, setPreviewVisible] = useState(false);
   const [previewData, setPreviewData] = useState(null);
+
+  // Quick cleanup state (for quiz)
+  const [cleanupVisible, setCleanupVisible] = useState(false);
+  const [cleanupLoading, setCleanupLoading] = useState(false);
+  const [cleanupDeleting, setCleanupDeleting] = useState(false);
+  const [allCleanupItems, setAllCleanupItems] = useState([]);
+  const [cleanupMode, setCleanupMode] = useState('by_tag');
+  const [cleanupTags, setCleanupTags] = useState([]);
+
+  const normalizeTagText = (val) => String(val || '').trim().toLowerCase();
+
+  const validTagValueSet = useMemo(() => {
+    const set = new Set();
+    tagsData.forEach((t) => {
+      if (t.id) set.add(normalizeTagText(t.id));
+      if (t.name) set.add(normalizeTagText(t.name));
+      (t.values || []).forEach((v) => set.add(normalizeTagText(v)));
+    });
+    return set;
+  }, []);
+
+  const cleanupTargets = useMemo(() => {
+    if (!allCleanupItems.length) return [];
+    if (cleanupMode === 'all') {
+      return allCleanupItems;
+    }
+    if (cleanupMode === 'by_tag') {
+      if (!cleanupTags.length) return [];
+      const selectedValueSet = new Set();
+      cleanupTags.forEach((tagId) => {
+        selectedValueSet.add(normalizeTagText(tagId));
+        const cfg = tagsData.find((t) => normalizeTagText(t.id) === normalizeTagText(tagId));
+        if (cfg) {
+          if (cfg.name) selectedValueSet.add(normalizeTagText(cfg.name));
+          (cfg.values || []).forEach((v) => selectedValueSet.add(normalizeTagText(v)));
+        }
+      });
+      return allCleanupItems.filter(
+        (item) =>
+          Array.isArray(item.tags) &&
+          item.tags.some((t) => selectedValueSet.has(normalizeTagText(t)))
+      );
+    }
+    if (cleanupMode === 'incompatible_tags') {
+      return allCleanupItems.filter((item) => {
+        if (!Array.isArray(item.tags) || item.tags.length === 0) return true;
+        return item.tags.every((t) => !validTagValueSet.has(normalizeTagText(t)));
+      });
+    }
+    return [];
+  }, [allCleanupItems, cleanupMode, cleanupTags, validTagValueSet]);
+
+  const openCleanupModal = async () => {
+    setCleanupVisible(true);
+    setCleanupLoading(true);
+    try {
+      const allItems = await fetchFn();
+      setAllCleanupItems(allItems || []);
+    } catch (err) {
+      console.error('Failed to load items for quick cleanup:', err);
+      message.error('Không thể tải danh sách bài tập để dọn dẹp.');
+      setAllCleanupItems([]);
+    } finally {
+      setCleanupLoading(false);
+    }
+  };
+
+  const handleQuickCleanup = async () => {
+    if (cleanupTargets.length === 0) return;
+    setCleanupDeleting(true);
+    try {
+      const chunkSize = 20;
+      for (let i = 0; i < cleanupTargets.length; i += chunkSize) {
+        const chunk = cleanupTargets.slice(i, i + chunkSize);
+        await Promise.all(chunk.map((item) => deleteFn(item.id)));
+      }
+      message.success(`Đã xóa ${cleanupTargets.length} bài tập.`);
+      setCleanupVisible(false);
+      setCleanupTags([]);
+      setSelectedRowKeys([]);
+      loadData();
+    } catch (err) {
+      console.error('Quick cleanup failed:', err);
+      message.error('Có lỗi xảy ra khi xóa dữ liệu bài tập.');
+    } finally {
+      setCleanupDeleting(false);
+    }
+  };
 
   useEffect(() => {
     loadData();
@@ -216,6 +304,11 @@ const GenericManager = ({ type, icon, color, uploadText, uploadColor, fetchFn, f
                </Button>
             </Popconfirm>
           )}
+          {type === 'quiz' && (
+            <Button danger icon={<Eraser size={16} />} onClick={openCleanupModal}>
+              Dọn dẹp nhanh
+            </Button>
+          )}
           <Button icon={<RefreshCw size={16}/>} onClick={loadData} loading={loading} disabled={fetchByTagFn && selectedTag === 'none'}>
             Refresh
           </Button>
@@ -309,6 +402,139 @@ const GenericManager = ({ type, icon, color, uploadText, uploadColor, fetchFn, f
           });
         })()}
       </Modal>
+
+      {type === 'quiz' && (
+        <Modal
+          title="Dọn dẹp nhanh dữ liệu Bài tập (Quiz, Quiz-B, ...)"
+          open={cleanupVisible}
+          onCancel={() => !cleanupDeleting && setCleanupVisible(false)}
+          width={640}
+          footer={[
+            <Button key="cancel" onClick={() => setCleanupVisible(false)} disabled={cleanupDeleting}>
+              Hủy
+            </Button>,
+            <Popconfirm
+              key="confirm"
+              title={`Xác nhận xóa vĩnh viễn ${cleanupTargets.length} bài tập?`}
+              description="Hành động này không thể hoàn tác."
+              onConfirm={handleQuickCleanup}
+              okText="Xóa ngay"
+              cancelText="Hủy"
+              okButtonProps={{ danger: true, loading: cleanupDeleting }}
+              disabled={cleanupLoading || cleanupDeleting || cleanupTargets.length === 0}
+            >
+              <Button
+                danger
+                type="primary"
+                icon={<Trash2 size={16} />}
+                loading={cleanupDeleting}
+                disabled={cleanupLoading || cleanupTargets.length === 0}
+              >
+                Xóa ({cleanupTargets.length} mục)
+              </Button>
+            </Popconfirm>,
+          ]}
+        >
+          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+            <Alert
+              type="warning"
+              showIcon
+              message={`Tổng số bài tập hiện có trong hệ thống: ${allCleanupItems.length} (bao gồm tất cả các dạng quiz, quiz-b...)`}
+            />
+
+            <div>
+              <Text strong style={{ display: 'block', marginBottom: 8 }}>
+                Chọn chế độ dọn dẹp:
+              </Text>
+              <Radio.Group
+                value={cleanupMode}
+                onChange={(e) => setCleanupMode(e.target.value)}
+                style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+              >
+                <Radio value="by_tag">Xóa theo tag được chọn</Radio>
+                <Radio value="incompatible_tags">
+                  Xóa dữ liệu có tag không tương thích (không có tag hoặc tất cả tag đều không khớp với hệ thống)
+                </Radio>
+                <Radio value="all">Xóa tất cả dữ liệu bài tập</Radio>
+              </Radio.Group>
+            </div>
+
+            {cleanupMode === 'by_tag' && (
+              <div>
+                <Text strong style={{ display: 'block', marginBottom: 6 }}>
+                  Chọn tag cần xóa:
+                </Text>
+                <Select
+                  mode="multiple"
+                  allowClear
+                  placeholder="Chọn một hoặc nhiều tag..."
+                  value={cleanupTags}
+                  onChange={setCleanupTags}
+                  style={{ width: '100%' }}
+                  options={tagsData.map((tag) => ({
+                    value: tag.id,
+                    label: `${tag.name} (${tag.id})`,
+                  }))}
+                />
+              </div>
+            )}
+
+            <div
+              style={{
+                padding: 12,
+                borderRadius: 8,
+                background: '#fafafa',
+                border: '1px solid #f0f0f0',
+              }}
+            >
+              <Text strong>
+                Kết quả khớp: {cleanupLoading ? 'Đang tải...' : `${cleanupTargets.length} / ${allCleanupItems.length} bài tập sẽ bị xóa`}
+              </Text>
+              {!cleanupLoading && cleanupTargets.length > 0 && (
+                <div style={{ marginTop: 8, maxHeight: 180, overflowY: 'auto' }}>
+                  {cleanupTargets.slice(0, 30).map((item) => (
+                    <div
+                      key={item.id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        padding: '4px 0',
+                        borderBottom: '1px dashed #eee',
+                        gap: 8,
+                      }}
+                    >
+                      <Text ellipsis style={{ maxWidth: 340 }}>
+                        <Text code>{item.id}</Text> {item.title || ''}
+                        {item.typeChildren ? ` [${item.typeChildren}]` : ''}
+                      </Text>
+                      <div>
+                        {Array.isArray(item.tags) && item.tags.length > 0 ? (
+                          item.tags.map((t, idx) => (
+                            <AntTag
+                              key={`${item.id}-${idx}`}
+                              color={validTagValueSet.has(normalizeTagText(t)) ? 'green' : 'red'}
+                            >
+                              {t}
+                            </AntTag>
+                          ))
+                        ) : (
+                          <AntTag color="red">Không có tag</AntTag>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                  {cleanupTargets.length > 30 && (
+                    <Text type="secondary" style={{ display: 'block', marginTop: 6 }}>
+                      ...và {cleanupTargets.length - 30} mục khác.
+                    </Text>
+                  )}
+                </div>
+              )}
+            </div>
+          </Space>
+        </Modal>
+      )}
     </div>
   );
 };

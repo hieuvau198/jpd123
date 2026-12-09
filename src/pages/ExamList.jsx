@@ -11,13 +11,23 @@ const countQuestions = (exam) => {
   return (exam?.sections || []).reduce((acc, s) => acc + (s.questions?.length || 0), 0);
 };
 
+const getTimestampMs = (item) => {
+  const raw = item?.createdAt ?? item?.created_at ?? item?.updatedAt;
+  if (!raw) return 0;
+  if (typeof raw === 'number') return raw;
+  if (typeof raw?.toMillis === 'function') return raw.toMillis();
+  if (typeof raw?.seconds === 'number') return raw.seconds * 1000;
+  const parsed = Date.parse(raw);
+  return Number.isNaN(parsed) ? 0 : parsed;
+};
+
 const ExamList = () => {
   const [data, setData] = useState([]);
   const [userHistory, setUserHistory] = useState({});
   const [loading, setLoading] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const selectedTag = searchParams.get('tag') || 'all';
+  const selectedTag = searchParams.get('tag');
   const navigate = useNavigate();
 
   // 1. Load user history for completion badges
@@ -39,10 +49,16 @@ const ExamList = () => {
   // 2. Load exam list by selected tag
   useEffect(() => {
     const fetchExams = async () => {
+      if (!selectedTag) {
+        setData([]);
+        return;
+      }
       setLoading(true);
       try {
         const res = selectedTag === 'all' ? await getAllExams() : await getExamsByTag(selectedTag);
         const sortedRes = [...(res || [])].sort((a, b) => {
+          const timeDiff = getTimestampMs(b) - getTimestampMs(a);
+          if (timeDiff !== 0) return timeDiff;
           const textA = a.id || a.title || '';
           const textB = b.id || b.title || '';
           return textA.localeCompare(textB, undefined, { numeric: true, sensitivity: 'base' });
@@ -68,9 +84,6 @@ const ExamList = () => {
               <ClipboardCheck className="text-amber-300" size={36} />
               Thi
             </h2>
-            <p className="text-white/80 text-sm sm:text-base mt-1 mb-0">
-              Làm trọn bộ đề thi với đầy đủ các dạng bài và nộp bài để chấm điểm tổng hợp.
-            </p>
           </div>
         </div>
 
@@ -111,6 +124,10 @@ const ExamList = () => {
       {loading ? (
         <div className="flex justify-center items-center h-64">
           <Loader2 className="w-12 h-12 text-white animate-spin opacity-80" />
+        </div>
+      ) : !selectedTag ? (
+        <div className="flex justify-center items-center h-64 text-white/70 text-lg text-center">
+          Hãy chọn bậc ở trên để xem danh sách đề thi.
         </div>
       ) : data.length === 0 ? (
         <div className="bg-white/90 rounded-2xl p-10 text-center max-w-md mx-auto shadow-lg">
