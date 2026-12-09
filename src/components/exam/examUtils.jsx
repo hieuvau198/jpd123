@@ -1,0 +1,395 @@
+// src/components/exam/examUtils.js
+import React from 'react';
+
+const CONTRACTIONS_MAP = {
+  "don't": 'do not',
+  "doesn't": 'does not',
+  "didn't": 'did not',
+  "won't": 'will not',
+  "can't": 'cannot',
+  "couldn't": 'could not',
+  "wouldn't": 'would not',
+  "shouldn't": 'should not',
+  "mustn't": 'must not',
+  "isn't": 'is not',
+  "aren't": 'are not',
+  "wasn't": 'was not',
+  "weren't": 'were not',
+  "haven't": 'have not',
+  "hasn't": 'has not',
+  "hadn't": 'had not',
+  "i'm": 'i am',
+  "you're": 'you are',
+  "we're": 'we are',
+  "they're": 'they are',
+  "i've": 'i have',
+  "you've": 'you have',
+  "we've": 'we have',
+  "they've": 'they have',
+  "i'll": 'i will',
+  "you'll": 'you will',
+  "he'll": 'he will',
+  "she'll": 'she will',
+  "we'll": 'we will',
+  "they'll": 'they will',
+};
+
+/**
+ * Normalize text for flexible comparison (fill-in-the-blank, sentence rewrite, reorder).
+ */
+export const normalizeAnswerText = (text, { caseSensitive = false, expandContractions = false } = {}) => {
+  if (text === null || text === undefined) return '';
+  let result = String(text)
+    .replace(/[\u2018\u2019\u02BC]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/\s+/g, ' ')
+    .replace(/\s+([.,?!;:])/g, '$1')
+    .trim();
+
+  if (!caseSensitive) {
+    result = result.toLowerCase();
+  }
+
+  // Strip trailing punctuation for forgiving sentence comparison
+  result = result.replace(/[.?!]+$/, '').trim();
+
+  if (expandContractions) {
+    Object.entries(CONTRACTIONS_MAP).forEach(([shortForm, longForm]) => {
+      const regex = new RegExp(`\\b${shortForm.replace("'", "\\'")}\\b`, 'gi');
+      result = result.replace(regex, longForm);
+    });
+    result = result.replace(/\s+/g, ' ').trim();
+  }
+
+  return result;
+};
+
+/**
+ * Join ordered word tokens into a readable sentence with clean punctuation spacing.
+ */
+export const joinWordTokens = (tokens = []) => {
+  if (!Array.isArray(tokens) || tokens.length === 0) return '';
+  return tokens
+    .map((t) => (typeof t === 'string' ? t : t?.word || ''))
+    .filter(Boolean)
+    .join(' ')
+    .replace(/\s+([.,?!;:])/g, '$1')
+    .replace(/\(\s+/g, '(')
+    .replace(/\s+\)/g, ')')
+    .trim();
+};
+
+/**
+ * Parse [A:text] error segments from a find_error prompt.
+ * Returns { parts: [{ type: 'text' | 'segment', label?, content }], segmentsMap: { A: '...', ... } }
+ */
+export const parseErrorPrompt = (prompt = '') => {
+  const regex = /\[([A-D]):([^\]]+)\]/g;
+  const parts = [];
+  const segmentsMap = {};
+  let lastIndex = 0;
+  let match;
+
+  while ((match = regex.exec(prompt)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push({ type: 'text', content: prompt.slice(lastIndex, match.index) });
+    }
+    const label = match[1];
+    const content = match[2];
+    segmentsMap[label] = content;
+    parts.push({ type: 'segment', label, content });
+    lastIndex = regex.lastIndex;
+  }
+
+  if (lastIndex < prompt.length) {
+    parts.push({ type: 'text', content: prompt.slice(lastIndex) });
+  }
+
+  return { parts, segmentsMap };
+};
+
+/**
+ * Render formatted text supporting:
+ * - <u>...</u> for underlined characters/words (phonetics, grammar focus)
+ * - **...** for bold emphasis
+ * - \n (and literal "\\n") for line breaks
+ */
+export const renderRichText = (content) => {
+  if (typeof content !== 'string') return content;
+  const normalized = content.replace(/\\n/g, '\n');
+
+  return normalized.split('\n').map((line, lineIdx, lineArr) => {
+    const tokens = line.split(/(<u>.*?<\/u>|\*\*.*?\*\*)/g);
+    return (
+      <React.Fragment key={lineIdx}>
+        {tokens.map((tok, idx) => {
+          if (tok.startsWith('<u>') && tok.endsWith('</u>')) {
+            return (
+              <u
+                key={idx}
+                className="underline decoration-2 underline-offset-2 font-bold"
+              >
+                {tok.slice(3, -4)}
+              </u>
+            );
+          }
+          if (tok.startsWith('**') && tok.endsWith('**')) {
+            return (
+              <strong key={idx} className="font-bold">
+                {tok.slice(2, -2)}
+              </strong>
+            );
+          }
+          return <React.Fragment key={idx}>{tok}</React.Fragment>;
+        })}
+        {lineIdx < lineArr.length - 1 && <br />}
+      </React.Fragment>
+    );
+  });
+};
+
+/**
+ * Flatten all gradable questions in an exam with sequential 1-based global numbers.
+ */
+export const flattenExamQuestions = (examData) => {
+  const sections = examData?.sections || [];
+  const items = [];
+  let globalNumber = 1;
+
+  sections.forEach((section, sectionIndex) => {
+    const questions = section.questions || [];
+    questions.forEach((question, questionIndex) => {
+      const effectiveType = question.type || section.type || 'multiple_choice';
+      const qId = question.id || `${section.id || `sec_${sectionIndex}`}_q_${questionIndex + 1}`;
+      items.push({
+        qId,
+        number: globalNumber++,
+        sectionId: section.id || `sec_${sectionIndex}`,
+        sectionIndex,
+        sectionTitle: section.title || `Phần ${sectionIndex + 1}`,
+        sectionType: section.type || effectiveType,
+        type: effectiveType,
+        question,
+      });
+    });
+  });
+
+  return items;
+};
+
+/**
+ * Check whether a question has been answered by the student.
+ */
+export const isQuestionAnswered = (question, type, userAnswer) => {
+  if (userAnswer === undefined || userAnswer === null) return false;
+
+  switch (type) {
+    case 'multiple_choice':
+    case 'find_error':
+    case 'reading_cloze':
+    case 'reading_comprehension':
+      return String(userAnswer).trim() !== '';
+
+    case 'fill_blank':
+    case 'sentence_rewrite':
+      return String(userAnswer).trim().length > 0;
+
+    case 'sentence_reorder': {
+      if (question?.mode === 'sentences') {
+        return Array.isArray(userAnswer) && userAnswer.length > 0;
+      }
+      return Array.isArray(userAnswer) && userAnswer.length > 0;
+    }
+
+    default:
+      return String(userAnswer).trim() !== '';
+  }
+};
+
+/**
+ * Grade a single question and return { isCorrect, userDisplay, correctDisplay }.
+ */
+export const gradeQuestion = (question, type, userAnswer) => {
+  const answered = isQuestionAnswered(question, type, userAnswer);
+
+  switch (type) {
+    case 'multiple_choice':
+    case 'reading_cloze':
+    case 'reading_comprehension': {
+      const correctId = question.correct_answer || question.correct_option_id;
+      const isCorrect = answered && String(userAnswer).trim().toUpperCase() === String(correctId).trim().toUpperCase();
+      const userOpt = (question.options || []).find((o) => o.id === userAnswer);
+      const rightOpt = (question.options || []).find((o) => o.id === correctId);
+      return {
+        isCorrect,
+        userDisplay: answered ? `${userAnswer}. ${userOpt?.text || ''}`.trim() : 'Chưa trả lời',
+        correctDisplay: `${correctId}. ${rightOpt?.text || ''}`.trim(),
+      };
+    }
+
+    case 'find_error': {
+      const correctId = String(question.correct_answer || '').trim().toUpperCase();
+      const isCorrect = answered && String(userAnswer).trim().toUpperCase() === correctId;
+      const { segmentsMap } = parseErrorPrompt(question.prompt || '');
+      const segments = question.segments || segmentsMap;
+      const userSeg = segments[userAnswer] || '';
+      const rightSeg = segments[correctId] || '';
+      const correctionNote = question.correction ? ` → ${question.correction}` : '';
+      return {
+        isCorrect,
+        userDisplay: answered ? `${userAnswer}. ${userSeg}`.trim() : 'Chưa trả lời',
+        correctDisplay: `${correctId}. ${rightSeg}${correctionNote}`.trim(),
+      };
+    }
+
+    case 'fill_blank': {
+      const acceptedList = Array.isArray(question.accepted_answers) && question.accepted_answers.length > 0
+        ? question.accepted_answers
+        : [question.correct_answer].filter(Boolean);
+      const caseSensitive = Boolean(question.case_sensitive);
+
+      const normUser = normalizeAnswerText(userAnswer, { caseSensitive });
+      const normUserExpanded = normalizeAnswerText(userAnswer, { caseSensitive, expandContractions: true });
+
+      const isCorrect =
+        answered &&
+        acceptedList.some((ans) => {
+          const normAns = normalizeAnswerText(ans, { caseSensitive });
+          const normAnsExpanded = normalizeAnswerText(ans, { caseSensitive, expandContractions: true });
+          return normUser === normAns || normUserExpanded === normAnsExpanded;
+        });
+
+      return {
+        isCorrect,
+        userDisplay: answered ? String(userAnswer).trim() : 'Chưa trả lời',
+        correctDisplay: acceptedList.join(' / '),
+      };
+    }
+
+    case 'sentence_rewrite': {
+      const acceptedList = Array.isArray(question.accepted_answers) && question.accepted_answers.length > 0
+        ? question.accepted_answers
+        : [question.correct_answer].filter(Boolean);
+      const prefix = (question.prefix || '').trim();
+      const suffix = (question.suffix || '').trim();
+      const rawUser = String(userAnswer || '').trim();
+
+      // Build candidate interpretations of student's input:
+      // 1) Raw input as typed
+      // 2) prefix + raw input + suffix (in case prefix is displayed outside the box)
+      const userCandidates = [rawUser];
+      if (prefix && !rawUser.toLowerCase().startsWith(prefix.toLowerCase())) {
+        userCandidates.push(`${prefix} ${rawUser}${suffix ? ` ${suffix}` : ''}`);
+      }
+
+      const isCorrect =
+        answered &&
+        userCandidates.some((cand) => {
+          const normCand = normalizeAnswerText(cand);
+          const normCandExpanded = normalizeAnswerText(cand, { expandContractions: true });
+          return acceptedList.some((ans) => {
+            const normAns = normalizeAnswerText(ans);
+            const normAnsExpanded = normalizeAnswerText(ans, { expandContractions: true });
+            return normCand === normAns || normCandExpanded === normAnsExpanded;
+          });
+        });
+
+      const fullUserDisplay = answered
+        ? prefix && !rawUser.toLowerCase().startsWith(prefix.toLowerCase())
+          ? `${prefix} ${rawUser}`
+          : rawUser
+        : 'Chưa trả lời';
+
+      return {
+        isCorrect,
+        userDisplay: fullUserDisplay,
+        correctDisplay: acceptedList[0] || '',
+      };
+    }
+
+    case 'sentence_reorder': {
+      if (question.mode === 'sentences') {
+        const expectedOrder = question.correct_order || [];
+        const userOrder = Array.isArray(userAnswer) ? userAnswer : [];
+        const isCorrect =
+          answered &&
+          userOrder.length === expectedOrder.length &&
+          expectedOrder.every((id, idx) => id === userOrder[idx]);
+
+        const itemMap = (question.items || []).reduce((acc, it) => {
+          acc[it.id] = it.text;
+          return acc;
+        }, {});
+
+        return {
+          isCorrect,
+          userDisplay: answered ? userOrder.join(' → ') : 'Chưa sắp xếp',
+          correctDisplay: expectedOrder
+            .map((id) => `${id}${itemMap[id] ? ` (${itemMap[id].slice(0, 35)}${itemMap[id].length > 35 ? '...' : ''})` : ''}`)
+            .join(' → '),
+        };
+      }
+
+      // Word/phrase ordering mode
+      const acceptedList = Array.isArray(question.accepted_answers) && question.accepted_answers.length > 0
+        ? question.accepted_answers
+        : [question.correct_answer].filter(Boolean);
+      const userSentence = joinWordTokens(Array.isArray(userAnswer) ? userAnswer : []);
+      const normUser = normalizeAnswerText(userSentence);
+
+      const isCorrect =
+        answered &&
+        acceptedList.some((ans) => normalizeAnswerText(ans) === normUser);
+
+      return {
+        isCorrect,
+        userDisplay: answered ? userSentence : 'Chưa sắp xếp',
+        correctDisplay: acceptedList[0] || '',
+      };
+    }
+
+    default:
+      return {
+        isCorrect: false,
+        userDisplay: answered ? String(userAnswer) : 'Chưa trả lời',
+        correctDisplay: String(question.correct_answer || ''),
+      };
+  }
+};
+
+/**
+ * Grade the entire exam and return summary + per-question results map.
+ */
+export const gradeExam = (examData, answers = {}) => {
+  const flatQuestions = flattenExamQuestions(examData);
+  const resultsById = {};
+  let totalCorrect = 0;
+
+  flatQuestions.forEach((item) => {
+    const res = gradeQuestion(item.question, item.type, answers[item.qId]);
+    resultsById[item.qId] = {
+      ...res,
+      number: item.number,
+      qId: item.qId,
+      sectionIndex: item.sectionIndex,
+      sectionTitle: item.sectionTitle,
+      type: item.type,
+      question: item.question,
+    };
+    if (res.isCorrect) totalCorrect += 1;
+  });
+
+  const totalQuestions = flatQuestions.length;
+  const scorePercent = totalQuestions > 0 ? Math.round((totalCorrect / totalQuestions) * 100) : 100;
+  const scoreOutOf10 = totalQuestions > 0 ? Number(((totalCorrect / totalQuestions) * 10).toFixed(2)) : 10;
+
+  return {
+    totalQuestions,
+    totalCorrect,
+    totalWrong: totalQuestions - totalCorrect,
+    scorePercent,
+    scoreOutOf10,
+    resultsById,
+    flatQuestions,
+  };
+};

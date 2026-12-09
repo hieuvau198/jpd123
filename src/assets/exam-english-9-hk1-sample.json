@@ -1,0 +1,525 @@
+{
+  "id": "exam-english-9-hk1-01",
+  "title": "Đề thi Cuối học kì 1 - Tiếng Anh 9 (Đề số 1)",
+  "subject": "english",
+  "tags": ["english-9"],
+  "duration_minutes": 60,
+  "description": "Đề luyện thi tổng hợp kiến thức Học kì 1 Tiếng Anh 9 (Units 1–6: Local community, City life, Healthy living for teens, Remembering the past, Our experiences, Vietnamese lifestyle: then and now). Gồm 8 phần – 40 câu hỏi đầy đủ các dạng bài chuẩn đề thi.",
+  "sections": [
+    {
+      "id": "sec_phonetics",
+      "type": "multiple_choice",
+      "title": "Phonetics & Word Stress (Phát âm & Trọng âm)",
+      "instructions": "Chọn phương án A, B, C hoặc D có phần gạch chân phát âm khác (Câu 1–2) hoặc trọng âm chính rơi vào vị trí khác (Câu 3–4) so với các từ còn lại.",
+      "questions": [
+        {
+          "id": "q1",
+          "prompt": "Choose the word whose underlined part is pronounced differently from the others.",
+          "options": [
+            { "id": "A", "text": "h<u>ea</u>lthy" },
+            { "id": "B", "text": "w<u>ea</u>ther" },
+            { "id": "C", "text": "br<u>ea</u>d" },
+            { "id": "D", "text": "cl<u>ea</u>n" }
+          ],
+          "correct_answer": "D",
+          "explanation": "Phần gạch chân 'ea' trong 'clean' phát âm là /iː/, trong khi 'healthy', 'weather' và 'bread' đều phát âm là /e/."
+        },
+        {
+          "id": "q2",
+          "prompt": "Choose the word whose underlined part is pronounced differently from the others.",
+          "options": [
+            { "id": "A", "text": "<u>h</u>eritage" },
+            { "id": "B", "text": "<u>h</u>andicraft" },
+            { "id": "C", "text": "<u>h</u>onest" },
+            { "id": "D", "text": "<u>h</u>ospital" }
+          ],
+          "correct_answer": "C",
+          "explanation": "Chữ 'h' trong 'honest' là âm câm (/ˈɒn.ɪst/), còn trong 'heritage', 'handicraft' và 'hospital' phát âm là /h/."
+        },
+        {
+          "id": "q3",
+          "prompt": "Choose the word that has a different stress pattern from the others.",
+          "options": [
+            { "id": "A", "text": "village" },
+            { "id": "B", "text": "metro" },
+            { "id": "C", "text": "preserve" },
+            { "id": "D", "text": "custom" }
+          ],
+          "correct_answer": "C",
+          "explanation": "'preserve' (/prɪˈzɜːv/) có trọng âm rơi vào âm tiết thứ 2; 'village', 'metro', 'custom' có trọng âm rơi vào âm tiết thứ 1."
+        },
+        {
+          "id": "q4",
+          "prompt": "Choose the word that has a different stress pattern from the others.",
+          "options": [
+            { "id": "A", "text": "tradition" },
+            { "id": "B", "text": "historic" },
+            { "id": "C", "text": "wonderful" },
+            { "id": "D", "text": "decision" }
+          ],
+          "correct_answer": "C",
+          "explanation": "'wonderful' (/ˈwʌn.də.fəl/) có trọng âm rơi vào âm tiết thứ 1; 'tradition', 'historic' và 'decision' đều có trọng âm rơi vào âm tiết thứ 2."
+        }
+      ]
+    },
+    {
+      "id": "sec_vocab_grammar",
+      "type": "multiple_choice",
+      "title": "Vocabulary, Grammar & Communication (Từ vựng, Ngữ pháp & Giao tiếp)",
+      "instructions": "Chọn đáp án đúng nhất (A, B, C hoặc D) để hoàn thành các câu sau.",
+      "questions": [
+        {
+          "id": "q5",
+          "prompt": "Could you tell me _______ to buy authentic Bat Trang pottery?",
+          "options": [
+            { "id": "A", "text": "what" },
+            { "id": "B", "text": "where" },
+            { "id": "C", "text": "who" },
+            { "id": "D", "text": "why" }
+          ],
+          "correct_answer": "B",
+          "explanation": "Cấu trúc 'question word + to-infinitive': hỏi địa điểm mua gốm Bát Tràng dùng 'where to buy'."
+        },
+        {
+          "id": "q6",
+          "prompt": "This traditional weaving craft has been _______ from generation to generation in my hometown.",
+          "options": [
+            { "id": "A", "text": "passed down" },
+            { "id": "B", "text": "looked around" },
+            { "id": "C", "text": "found out" },
+            { "id": "D", "text": "cut down on" }
+          ],
+          "correct_answer": "A",
+          "explanation": "Cụm động từ 'pass down' mang nghĩa truyền lại (từ thế hệ này sang thế hệ khác)."
+        },
+        {
+          "id": "q7",
+          "prompt": "The _______ the traffic gets during rush hour, the _______ it takes to reach school.",
+          "options": [
+            { "id": "A", "text": "heavy / long" },
+            { "id": "B", "text": "heavier / longer" },
+            { "id": "C", "text": "heaviest / longest" },
+            { "id": "D", "text": "more heavy / more long" }
+          ],
+          "correct_answer": "B",
+          "explanation": "Cấu trúc so sánh kép (càng... càng...): The + comparative + S + V, the + comparative + S + V → 'heavier / longer'."
+        },
+        {
+          "id": "q8",
+          "prompt": "Many city residents have _______ the flu because of the sudden weather change.",
+          "options": [
+            { "id": "A", "text": "come down with" },
+            { "id": "B", "text": "carried out" },
+            { "id": "C", "text": "hung out with" },
+            { "id": "D", "text": "got on with" }
+          ],
+          "correct_answer": "A",
+          "explanation": "'come down with (an illness)' nghĩa là bị mắc bệnh (như cảm cúm)."
+        },
+        {
+          "id": "q9",
+          "prompt": "If you want to keep a well-balanced life, you _______ give priority to both your physical and mental health.",
+          "options": [
+            { "id": "A", "text": "might not" },
+            { "id": "B", "text": "shouldn't" },
+            { "id": "C", "text": "should" },
+            { "id": "D", "text": "couldn't" }
+          ],
+          "correct_answer": "C",
+          "explanation": "Câu điều kiện loại 1 với động từ khuyết thiếu diễn tả lời khuyên: 'should + V nguyên thể'."
+        },
+        {
+          "id": "q10",
+          "prompt": "At 8 p.m. last night, my grandmother _______ us fascinating stories about her childhood.",
+          "options": [
+            { "id": "A", "text": "tells" },
+            { "id": "B", "text": "told" },
+            { "id": "C", "text": "was telling" },
+            { "id": "D", "text": "has told" }
+          ],
+          "correct_answer": "C",
+          "explanation": "Có thời điểm xác định trong quá khứ ('At 8 p.m. last night') → dùng thì Quá khứ tiếp diễn 'was telling'."
+        },
+        {
+          "id": "q11",
+          "prompt": "I wish our city _______ more green parks and safe cycle lanes for teenagers.",
+          "options": [
+            { "id": "A", "text": "has" },
+            { "id": "B", "text": "had" },
+            { "id": "C", "text": "will have" },
+            { "id": "D", "text": "is having" }
+          ],
+          "correct_answer": "B",
+          "explanation": "Câu ước cho hiện tại: S + wish + S + V2/ed → 'had'."
+        },
+        {
+          "id": "q12",
+          "prompt": "_______ you ever _______ a coral reef while snorkelling in Phu Quoc?",
+          "options": [
+            { "id": "A", "text": "Did / see" },
+            { "id": "B", "text": "Do / see" },
+            { "id": "C", "text": "Were / seeing" },
+            { "id": "D", "text": "Have / seen" }
+          ],
+          "correct_answer": "D",
+          "explanation": "Hỏi về trải nghiệm sống có từ 'ever' → dùng thì Hiện tại hoàn thành: 'Have + S + ever + V3/ed?'."
+        },
+        {
+          "id": "q13",
+          "prompt": "My grandfather enjoys _______ folk games and telling stories about old Ha Noi.",
+          "options": [
+            { "id": "A", "text": "play" },
+            { "id": "B", "text": "to play" },
+            { "id": "C", "text": "playing" },
+            { "id": "D", "text": "played" }
+          ],
+          "correct_answer": "C",
+          "explanation": "Động từ 'enjoy' đi với danh động từ (V-ing) → 'enjoy playing'."
+        },
+        {
+          "id": "q14",
+          "prompt": "Minh: \"Thank you so much for showing me around the craft village.\"\nLan: \"_______\"",
+          "options": [
+            { "id": "A", "text": "You're welcome. I'm glad you enjoyed it." },
+            { "id": "B", "text": "Yes, I'd love to." },
+            { "id": "C", "text": "Congratulations on your success!" },
+            { "id": "D", "text": "Never mind, it's not important." }
+          ],
+          "correct_answer": "A",
+          "explanation": "Đáp lại lời cảm ơn một cách lịch sự, tự nhiên dùng 'You're welcome. I'm glad you enjoyed it.'."
+        }
+      ]
+    },
+    {
+      "id": "sec_fill_blank",
+      "type": "fill_blank",
+      "title": "Word Form & Verb Form (Điền từ / Chia dạng đúng của từ)",
+      "instructions": "Điền dạng đúng của từ hoặc động từ gợi ý vào chỗ trống để hoàn thành mỗi câu.",
+      "questions": [
+        {
+          "id": "q15",
+          "prompt": "The artisan decorated the conical hat very _______.",
+          "hint_word": "SKILL",
+          "accepted_answers": ["skillfully", "skilfully"],
+          "case_sensitive": false,
+          "explanation": "Sau động từ 'decorated' và phó từ 'very' cần một trạng từ chỉ cách thức → 'skillfully' (hoặc 'skilfully')."
+        },
+        {
+          "id": "q16",
+          "prompt": "Air _______ is one of the most serious problems in big cities today.",
+          "hint_word": "POLLUTE",
+          "accepted_answers": ["pollution"],
+          "case_sensitive": false,
+          "explanation": "Cụm danh từ 'Air pollution' (ô nhiễm không khí) đóng vai trò chủ ngữ trong câu."
+        },
+        {
+          "id": "q17",
+          "prompt": "Ao dai is the _______ costume of Vietnamese women.",
+          "hint_word": "TRADITION",
+          "accepted_answers": ["traditional"],
+          "case_sensitive": false,
+          "explanation": "Trước danh từ 'costume' cần một tính từ bổ nghĩa → 'traditional' (truyền thống)."
+        },
+        {
+          "id": "q18",
+          "prompt": "She promised _______ her grandparents in Hue next summer.",
+          "hint_word": "VISIT",
+          "accepted_answers": ["to visit"],
+          "case_sensitive": false,
+          "explanation": "Cấu trúc 'promise + to-V' (hứa làm gì) → 'to visit'."
+        },
+        {
+          "id": "q19",
+          "prompt": "My family _______ in this peaceful neighbourhood since 2015.",
+          "hint_word": "LIVE",
+          "accepted_answers": ["has lived", "have lived", "has been living", "have been living"],
+          "case_sensitive": false,
+          "explanation": "Có dấu hiệu 'since 2015' → dùng thì Hiện tại hoàn thành ('has lived') hoặc Hiện tại hoàn thành tiếp diễn ('has been living')."
+        }
+      ]
+    },
+    {
+      "id": "sec_find_error",
+      "type": "find_error",
+      "title": "Error Identification (Tìm lỗi sai)",
+      "instructions": "Bấm vào phần gạch chân (A, B, C hoặc D) chứa lỗi sai ngữ pháp cần sửa trong mỗi câu.",
+      "questions": [
+        {
+          "id": "q20",
+          "prompt": "She wishes she [A:can speak] English [B:as fluently] [C:as] her elder sister [D:does].",
+          "correct_answer": "A",
+          "correction": "could speak",
+          "explanation": "Câu ước ở hiện tại với 'wish' phải lùi thì: 'can speak' → 'could speak'."
+        },
+        {
+          "id": "q21",
+          "prompt": "The [A:more crowded] the city [B:becomes], the [C:most difficult] it is [D:to find] a parking space.",
+          "correct_answer": "C",
+          "correction": "more difficult",
+          "explanation": "Cấu trúc so sánh kép dùng so sánh hơn ở cả hai vế: 'the most difficult' → 'the more difficult'."
+        },
+        {
+          "id": "q22",
+          "prompt": "While my father [A:watered] the garden [B:in the yard], it suddenly [C:started] to rain [D:heavily].",
+          "correct_answer": "A",
+          "correction": "was watering",
+          "explanation": "Hành động đang diễn ra trong quá khứ (sau 'While') bị hành động khác xen vào phải chia Quá khứ tiếp diễn: 'watered' → 'was watering'."
+        },
+        {
+          "id": "q23",
+          "prompt": "Teenagers should avoid [A:to stay] up [B:too late] before exams [C:because] it harms [D:their] concentration.",
+          "correct_answer": "A",
+          "correction": "staying",
+          "explanation": "Động từ 'avoid' luôn đi với V-ing: 'avoid to stay' → 'avoid staying'."
+        }
+      ]
+    },
+    {
+      "id": "sec_reading_cloze",
+      "type": "reading_cloze",
+      "title": "Cloze Reading (Đọc điền từ vào đoạn văn)",
+      "instructions": "Đọc đoạn văn sau và chọn phương án đúng nhất (A, B, C hoặc D) cho mỗi chỗ trống từ (24) đến (28).",
+      "passage_title": "Vietnamese Lifestyle: Then and Now",
+      "passage": "Over the past few decades, the lifestyle in Viet Nam has changed dramatically. In the past, most people lived in [1] families where three or four generations shared the same roof. Children spent their free time outdoors playing traditional folk games such as hide-and-seek or bamboo jacks, instead [2] looking at smartphone screens.\n\nToday, life has become much more convenient thanks to modern technology and better transport. More families now live in smaller nuclear households in bustling cities, and teenagers have easy access [3] online courses and global information. However, busy schedules sometimes make it harder for family members to spend quality time [4] each other. Therefore, many young people are learning how to balance modern conveniences with traditional values so that important customs are never [5].",
+      "questions": [
+        {
+          "id": "q24",
+          "prompt": "Chọn từ thích hợp cho chỗ trống (24):",
+          "options": [
+            { "id": "A", "text": "extended" },
+            { "id": "B", "text": "nuclear" },
+            { "id": "C", "text": "single" },
+            { "id": "D", "text": "personal" }
+          ],
+          "correct_answer": "A",
+          "explanation": "'extended family' (gia đình đa thế hệ) phù hợp với vế sau 'where three or four generations shared the same roof'."
+        },
+        {
+          "id": "q25",
+          "prompt": "Chọn từ thích hợp cho chỗ trống (25):",
+          "options": [
+            { "id": "A", "text": "on" },
+            { "id": "B", "text": "for" },
+            { "id": "C", "text": "of" },
+            { "id": "D", "text": "to" }
+          ],
+          "correct_answer": "C",
+          "explanation": "Cụm giới từ cố định 'instead of + V-ing/N' nghĩa là 'thay vì'."
+        },
+        {
+          "id": "q26",
+          "prompt": "Chọn từ thích hợp cho chỗ trống (26):",
+          "options": [
+            { "id": "A", "text": "with" },
+            { "id": "B", "text": "at" },
+            { "id": "C", "text": "in" },
+            { "id": "D", "text": "to" }
+          ],
+          "correct_answer": "D",
+          "explanation": "Cấu trúc 'have access to + something' nghĩa là có quyền/khả năng tiếp cận với cái gì."
+        },
+        {
+          "id": "q27",
+          "prompt": "Chọn từ thích hợp cho chỗ trống (27):",
+          "options": [
+            { "id": "A", "text": "with" },
+            { "id": "B", "text": "from" },
+            { "id": "C", "text": "about" },
+            { "id": "D", "text": "by" }
+          ],
+          "correct_answer": "A",
+          "explanation": "Cấu trúc 'spend time with somebody' nghĩa là dành thời gian bên cạnh ai đó."
+        },
+        {
+          "id": "q28",
+          "prompt": "Chọn từ thích hợp cho chỗ trống (28):",
+          "options": [
+            { "id": "A", "text": "forget" },
+            { "id": "B", "text": "forgetting" },
+            { "id": "C", "text": "forgotten" },
+            { "id": "D", "text": "forgot" }
+          ],
+          "correct_answer": "C",
+          "explanation": "Câu bị động ở thì hiện tại đơn: 'are never + V3/ed' → 'are never forgotten' (không bao giờ bị lãng quên)."
+        }
+      ]
+    },
+    {
+      "id": "sec_reading_comp",
+      "type": "reading_comprehension",
+      "title": "Reading Comprehension (Đọc hiểu đoạn văn)",
+      "instructions": "Đọc kỹ đoạn văn và chọn đáp án đúng nhất (A, B, C hoặc D) cho các câu hỏi từ 29 đến 33.",
+      "passage_title": "Preserving Traditional Craft Villages in Viet Nam",
+      "passage": "Viet Nam is home to thousands of traditional craft villages that reflect the rich history and creativity of local communities. Famous villages such as Bat Trang in Ha Noi, known for its fine ceramic pottery, and Dong Ho in Bac Ninh, celebrated for its colourful folk woodblock paintings, have existed for centuries. Each **handcrafted** product carries the patience, skill, and cultural pride of the artisans who made it.\n\nIn recent years, however, many craft villages have faced serious challenges. Cheap, mass-produced items from factories have reduced the demand for handmade goods. Moreover, **they** often struggle to attract younger generations, who prefer office jobs in major cities with higher and more stable incomes.\n\nTo keep these traditions alive, local authorities and young entrepreneurs are finding creative solutions. Many villages now combine craft production with cultural tourism, allowing visitors to try shaping clay or painting conical hats themselves. Artisans are also using social media and e-commerce websites to introduce their unique products to international customers. With these efforts, Viet Nam's craft villages can adapt to modern life while preserving their priceless heritage.",
+      "questions": [
+        {
+          "id": "q29",
+          "prompt": "What is the main idea of the passage?",
+          "options": [
+            { "id": "A", "text": "The history of modern factory production in Viet Nam" },
+            { "id": "B", "text": "The value, challenges, and preservation of Vietnamese craft villages" },
+            { "id": "C", "text": "Why young people should move to major cities for work" },
+            { "id": "D", "text": "How to make ceramic pottery at home" }
+          ],
+          "correct_answer": "B",
+          "explanation": "Đoạn 1 nói về giá trị các làng nghề, đoạn 2 nêu thách thức, và đoạn 3 trình bày các giải pháp bảo tồn → đáp án B bao quát toàn bài."
+        },
+        {
+          "id": "q30",
+          "prompt": "According to paragraph 1, what is Dong Ho village famous for?",
+          "options": [
+            { "id": "A", "text": "Fine ceramic pottery" },
+            { "id": "B", "text": "Silk weaving" },
+            { "id": "C", "text": "Folk woodblock paintings" },
+            { "id": "D", "text": "Bamboo baskets" }
+          ],
+          "correct_answer": "C",
+          "explanation": "Đoạn 1 nêu rõ: 'Dong Ho in Bac Ninh, celebrated for its colourful folk woodblock paintings'."
+        },
+        {
+          "id": "q31",
+          "prompt": "The word **handcrafted** in paragraph 1 is closest in meaning to _______.",
+          "options": [
+            { "id": "A", "text": "made by hand" },
+            { "id": "B", "text": "made by machine" },
+            { "id": "C", "text": "very expensive" },
+            { "id": "D", "text": "mass-produced" }
+          ],
+          "correct_answer": "A",
+          "explanation": "'handcrafted' nghĩa là được làm thủ công bằng tay = 'made by hand'."
+        },
+        {
+          "id": "q32",
+          "prompt": "What does the word **they** in paragraph 2 refer to?",
+          "options": [
+            { "id": "A", "text": "factories" },
+            { "id": "B", "text": "handmade goods" },
+            { "id": "C", "text": "younger generations" },
+            { "id": "D", "text": "many craft villages" }
+          ],
+          "correct_answer": "D",
+          "explanation": "Trong đoạn 2, chủ ngữ xuyên suốt là 'many craft villages' gặp khó khăn trong việc thu hút thế hệ trẻ → 'they' thay thế cho 'many craft villages'."
+        },
+        {
+          "id": "q33",
+          "prompt": "Which of the following is NOT mentioned as a way to preserve craft villages?",
+          "options": [
+            { "id": "A", "text": "Combining craft production with cultural tourism" },
+            { "id": "B", "text": "Letting visitors try making crafts themselves" },
+            { "id": "C", "text": "Selling products via social media and e-commerce" },
+            { "id": "D", "text": "Replacing all artisans with factory robots" }
+          ],
+          "correct_answer": "D",
+          "explanation": "Đoạn 3 đề cập đến du lịch văn hóa (A), trải nghiệm làm thủ công (B) và bán hàng trực tuyến (C). Không hề nhắc đến việc thay nghệ nhân bằng robot (D)."
+        }
+      ]
+    },
+    {
+      "id": "sec_rewrite",
+      "type": "sentence_rewrite",
+      "title": "Sentence Transformation (Viết lại câu không đổi nghĩa)",
+      "instructions": "Viết lại các câu sau sao cho nghĩa không đổi, bắt đầu bằng từ/cụm từ gợi ý cho sẵn.",
+      "questions": [
+        {
+          "id": "q34",
+          "instruction": "Dùng từ để hỏi + to-infinitive",
+          "original_sentence": "\"Where should I buy local specialities?\" Mai asked.",
+          "prefix": "Mai wondered",
+          "suffix": ".",
+          "accepted_answers": [
+            "Mai wondered where to buy local specialities.",
+            "Mai wondered where to buy local specialties.",
+            "where to buy local specialities",
+            "where to buy local specialties"
+          ],
+          "explanation": "Tường thuật câu hỏi có 'should' dùng cấu trúc: S + wondered + wh-word + to-V → 'Mai wondered where to buy local specialities.'."
+        },
+        {
+          "id": "q35",
+          "instruction": "Viết lại bằng câu ước với 'wish'",
+          "original_sentence": "It is a pity that I don't have enough time to finish this project.",
+          "prefix": "I wish",
+          "suffix": ".",
+          "accepted_answers": [
+            "I wish I had enough time to finish this project.",
+            "I had enough time to finish this project"
+          ],
+          "explanation": "Câu ước trái với hiện tại: I wish + S + V2/ed (phủ định 'don't have' → khẳng định quá khứ 'had')."
+        },
+        {
+          "id": "q36",
+          "instruction": "Viết lại bằng cấu trúc so sánh kép",
+          "original_sentence": "If you practise speaking English more, you will become more confident.",
+          "prefix": "The more",
+          "suffix": ".",
+          "accepted_answers": [
+            "The more you practise speaking English, the more confident you will become.",
+            "The more you practice speaking English, the more confident you will become.",
+            "you practise speaking English, the more confident you will become",
+            "you practice speaking English, the more confident you will become"
+          ],
+          "explanation": "So sánh kép: The more + S + V, the + comparative + S + V → 'The more you practise speaking English, the more confident you will become.'."
+        },
+        {
+          "id": "q37",
+          "instruction": "Chuyển sang thì Hiện tại hoàn thành",
+          "original_sentence": "Nam started learning to play the guitar three years ago.",
+          "prefix": "Nam has",
+          "suffix": ".",
+          "accepted_answers": [
+            "Nam has learnt to play the guitar for three years.",
+            "Nam has learned to play the guitar for three years.",
+            "Nam has been learning to play the guitar for three years.",
+            "learnt to play the guitar for three years",
+            "learned to play the guitar for three years",
+            "been learning to play the guitar for three years"
+          ],
+          "explanation": "'started + V-ing + ... ago' chuyển sang Hiện tại hoàn thành: 'has learnt/learned ... for + khoảng thời gian'."
+        }
+      ]
+    },
+    {
+      "id": "sec_reorder",
+      "type": "sentence_reorder",
+      "title": "Sentence & Dialogue Ordering (Sắp xếp từ / Sắp xếp hội thoại)",
+      "instructions": "Sắp xếp các từ/cụm từ thành câu hoàn chỉnh (Câu 38–39) và sắp xếp các câu thành đoạn hội thoại hợp lý (Câu 40).",
+      "questions": [
+        {
+          "id": "q38",
+          "mode": "words",
+          "prompt": "Sắp xếp các từ sau thành câu hoàn chỉnh:",
+          "meaning": "Tuần trước chúng tôi đã quyết định tham gia câu lạc bộ tình nguyện địa phương.",
+          "words": ["to", "decided", "join", "volunteer", "We", "the", "local", "club", "last", "week", "."],
+          "accepted_answers": [
+            "We decided to join the local volunteer club last week."
+          ],
+          "explanation": "Cấu trúc 'decide + to-V': We decided to join the local volunteer club last week."
+        },
+        {
+          "id": "q39",
+          "mode": "words",
+          "prompt": "Sắp xếp các từ sau thành câu hoàn chỉnh:",
+          "meaning": "Nếu bạn tập thể dục đều đặn, bạn sẽ cảm thấy tràn đầy năng lượng hơn.",
+          "words": ["exercise", "regularly,", "you", "If", "feel", "will", "you", "more", "energetic", "."],
+          "accepted_answers": [
+            "If you exercise regularly, you will feel more energetic."
+          ],
+          "explanation": "Câu điều kiện loại 1: If + S + V(s/es), S + will + V → 'If you exercise regularly, you will feel more energetic.'."
+        },
+        {
+          "id": "q40",
+          "mode": "sentences",
+          "prompt": "Sắp xếp các câu (a–d) theo đúng thứ tự để tạo thành đoạn hội thoại tự nhiên về thói quen sống lành mạnh:",
+          "items": [
+            { "id": "a", "text": "Minh: That's a great idea! Besides jogging, I also try to sleep at least eight hours every night." },
+            { "id": "b", "text": "Anna: Hi Minh! You look so energetic today. What's your secret?" },
+            { "id": "c", "text": "Anna: Really? I should definitely start doing that too." },
+            { "id": "d", "text": "Minh: Thanks, Anna! I've started jogging in the park every morning before school." }
+          ],
+          "correct_order": ["b", "d", "c", "a"],
+          "explanation": "Thứ tự hợp lý: (b) Anna khen Minh năng động và hỏi bí quyết → (d) Minh trả lời nhờ chạy bộ mỗi sáng → (c) Anna nói mình cũng nên bắt đầu chạy bộ → (a) Minh ủng hộ và chia sẻ thêm thói quen ngủ đủ 8 tiếng."
+        }
+      ]
+    }
+  ]
+}

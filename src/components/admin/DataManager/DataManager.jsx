@@ -17,6 +17,7 @@ import {
   Database,
   Filter,
   ArrowUpDown,
+  ClipboardCheck,
 } from 'lucide-react';
 
 import GenericManager from './GenericManager';
@@ -26,6 +27,7 @@ import PhoneticManager from './PhoneticManager';
 import ChemistryManager from './ChemistryManager';
 import ChemReactionManager from './ChemReactionManager';
 import ReadingManager from './ReadingManager';
+import ExamManager from './ExamManager';
 import { DATA_SORT_OPTIONS } from './dataSortUtils';
 
 import tagsData from '../../../data/system/tags.json';
@@ -71,6 +73,7 @@ const { Title } = Typography;
 const TAB_CONFIGS = [
   { key: 'flashcard', label: 'Từ vựng', tags: tagsData },
   { key: 'quiz', label: 'Ngữ pháp', tags: tagsData },
+  { key: 'exam', label: 'Đề thi', tags: tagsData },
   { key: 'reading', label: 'Đọc hiểu', tags: readingTagsData },
   { key: 'phonetic', label: 'Phát âm', tags: tagsData },
   { key: 'repair', label: 'Sửa lỗi', tags: null },
@@ -145,6 +148,17 @@ const DataManager = () => {
             fetchByTagFn={getQuizzesByTag}
             saveFn={saveQuizSet}
             deleteFn={deleteQuizSet}
+            externalTag={selectedTag}
+            externalSort={sortBy}
+          />
+        );
+      case 'exam':
+        return (
+          <ExamManager
+            icon={<ClipboardCheck color="#d97706" size={24} />}
+            color="gold"
+            uploadText="Import Đề thi / Exams (JSON)"
+            uploadColor="#d97706"
             externalTag={selectedTag}
             externalSort={sortBy}
           />

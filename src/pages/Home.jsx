@@ -14,6 +14,7 @@ import {
   Puzzle,
   FileText,
   BookMarked,
+  ClipboardCheck,
 } from 'lucide-react';
 import HallOfFame from '../components/HallOfFame';
 import RecentPracticeRecords from '../components/RecentPracticeRecords';
@@ -108,6 +109,26 @@ const Home = () => {
                   <FileQuestion size={48} color="#52c41a" style={{ marginBottom: 16 }} />
                   <Title level={3} style={{ color: '#52c41a', margin: 0 }}>
                     Bài tập
+                  </Title>
+                </Card>
+              </Link>
+            </Col>
+
+            <Col xs={24} sm={12} md={8}>
+              <Link to="/exams" style={{ textDecoration: 'none' }}>
+                <Card
+                  hoverable
+                  style={{
+                    textAlign: 'center',
+                    height: '100%',
+                    borderRadius: 16,
+                    border: '2px solid #faad14',
+                    boxShadow: '0 4px 12px rgba(250,173,20,0.15)',
+                  }}
+                >
+                  <ClipboardCheck size={48} color="#d97706" style={{ marginBottom: 16 }} />
+                  <Title level={3} style={{ color: '#d97706', margin: 0 }}>
+                    Thi
                   </Title>
                 </Card>
               </Link>
