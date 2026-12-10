@@ -273,7 +273,9 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
               }`}
             >
               <ListChecks size={17} className="text-indigo-500 shrink-0" />
-              <span>{block.title}</span>
+              <span>
+                <InlineFormattedText content={block.title} isLightMode={isLightMode} />
+              </span>
             </div>
           )}
           <ul className="space-y-2.5 m-0 p-0 list-none">
@@ -334,7 +336,9 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
               }`}
             >
               <Table2 size={15} className="shrink-0" />
-              <span>{block.title}</span>
+              <span>
+                <InlineFormattedText content={block.title} isLightMode={isLightMode} />
+              </span>
             </div>
           )}
           <div className="overflow-x-auto">
@@ -515,7 +519,9 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
               }`}
             >
               <LayoutGrid size={17} className="text-indigo-500 shrink-0" />
-              <span>{block.title}</span>
+              <span>
+                <InlineFormattedText content={block.title} isLightMode={isLightMode} />
+              </span>
             </div>
           )}
           <div className={`grid ${gridClass} gap-3.5`}>
@@ -543,7 +549,11 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
                             isLightMode ? 'text-slate-900' : 'text-white'
                           }`}
                         >
-                          {card.title}
+                          <InlineFormattedText
+                            content={card.title}
+                            isLightMode={isLightMode}
+                            tone={card.tone || 'indigo'}
+                          />
                         </span>
                       )}
                     </div>
