@@ -8,6 +8,7 @@ import {
   Quote,
   ListChecks,
   Table2,
+  LayoutGrid,
 } from 'lucide-react';
 import { parseHighlightMarkup } from '@/features/practice/quizzes/utils/learnUtils';
 
@@ -31,6 +32,49 @@ const TONE_BADGE_CLASSES = {
   sky: {
     light: 'bg-sky-100 text-sky-800 border-sky-200',
     dark: 'bg-sky-500/20 text-sky-200 border-sky-400/40',
+  },
+};
+
+const CARD_TONE_STYLES = {
+  indigo: {
+    light: 'bg-indigo-50/70 border-indigo-200 text-slate-800',
+    dark: 'bg-indigo-950/35 border-indigo-500/40 text-slate-100',
+    badge: 'bg-indigo-600 text-white',
+    dot: 'bg-indigo-500',
+    exampleLight: 'bg-white/90 border-indigo-200/80',
+    exampleDark: 'bg-[#08122b] border-indigo-800/60',
+  },
+  emerald: {
+    light: 'bg-emerald-50/70 border-emerald-200 text-slate-800',
+    dark: 'bg-emerald-950/35 border-emerald-500/40 text-slate-100',
+    badge: 'bg-emerald-600 text-white',
+    dot: 'bg-emerald-500',
+    exampleLight: 'bg-white/90 border-emerald-200/80',
+    exampleDark: 'bg-[#08122b] border-emerald-800/60',
+  },
+  amber: {
+    light: 'bg-amber-50/80 border-amber-200 text-slate-800',
+    dark: 'bg-amber-950/35 border-amber-500/40 text-slate-100',
+    badge: 'bg-amber-500 text-white',
+    dot: 'bg-amber-500',
+    exampleLight: 'bg-white/90 border-amber-200/80',
+    exampleDark: 'bg-[#08122b] border-amber-800/60',
+  },
+  rose: {
+    light: 'bg-rose-50/70 border-rose-200 text-slate-800',
+    dark: 'bg-rose-950/35 border-rose-500/40 text-slate-100',
+    badge: 'bg-rose-600 text-white',
+    dot: 'bg-rose-500',
+    exampleLight: 'bg-white/90 border-rose-200/80',
+    exampleDark: 'bg-[#08122b] border-rose-800/60',
+  },
+  sky: {
+    light: 'bg-sky-50/70 border-sky-200 text-slate-800',
+    dark: 'bg-sky-950/35 border-sky-500/40 text-slate-100',
+    badge: 'bg-sky-600 text-white',
+    dot: 'bg-sky-500',
+    exampleLight: 'bg-white/90 border-sky-200/80',
+    exampleDark: 'bg-[#08122b] border-sky-800/60',
   },
 };
 
@@ -447,6 +491,116 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
                 )}
               </div>
             ))}
+          </div>
+        </div>
+      );
+    }
+
+    case 'cards': {
+      const items = Array.isArray(block.items) ? block.items : [];
+      const cols = block.columns || (items.length === 2 ? 2 : items.length >= 3 ? 3 : 1);
+      const gridClass =
+        cols === 3
+          ? 'grid-cols-1 md:grid-cols-3'
+          : cols === 2
+          ? 'grid-cols-1 sm:grid-cols-2'
+          : 'grid-cols-1';
+
+      return (
+        <div className="flex flex-col gap-3">
+          {block.title && (
+            <div
+              className={`flex items-center gap-2 font-bold text-sm sm:text-base ${
+                isLightMode ? 'text-slate-900' : 'text-white'
+              }`}
+            >
+              <LayoutGrid size={17} className="text-indigo-500 shrink-0" />
+              <span>{block.title}</span>
+            </div>
+          )}
+          <div className={`grid ${gridClass} gap-3.5`}>
+            {items.map((card, idx) => {
+              const tStyle = CARD_TONE_STYLES[card.tone] || CARD_TONE_STYLES.indigo;
+              return (
+                <div
+                  key={idx}
+                  className={`rounded-xl border p-4 flex flex-col justify-between gap-3 shadow-2xs ${
+                    isLightMode ? tStyle.light : tStyle.dark
+                  }`}
+                >
+                  <div className="flex flex-col gap-2.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {card.badge && (
+                        <span
+                          className={`px-2.5 py-0.5 rounded-lg text-xs sm:text-sm font-extrabold tracking-wide shadow-2xs ${tStyle.badge}`}
+                        >
+                          {card.badge}
+                        </span>
+                      )}
+                      {card.title && (
+                        <span
+                          className={`font-extrabold text-sm sm:text-base ${
+                            isLightMode ? 'text-slate-900' : 'text-white'
+                          }`}
+                        >
+                          {card.title}
+                        </span>
+                      )}
+                    </div>
+
+                    {card.subtitle && (
+                      <div
+                        className={`text-xs sm:text-sm ${
+                          isLightMode ? 'text-slate-600' : 'text-slate-300'
+                        }`}
+                      >
+                        <InlineFormattedText
+                          content={card.subtitle}
+                          isLightMode={isLightMode}
+                          tone={card.tone || 'indigo'}
+                        />
+                      </div>
+                    )}
+
+                    {Array.isArray(card.points) && card.points.length > 0 && (
+                      <ul className="space-y-1.5 m-0 p-0 list-none">
+                        {card.points.map((pt, pIdx) => (
+                          <li
+                            key={pIdx}
+                            className="flex items-start gap-2 text-xs sm:text-sm leading-relaxed"
+                          >
+                            <span
+                              className={`mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 ${tStyle.dot}`}
+                            />
+                            <span className="flex-1">
+                              <InlineFormattedText
+                                content={String(pt)}
+                                isLightMode={isLightMode}
+                                tone={card.tone || 'indigo'}
+                              />
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+
+                  {card.example && (
+                    <div
+                      className={`mt-1 px-3 py-2 rounded-lg border text-xs sm:text-sm font-semibold leading-relaxed ${
+                        isLightMode ? tStyle.exampleLight : tStyle.exampleDark
+                      }`}
+                    >
+                      <InlineFormattedText
+                        content={card.example}
+                        isLightMode={isLightMode}
+                        tone={card.tone || 'indigo'}
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       );

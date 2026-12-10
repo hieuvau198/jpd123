@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import {
   BookOpen,
+  ArrowLeft,
   ArrowRight,
   CheckCircle2,
   Lock,
@@ -40,6 +41,8 @@ const LearnStageRunner = ({
   const [stageIdx, setStageIdx] = useState(initialStageIndex);
   // phase: 'theory' | 'questions' | 'stage_result' | 'completed'
   const [phase, setPhase] = useState('theory');
+  const [theoryPageIdx, setTheoryPageIdx] = useState(0);
+  const [peekPageIdx, setPeekPageIdx] = useState(0);
   const [questionIdx, setQuestionIdx] = useState(0);
   const [currentAnswer, setCurrentAnswer] = useState(null);
   const [checked, setChecked] = useState(false);
@@ -49,6 +52,22 @@ const LearnStageRunner = ({
   const [showTheoryPeek, setShowTheoryPeek] = useState(false);
 
   const currentStage = stages[stageIdx];
+  const theoryPages = useMemo(() => {
+    if (!currentStage) return [];
+    if (Array.isArray(currentStage.theory_pages) && currentStage.theory_pages.length > 0) {
+      return currentStage.theory_pages;
+    }
+    if (Array.isArray(currentStage.theory_blocks) && currentStage.theory_blocks.length > 0) {
+      return [{ id: 'default', blocks: currentStage.theory_blocks }];
+    }
+    return [];
+  }, [currentStage]);
+
+  const activeTheoryPage = theoryPages[theoryPageIdx] || theoryPages[0] || null;
+  const activePeekPage = theoryPages[peekPageIdx] || theoryPages[0] || null;
+  const hasMultipleTheoryPages = theoryPages.length > 1;
+  const isLastTheoryPage = theoryPages.length === 0 || theoryPageIdx >= theoryPages.length - 1;
+
   const questions = currentStage?.questions || [];
   const currentQuestion = questions[questionIdx];
   const passThreshold = currentStage?.pass_threshold ?? 80;
@@ -68,6 +87,8 @@ const LearnStageRunner = ({
   const enterStage = (idx, nextPhase = 'theory') => {
     setStageIdx(idx);
     setPhase(nextPhase);
+    setTheoryPageIdx(0);
+    setPeekPageIdx(0);
     setQuestionIdx(0);
     setCurrentAnswer(null);
     setChecked(false);
@@ -313,21 +334,112 @@ const LearnStageRunner = ({
             )}
           </div>
 
+          {/* Multi-page theory stepper (shown only when stage has > 1 theory page) */}
+          {hasMultipleTheoryPages && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {theoryPages.map((pg, pIdx) => {
+                  const isActive = pIdx === theoryPageIdx;
+                  const isVisited = pIdx < theoryPageIdx;
+                  return (
+                    <button
+                      key={pg.id || pIdx}
+                      type="button"
+                      onClick={() => setTheoryPageIdx(pIdx)}
+                      className={`px-3 py-1 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+                        isActive
+                          ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                          : isVisited
+                          ? isLightMode
+                            ? 'bg-emerald-50 border-emerald-300 text-emerald-700 hover:bg-emerald-100'
+                            : 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
+                          : isLightMode
+                          ? 'bg-slate-50 border-slate-200 text-slate-600 hover:border-indigo-300'
+                          : 'bg-slate-900 border-slate-700 text-slate-400 hover:border-slate-500'
+                      }`}
+                    >
+                      Trang {pIdx + 1}
+                    </button>
+                  );
+                })}
+              </div>
+              <span
+                className={`text-xs font-semibold ${
+                  isLightMode ? 'text-slate-500' : 'text-slate-400'
+                }`}
+              >
+                Lý thuyết {theoryPageIdx + 1} / {theoryPages.length}
+              </span>
+            </div>
+          )}
+
+          {/* Optional page title / subtitle */}
+          {activeTheoryPage && (activeTheoryPage.title || activeTheoryPage.subtitle) && (
+            <div className="flex flex-col gap-1">
+              {activeTheoryPage.title && (
+                <h3
+                  className={`text-base sm:text-lg font-extrabold m-0 ${
+                    isLightMode ? 'text-indigo-700' : 'text-cyan-300'
+                  }`}
+                >
+                  {activeTheoryPage.title}
+                </h3>
+              )}
+              {activeTheoryPage.subtitle && (
+                <p
+                  className={`text-xs sm:text-sm m-0 ${
+                    isLightMode ? 'text-slate-500' : 'text-slate-400'
+                  }`}
+                >
+                  {activeTheoryPage.subtitle}
+                </p>
+              )}
+            </div>
+          )}
+
           <div className="flex flex-col gap-4">
-            {(currentStage.theory_blocks || []).map((block, bIdx) => (
+            {(activeTheoryPage?.blocks || []).map((block, bIdx) => (
               <TheoryBlockRenderer key={bIdx} block={block} isLightMode={isLightMode} />
             ))}
           </div>
 
-          <div className="pt-4 border-t border-slate-200/70 dark:border-slate-800 flex justify-end">
-            <button
-              type="button"
-              onClick={handleStartStageQuestions}
-              className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 text-white font-extrabold text-base shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer border-none"
-            >
-              <span>Bắt đầu câu hỏi Trạm {stageIdx + 1} ({questions.length} câu)</span>
-              <ArrowRight size={18} />
-            </button>
+          <div className="pt-4 border-t border-slate-200/70 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              {hasMultipleTheoryPages && theoryPageIdx > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setTheoryPageIdx((prev) => Math.max(0, prev - 1))}
+                  className={`px-5 py-3 rounded-xl border font-bold text-sm sm:text-base flex items-center gap-2 cursor-pointer transition-all ${
+                    isLightMode
+                      ? 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+                      : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-slate-500'
+                  }`}
+                >
+                  <ArrowLeft size={17} />
+                  <span>Trang trước</span>
+                </button>
+              )}
+            </div>
+
+            {!isLastTheoryPage ? (
+              <button
+                type="button"
+                onClick={() => setTheoryPageIdx((prev) => Math.min(theoryPages.length - 1, prev + 1))}
+                className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-base shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer border-none"
+              >
+                <span>Kế tiếp ({theoryPageIdx + 2}/{theoryPages.length})</span>
+                <ArrowRight size={18} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleStartStageQuestions}
+                className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 text-white font-extrabold text-base shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer border-none"
+              >
+                <span>Bắt đầu câu hỏi Trạm {stageIdx + 1} ({questions.length} câu)</span>
+                <ArrowRight size={18} />
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -348,7 +460,7 @@ const LearnStageRunner = ({
                 {currentStage.title}
               </div>
 
-              {(currentStage.theory_blocks || []).length > 0 && (
+              {theoryPages.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setShowTheoryPeek((prev) => !prev)}
@@ -377,7 +489,7 @@ const LearnStageRunner = ({
           </div>
 
           {/* Collapsible Theory Peek */}
-          {showTheoryPeek && (
+          {showTheoryPeek && theoryPages.length > 0 && (
             <div
               className={`rounded-2xl border p-5 flex flex-col gap-3 ${
                 isLightMode
@@ -385,10 +497,37 @@ const LearnStageRunner = ({
                   : 'bg-[#0b153c] border-indigo-700/50'
               }`}
             >
-              <div className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-cyan-300">
-                Lý thuyết cần nhớ — Trạm {stageIdx + 1}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-cyan-300">
+                  Lý thuyết cần nhớ — Trạm {stageIdx + 1}
+                </div>
+                {hasMultipleTheoryPages && (
+                  <div className="flex items-center gap-1.5">
+                    {theoryPages.map((pg, pIdx) => (
+                      <button
+                        key={pg.id || pIdx}
+                        type="button"
+                        onClick={() => setPeekPageIdx(pIdx)}
+                        className={`px-2.5 py-1 rounded-md text-xs font-bold border cursor-pointer transition-all ${
+                          peekPageIdx === pIdx
+                            ? 'bg-indigo-600 border-indigo-600 text-white'
+                            : isLightMode
+                            ? 'bg-white border-slate-200 text-slate-600 hover:border-indigo-300'
+                            : 'bg-slate-900 border-slate-700 text-slate-300'
+                        }`}
+                      >
+                        Trang {pIdx + 1}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
-              {(currentStage.theory_blocks || []).map((block, bIdx) => (
+              {activePeekPage?.title && (
+                <div className="text-sm font-bold text-indigo-700 dark:text-cyan-200">
+                  {activePeekPage.title}
+                </div>
+              )}
+              {(activePeekPage?.blocks || []).map((block, bIdx) => (
                 <TheoryBlockRenderer key={bIdx} block={block} isLightMode={isLightMode} />
               ))}
             </div>
