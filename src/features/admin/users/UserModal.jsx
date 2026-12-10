@@ -84,7 +84,6 @@ const UserModal = ({ open, onCancel, onSubmit, user = null, groups = [], subject
                 ? 'Để trống để tự tạo (theo SĐT hoặc lớp+tên)'
                 : 'khanhbang'
             }
-            disabled={isEditing}
           />
         </Form.Item>
 

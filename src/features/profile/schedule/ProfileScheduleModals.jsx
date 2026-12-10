@@ -209,7 +209,7 @@ const ProfileScheduleModals = ({
         emptySlotModal ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <UserPlus size={18} color="#1677ff" />
-            <span>Đăng ký slot trống</span>
+            <span>{emptySlotModal.isOccupied ? 'Đăng ký khung giờ học' : 'Đăng ký slot trống'}</span>
             <Tag color="blue">{emptySlotModal.timeRange}</Tag>
           </div>
         ) : null

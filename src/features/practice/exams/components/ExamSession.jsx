@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Button, Drawer, Badge } from 'antd';
+import { Button, Drawer, Badge, Modal } from 'antd';
 import {
   Clock,
   Send,
@@ -24,6 +24,11 @@ import ReadingSectionView from './questions/ReadingSectionView';
 import ExamHeaderBar from './ExamHeaderBar';
 import ExamQuestionNavigator from './ExamQuestionNavigator';
 import ExamActionModals from './ExamActionModals';
+import {
+  useStudyingExitGuard,
+  requestFullscreenSafe,
+  exitFullscreenSafe,
+} from '@/features/practice/flashcards/components/studying/useStudyingExitGuard';
 
 const SECTION_TYPE_LABELS = {
   multiple_choice: 'Trắc nghiệm',
@@ -63,6 +68,25 @@ const ExamSession = ({ data, onHome }) => {
   const [reviewFilter, setReviewFilter] = useState('all');
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const timeoutTriggeredRef = useRef(false);
+
+  const {
+    isFullscreen,
+    exitModalOpen,
+    handleBack,
+    confirmExit,
+    handleContinue,
+    toggleFullscreen,
+  } = useStudyingExitGuard({
+    isGuardEnabled: !submitted,
+    onBack: onHome,
+  });
+
+  useEffect(() => {
+    requestFullscreenSafe();
+    return () => {
+      exitFullscreenSafe();
+    };
+  }, []);
 
   const flatQuestions = useMemo(() => flattenExamQuestions(data), [data]);
   const totalQuestions = flatQuestions.length;
@@ -232,8 +256,10 @@ const ExamSession = ({ data, onHome }) => {
         formatTimer={formatTimer}
         activeSectionFilter={activeSectionFilter}
         onSelectSectionFilter={setActiveSectionFilter}
-        onHome={onHome}
+        onHome={handleBack}
         onToggleTheme={toggleTheme}
+        isFullscreen={isFullscreen}
+        onToggleFullscreen={toggleFullscreen}
         onRequestSubmit={() => setShowSubmitConfirm(true)}
         onOpenResult={() => setShowResultModal(true)}
         onReset={handleReset}
@@ -479,9 +505,28 @@ const ExamSession = ({ data, onHome }) => {
         showResultModal={showResultModal}
         onCloseResultModal={() => setShowResultModal(false)}
         onSubmit={executeSubmit}
-        onHome={onHome}
+        onHome={confirmExit}
         onReset={handleReset}
       />
+
+      <Modal
+        open={exitModalOpen}
+        title="Thoát chế độ Thi?"
+        onCancel={handleContinue}
+        centered
+        footer={[
+          <Button key="exit" danger onClick={confirmExit}>
+            Thoát bài thi
+          </Button>,
+          <Button key="continue" type="primary" onClick={handleContinue}>
+            Tiếp tục làm bài
+          </Button>,
+        ]}
+      >
+        <p className="text-slate-600 mb-0">
+          Nếu thoát bây giờ, bài làm hiện tại của bạn sẽ không được lưu.
+        </p>
+      </Modal>
     </div>
   );
 };

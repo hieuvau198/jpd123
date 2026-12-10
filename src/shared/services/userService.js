@@ -182,6 +182,23 @@ export const updateUser = async (id, userData) => {
     const userRef = doc(db, COLLECTION_NAME, id);
 
     const normalizedFields = { ...userFields };
+    if (normalizedFields.username !== undefined) {
+      const trimmedUsername = String(normalizedFields.username).trim();
+      if (!trimmedUsername) {
+        throw new Error('Username không được để trống');
+      }
+      const allUsersSnap = await getDocs(collection(db, COLLECTION_NAME));
+      const lowerNew = trimmedUsername.toLowerCase();
+      const duplicate = allUsersSnap.docs.find((d) => {
+        if (d.id === id) return false;
+        const uname = d.data()?.username;
+        return uname && String(uname).trim().toLowerCase() === lowerNew;
+      });
+      if (duplicate) {
+        throw new Error(`Username "${trimmedUsername}" đã tồn tại`);
+      }
+      normalizedFields.username = trimmedUsername;
+    }
     if (normalizedFields.role === 'Student' || (normalizedFields.role === undefined && (
       normalizedFields.phone !== undefined ||
       normalizedFields.parentPhone !== undefined ||

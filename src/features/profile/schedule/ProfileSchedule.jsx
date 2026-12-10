@@ -186,12 +186,16 @@ const ProfileSchedule = ({ user }) => {
         studentId: currentStudentId,
         studentName: user?.name || user?.username || currentStudentId,
         classId: emptySlotClassId || '',
-        className: selectedClass?.name || 'Slot trống',
+        className: selectedClass?.name || (emptySlotModal.isOccupied ? 'Đăng ký tự do' : 'Slot trống'),
         defaultSlotId: emptySlotModal.defaultSlotId,
         date: emptySlotModal.date,
         note: emptySlotNote,
       });
-      message.success('Đã gửi yêu cầu đăng ký slot trống!');
+      message.success(
+        emptySlotModal.isOccupied
+          ? 'Đã gửi yêu cầu đăng ký khung giờ học!'
+          : 'Đã gửi yêu cầu đăng ký slot trống!'
+      );
       setMyRequests((await getSlotRequestsByStudent(currentStudentId)) || []);
       setEmptySlotModal(null);
       setEmptySlotNote('');

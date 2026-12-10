@@ -31,6 +31,19 @@ const CenterPublicScheduleTab = ({
   const { dayObj, dayLabel, dateStr, dayItems } = selectedPublicDay;
   const isToday = dateStr === todayStr;
 
+  const slotKeysWithMyClass = React.useMemo(() => {
+    const set = new Set();
+    dayItems.forEach((item) => {
+      if (item.itemType === 'empty') return;
+      const isMember = (classesMap[item.classId]?.studentIds || []).includes(currentStudentId);
+      const isAttending = (item.attendees || []).some((a) => a.studentId === currentStudentId);
+      if (isMember || isAttending) {
+        set.add(`${item.date}__${item.defaultSlotId}`);
+      }
+    });
+    return set;
+  }, [dayItems, classesMap, currentStudentId]);
+
   return (
     <>
       <div
@@ -242,11 +255,15 @@ const CenterPublicScheduleTab = ({
                 }
 
                 const sess = item;
+                const slotKey = `${sess.date}__${sess.defaultSlotId}`;
                 const isEnrolled = sess.attendees.some((a) => a.studentId === currentStudentId);
                 const isClassMember = (classesMap[sess.classId]?.studentIds || []).includes(
                   currentStudentId
                 );
+                const hasMyClassInSlot = slotKeysWithMyClass.has(slotKey);
                 const pendingReq = myPendingRequestsMap[sess.key];
+                const pendingSlotReq = !hasMyClassInSlot ? myPendingSlotRequestsBySlotKey[slotKey] : null;
+                const activePendingReq = pendingReq || pendingSlotReq;
                 const isActionLoading = requestActionKey === sess.key;
 
                 return (
@@ -256,9 +273,9 @@ const CenterPublicScheduleTab = ({
                     style={{
                       padding: '10px 12px',
                       borderRadius: 8,
-                      background: isEnrolled ? '#f6ffed' : pendingReq ? '#e6f4ff' : '#fafafa',
+                      background: isEnrolled ? '#f6ffed' : activePendingReq ? '#e6f4ff' : '#fafafa',
                       border: `1px solid ${
-                        isEnrolled ? '#b7eb8f' : pendingReq ? '#91caff' : '#e8e8e8'
+                        isEnrolled ? '#b7eb8f' : activePendingReq ? '#91caff' : '#e8e8e8'
                       }`,
                       display: 'flex',
                       justifyContent: 'space-between',
@@ -320,7 +337,7 @@ const CenterPublicScheduleTab = ({
                         <Tag color="success" style={{ margin: 0 }}>
                           Đã có lịch
                         </Tag>
-                      ) : pendingReq ? (
+                      ) : activePendingReq ? (
                         <>
                           <Tag color="processing" style={{ margin: 0 }}>
                             Đang chờ duyệt
@@ -330,7 +347,7 @@ const CenterPublicScheduleTab = ({
                             danger
                             icon={<XCircle size={12} />}
                             loading={isActionLoading}
-                            onClick={() => onCancelRequest(pendingReq.id, sess.key)}
+                            onClick={() => onCancelRequest(activePendingReq.id, sess.key)}
                           >
                             Hủy
                           </Button>
@@ -344,6 +361,29 @@ const CenterPublicScheduleTab = ({
                           onClick={() => onRegisterSession(sess)}
                         >
                           Đăng ký học
+                        </Button>
+                      ) : !hasMyClassInSlot ? (
+                        <Button
+                          size="small"
+                          type="primary"
+                          ghost
+                          icon={<UserPlus size={12} />}
+                          loading={isActionLoading}
+                          onClick={() =>
+                            onOpenEmptySlotModal(
+                              {
+                                key: sess.key,
+                                slotKey,
+                                date: sess.date,
+                                defaultSlotId: sess.defaultSlotId,
+                                timeRange: sess.timeRange,
+                                isOccupied: true,
+                              },
+                              dayLabel
+                            )
+                          }
+                        >
+                          Đăng ký slot
                         </Button>
                       ) : (
                         <Tooltip title="Chỉ học sinh thuộc lớp này mới được đăng ký">

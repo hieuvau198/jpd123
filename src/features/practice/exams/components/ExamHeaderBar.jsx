@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button } from 'antd';
-import { ArrowLeft, Clock, Send, Sun, Moon, Trophy, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Clock, Send, Sun, Moon, Trophy, RotateCcw, Maximize2, Minimize2 } from 'lucide-react';
 import { isQuestionAnswered } from './examUtils';
 
 const ExamHeaderBar = ({
@@ -23,6 +23,8 @@ const ExamHeaderBar = ({
   onSelectSectionFilter,
   onHome,
   onToggleTheme,
+  isFullscreen,
+  onToggleFullscreen,
   onRequestSubmit,
   onOpenResult,
   onReset,
@@ -86,6 +88,20 @@ const ExamHeaderBar = ({
               : formatTimer(elapsedSeconds)}
           </span>
         </div>
+
+        <button
+          type="button"
+          onClick={onToggleFullscreen}
+          title={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+          aria-label={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+          className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-all cursor-pointer ${
+            isLightMode
+              ? 'bg-slate-50 border-slate-300 text-slate-700 hover:bg-slate-100'
+              : 'bg-[#0c1236] border-cyan-500/40 text-cyan-300 hover:border-cyan-400'
+          }`}
+        >
+          {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+        </button>
 
         <button
           type="button"

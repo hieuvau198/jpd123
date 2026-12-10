@@ -602,7 +602,7 @@ const LearnQuestionCard = ({
             }`}
           >
             <span className="font-bold mr-1.5">Nghĩa gợi ý:</span>
-            {question.prompt}
+            <InlineFormattedText content={question.prompt} isLightMode={isLightMode} />
           </div>
         )}
 
@@ -801,7 +801,7 @@ const LearnQuestionCard = ({
             isLightMode ? 'text-indigo-700' : 'text-cyan-300'
           }`}
         >
-          {question.instruction}
+          <InlineFormattedText content={question.instruction} isLightMode={isLightMode} />
         </div>
       )}
 
@@ -817,7 +817,7 @@ const LearnQuestionCard = ({
           <Lightbulb size={16} className="text-amber-500 shrink-0 mt-0.5" />
           <div>
             <strong className="mr-1">Gợi ý:</strong>
-            {question.hint}
+            <InlineFormattedText content={question.hint} isLightMode={isLightMode} />
           </div>
         </div>
       )}

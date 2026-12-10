@@ -1,6 +1,12 @@
-import React, { useState } from 'react';
-import { ArrowLeft, BookOpen, Dumbbell, Sun, Moon } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Button, Modal } from 'antd';
+import { ArrowLeft, BookOpen, Dumbbell, Sun, Moon, Maximize2, Minimize2 } from 'lucide-react';
 import { detectQuizModes } from '@/features/practice/quizzes/services/quizService';
+import {
+  useStudyingExitGuard,
+  requestFullscreenSafe,
+  exitFullscreenSafe,
+} from '@/features/practice/flashcards/components/studying/useStudyingExitGuard';
 import LearnModeView from './learn/LearnModeView';
 import PracticeModePlaceholder from './practice/PracticeModePlaceholder';
 
@@ -12,6 +18,25 @@ const ExerciseSession = ({ data, onHome }) => {
     const saved = localStorage.getItem('exercise_theme');
     return saved !== 'dark';
   });
+
+  const {
+    isFullscreen,
+    exitModalOpen,
+    handleBack,
+    confirmExit,
+    handleContinue,
+    toggleFullscreen,
+  } = useStudyingExitGuard({
+    isGuardEnabled: true,
+    onBack: onHome,
+  });
+
+  useEffect(() => {
+    requestFullscreenSafe();
+    return () => {
+      exitFullscreenSafe();
+    };
+  }, []);
 
   const toggleTheme = () => {
     setIsLightMode((prev) => {
@@ -40,7 +65,7 @@ const ExerciseSession = ({ data, onHome }) => {
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <button
               type="button"
-              onClick={onHome}
+              onClick={handleBack}
               title="Quay lại danh sách bài tập"
               className={`shrink-0 w-9 h-9 rounded-xl border flex items-center justify-center transition-all cursor-pointer ${
                 isLightMode
@@ -108,6 +133,20 @@ const ExerciseSession = ({ data, onHome }) => {
 
             <button
               type="button"
+              onClick={toggleFullscreen}
+              title={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+              aria-label={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+              className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-all cursor-pointer ${
+                isLightMode
+                  ? 'bg-slate-50 border-slate-300 text-slate-700 hover:bg-slate-100'
+                  : 'bg-slate-900 border-cyan-500/40 text-cyan-300 hover:border-cyan-400'
+              }`}
+            >
+              {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+            </button>
+
+            <button
+              type="button"
               onClick={toggleTheme}
               title={isLightMode ? 'Chuyển sang nền tối' : 'Chuyển sang nền sáng'}
               className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-all cursor-pointer ${
@@ -125,7 +164,7 @@ const ExerciseSession = ({ data, onHome }) => {
       {/* Active Mode Content */}
       <div className="w-full">
         {activeMode === 'learn' ? (
-          <LearnModeView data={data} onHome={onHome} isLightMode={isLightMode} />
+          <LearnModeView data={data} onHome={handleBack} isLightMode={isLightMode} />
         ) : (
           <PracticeModePlaceholder
             hasLearn={hasLearn}
@@ -135,6 +174,25 @@ const ExerciseSession = ({ data, onHome }) => {
           />
         )}
       </div>
+
+      <Modal
+        open={exitModalOpen}
+        title="Thoát chế độ Bài tập?"
+        onCancel={handleContinue}
+        centered
+        footer={[
+          <Button key="exit" danger onClick={confirmExit}>
+            Thoát bài tập
+          </Button>,
+          <Button key="continue" type="primary" onClick={handleContinue}>
+            Tiếp tục học
+          </Button>,
+        ]}
+      >
+        <p className="text-slate-600 mb-0">
+          Nếu thoát bây giờ, tiến độ làm bài tập hiện tại có thể không được lưu.
+        </p>
+      </Modal>
     </div>
   );
 };

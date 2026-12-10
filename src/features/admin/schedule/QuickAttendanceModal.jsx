@@ -18,6 +18,9 @@ import {
   Clock,
   CheckCircle2,
   GraduationCap,
+  Save,
+  Trash2,
+  ListChecks,
 } from 'lucide-react';
 import dayjs from 'dayjs';
 import { saveSlotAttendanceBatch } from '@/shared/services/slotService';
@@ -70,6 +73,7 @@ const QuickAttendanceModal = ({
   const [selectedRecordId, setSelectedRecordId] = useState(undefined);
   const [selectedClassId, setSelectedClassId] = useState(undefined);
   const [attendanceStatus, setAttendanceStatus] = useState('present');
+  const [pendingItems, setPendingItems] = useState([]);
   const [submitting, setSubmitting] = useState(false);
 
   const studentList = useMemo(
@@ -130,6 +134,7 @@ const QuickAttendanceModal = ({
       setSelectedRecordId(undefined);
       setSelectedClassId(undefined);
       setAttendanceStatus('present');
+      setPendingItems([]);
     }
   }, [open, slotContext?.dateStr, slotContext?.defaultSlot?.id]);
 
@@ -148,11 +153,29 @@ const QuickAttendanceModal = ({
 
     if (records.length > 0) {
       const firstRec = records[0];
+      const existingPending = pendingItems.find(
+        (item) => item.type === 'update' && item.recordId === firstRec.id
+      );
       setSelectedRecordId(firstRec.id);
-      setAttendanceStatus(firstRec.status === 'pending' ? 'present' : (firstRec.status || 'present'));
+      setAttendanceStatus(
+        existingPending
+          ? existingPending.status
+          : firstRec.status === 'pending'
+          ? 'present'
+          : firstRec.status || 'present'
+      );
       setSelectedClassId(undefined);
     } else {
       setSelectedRecordId(undefined);
+      const existingPending = pendingItems.find(
+        (item) => item.type === 'add' && item.studentId === studentId
+      );
+      if (existingPending) {
+        setSelectedClassId(existingPending.classId);
+        setAttendanceStatus(existingPending.status);
+        return;
+      }
+
       setAttendanceStatus('present');
 
       // Auto-select grade-matching enrolled class if the student already belongs to one
@@ -182,6 +205,13 @@ const QuickAttendanceModal = ({
 
   const handleSelectedRecordChange = (recordId) => {
     setSelectedRecordId(recordId);
+    const existingPending = pendingItems.find(
+      (item) => item.type === 'update' && item.recordId === recordId
+    );
+    if (existingPending) {
+      setAttendanceStatus(existingPending.status);
+      return;
+    }
     const rec = existingRecords.find((r) => r.id === recordId);
     if (rec) {
       setAttendanceStatus(rec.status === 'pending' ? 'present' : (rec.status || 'present'));
@@ -202,71 +232,139 @@ const QuickAttendanceModal = ({
       !(selectedClassObj.studentIds || []).includes(selectedStudent.id)
   );
 
-  const handleConfirmExisting = async () => {
+  const pendingStudentIdSet = useMemo(
+    () => new Set(pendingItems.map((item) => item.studentId)),
+    [pendingItems]
+  );
+
+  const handleStageExisting = () => {
     const targetId = selectedRecordId || existingRecords[0]?.id;
     if (!targetId || !selectedStudent) return;
 
-    setSubmitting(true);
-    try {
-      await saveSlotAttendanceBatch({
-        updates: [{ id: targetId, status: attendanceStatus }],
-      });
-      message.success(
-        `Đã cập nhật điểm danh "${STATUS_LABEL[attendanceStatus]}" cho ${selectedStudent.name || selectedStudent.username}`
-      );
-      if (onRefresh) await onRefresh();
-      resetStudentSelection();
-    } catch {
-      message.error('Không thể cập nhật điểm danh');
-    } finally {
-      setSubmitting(false);
-    }
+    const targetRec = existingRecords.find((r) => r.id === targetId);
+    const itemKey = `update_${targetId}`;
+    const newItem = {
+      key: itemKey,
+      type: 'update',
+      recordId: targetId,
+      studentId: selectedStudent.id,
+      studentName: selectedStudent.name || selectedStudent.username || '',
+      classId: targetRec?.classId || '',
+      className:
+        targetRec?.classId && classesMap[targetRec.classId]
+          ? classesMap[targetRec.classId].name
+          : '',
+      status: attendanceStatus,
+      isNewClass: false,
+    };
+
+    setPendingItems((prev) => {
+      const idx = prev.findIndex((p) => p.key === itemKey);
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = newItem;
+        return next;
+      }
+      return [...prev, newItem];
+    });
+
+    resetStudentSelection();
   };
 
-  const handleConfirmAddAndAttend = async () => {
+  const handleStageAddAndAttend = () => {
     if (!selectedStudent || !slotContext) return;
     if (selectedClassId === undefined) {
       message.warning('Vui lòng chọn lớp học cho buổi này (hoặc chọn Không gắn lớp)');
       return;
     }
 
+    const itemKey = `add_${selectedStudent.id}`;
+    const newItem = {
+      key: itemKey,
+      type: 'add',
+      studentId: selectedStudent.id,
+      studentName: selectedStudent.name || selectedStudent.username || '',
+      classId: selectedClassId || '',
+      className: selectedClassObj ? selectedClassObj.name : '',
+      status: attendanceStatus,
+      isNewClass: isNewClassForStudent,
+    };
+
+    setPendingItems((prev) => {
+      const idx = prev.findIndex((p) => p.key === itemKey);
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = newItem;
+        return next;
+      }
+      return [...prev, newItem];
+    });
+
+    resetStudentSelection();
+  };
+
+  const handleRemovePendingItem = (key) => {
+    setPendingItems((prev) => prev.filter((item) => item.key !== key));
+  };
+
+  const handleSaveAll = async () => {
+    if (!slotContext || pendingItems.length === 0) return;
+
     setSubmitting(true);
     try {
-      // If a new class was selected, automatically enroll this student into that class
-      if (isNewClassForStudent && selectedClassObj) {
+      // Group new class enrollments by classId so multiple students joining the same class don't overwrite each other
+      const classEnrollments = {};
+      pendingItems.forEach((item) => {
+        if (item.type === 'add' && item.isNewClass && item.classId && classesMap[item.classId]) {
+          if (!classEnrollments[item.classId]) {
+            classEnrollments[item.classId] = new Set();
+          }
+          classEnrollments[item.classId].add(item.studentId);
+        }
+      });
+
+      const classEntries = Object.entries(classEnrollments);
+      for (const [classId, newStudentIds] of classEntries) {
+        const clsObj = classesMap[classId];
+        if (!clsObj) continue;
         const mergedIds = [
-          ...new Set([...(selectedClassObj.studentIds || []), selectedStudent.id]),
+          ...new Set([...(clsObj.studentIds || []), ...Array.from(newStudentIds)]),
         ];
         await saveClass({
-          ...selectedClassObj,
+          ...clsObj,
           studentIds: mergedIds,
         });
       }
 
-      await saveSlotAttendanceBatch({
-        additions: [
-          {
-            studentId: selectedStudent.id,
-            studentName: selectedStudent.name || selectedStudent.username || '',
-            defaultSlotId: slotContext.defaultSlot.id,
-            classId: selectedClassId || '',
-            date: slotContext.dateStr,
-            status: attendanceStatus,
-          },
-        ],
-      });
+      const updates = pendingItems
+        .filter((item) => item.type === 'update')
+        .map((item) => ({
+          id: item.recordId,
+          status: item.status,
+        }));
 
-      const stuName = selectedStudent.name || selectedStudent.username;
+      const additions = pendingItems
+        .filter((item) => item.type === 'add')
+        .map((item) => ({
+          studentId: item.studentId,
+          studentName: item.studentName,
+          defaultSlotId: slotContext.defaultSlot.id,
+          classId: item.classId || '',
+          date: slotContext.dateStr,
+          status: item.status,
+        }));
+
+      await saveSlotAttendanceBatch({ updates, additions });
+
       message.success(
-        isNewClassForStudent && selectedClassObj
-          ? `Đã thêm ${stuName} vào lớp "${selectedClassObj.name}", thêm vào slot và điểm danh "${STATUS_LABEL[attendanceStatus]}"!`
-          : `Đã thêm ${stuName} vào slot và điểm danh "${STATUS_LABEL[attendanceStatus]}"!`
+        `Đã lưu điểm danh cho ${pendingItems.length} học sinh!`
       );
 
-      if (onRefresh) await onRefresh();
+      setPendingItems([]);
       resetStudentSelection();
+      if (onRefresh) await onRefresh();
     } catch {
-      message.error('Không thể thêm học sinh và điểm danh');
+      message.error('Không thể lưu danh sách điểm danh');
     } finally {
       setSubmitting(false);
     }
@@ -324,6 +422,16 @@ const QuickAttendanceModal = ({
         <Button key="close" onClick={onClose} disabled={submitting}>
           Đóng
         </Button>,
+        <Button
+          key="save"
+          type="primary"
+          icon={<Save size={15} />}
+          onClick={handleSaveAll}
+          loading={submitting}
+          disabled={pendingItems.length === 0}
+        >
+          Lưu điểm danh{pendingItems.length > 0 ? ` (${pendingItems.length})` : ''}
+        </Button>,
       ]}
       width={600}
       destroyOnHidden
@@ -350,9 +458,10 @@ const QuickAttendanceModal = ({
               const displayName = s.name || s.username || 'Unnamed';
               const gradeLabel = s.grade || 'Chưa rõ khối';
               const inSlot = attendees.some((a) => a.studentId === s.id);
+              const inPending = pendingStudentIdSet.has(s.id);
               return {
                 value: s.id,
-                label: `${displayName} (@${s.username || ''}) — ${gradeLabel}${inSlot ? ' ✓ Đã có trong slot' : ''}`,
+                label: `${displayName} (@${s.username || ''}) — ${gradeLabel}${inSlot ? ' ✓ Đã có trong slot' : ''}${inPending ? ' • Chờ lưu' : ''}`,
                 searchLabel: `${displayName} ${s.username || ''} ${gradeLabel}`,
               };
             })}
@@ -477,10 +586,10 @@ const QuickAttendanceModal = ({
                   <Button
                     type="primary"
                     icon={<UserCheck size={15} />}
-                    onClick={handleConfirmExisting}
-                    loading={submitting}
+                    onClick={handleStageExisting}
+                    disabled={submitting}
                   >
-                    Xác nhận điểm danh
+                    Thêm vào danh sách
                   </Button>
                 </div>
               </div>
@@ -537,15 +646,100 @@ const QuickAttendanceModal = ({
                   <Button
                     type="primary"
                     icon={<UserPlus size={15} />}
-                    onClick={handleConfirmAddAndAttend}
-                    loading={submitting}
-                    disabled={selectedClassId === undefined}
+                    onClick={handleStageAddAndAttend}
+                    disabled={submitting || selectedClassId === undefined}
                   >
-                    Thêm vào slot & Điểm danh
+                    Thêm vào danh sách
                   </Button>
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        {/* Pending Queue (staged students before saving) */}
+        {pendingItems.length > 0 && (
+          <div
+            style={{
+              padding: 12,
+              borderRadius: 10,
+              border: '1px solid #b7eb8f',
+              background: '#f6ffed',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text strong style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#389e0d', fontSize: 13 }}>
+                <ListChecks size={15} />
+                Danh sách chờ lưu ({pendingItems.length})
+              </Text>
+              <Button
+                type="link"
+                size="small"
+                danger
+                onClick={() => setPendingItems([])}
+                disabled={submitting}
+                style={{ padding: 0, height: 'auto' }}
+              >
+                Xóa tất cả
+              </Button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 200, overflowY: 'auto' }}>
+              {pendingItems.map((item) => (
+                <div
+                  key={item.key}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    padding: '6px 10px',
+                    borderRadius: 8,
+                    background: '#fff',
+                    border: '1px solid #d9f7be',
+                  }}
+                >
+                  <div
+                    onClick={() => handleSelectStudent(item.studentId)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      flexWrap: 'wrap',
+                      cursor: 'pointer',
+                      flex: 1,
+                    }}
+                  >
+                    <Text strong style={{ fontSize: 13 }}>
+                      {item.studentName}
+                    </Text>
+                    <Tag color={item.type === 'add' ? 'blue' : 'cyan'} style={{ margin: 0, fontSize: 11 }}>
+                      {item.type === 'add' ? 'Thêm mới' : 'Cập nhật'}
+                    </Tag>
+                    {item.className && (
+                      <Tag color="purple" style={{ margin: 0, fontSize: 11 }}>
+                        {item.className}
+                        {item.isNewClass ? ' (+Vào lớp)' : ''}
+                      </Tag>
+                    )}
+                    <Tag color={STATUS_COLOR[item.status || 'pending']} style={{ margin: 0, fontSize: 11 }}>
+                      {STATUS_LABEL[item.status || 'pending']}
+                    </Tag>
+                  </div>
+                  <Button
+                    type="text"
+                    size="small"
+                    danger
+                    icon={<Trash2 size={14} />}
+                    onClick={() => handleRemovePendingItem(item.key)}
+                    disabled={submitting}
+                  />
+                </div>
+              ))}
+            </div>
           </div>
         )}
 
