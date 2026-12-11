@@ -1,23 +1,8 @@
 [
   {
-    "id": "english-kids",
-    "name": "Kids",
-    "values": ["english-kids", "kids", "Kids"]
-  },
-  {
     "id": "english-core",
     "name": "Core",
     "values": ["english-core", "core", "Core"]
-  },
-  {
-    "id": "english-advance",
-    "name": "Advance",
-    "values": ["english-advance", "advance", "Advance"]
-  },
-  {
-    "id": "english-set",
-    "name": "Set",
-    "values": ["english-set", "set", "Set"]
   },
   {
     "id": "english-4",

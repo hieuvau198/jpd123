@@ -106,7 +106,7 @@ const QuizList = () => {
                 key={item.id}
                 practice={item}
                 userProgress={userHistory[item.id]}
-                onClick={() => navigate(`/quiz/${item.id}${selectedTag ? `?tag=${selectedTag}` : ''}`)}
+                onClick={() => navigate(`/practice/${item.id}${selectedTag ? `?tag=${selectedTag}` : ''}`)}
               />
             ))
           ) : (

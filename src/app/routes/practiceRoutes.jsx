@@ -33,9 +33,9 @@ export const practiceRoutes = (
     <Route path="/flashcards" element={<ProtectedRoute><WordList /></ProtectedRoute>} />
     <Route path="/flashcard/:id" element={<ProtectedRoute><WordDetail /></ProtectedRoute>} />
 
-    {/* Quizzes */}
-    <Route path="/quizzes" element={<ProtectedRoute><QuizList /></ProtectedRoute>} />
-    <Route path="/quiz/:id" element={<ProtectedRoute><QuizDetail /></ProtectedRoute>} />
+    {/* Practice (Quizzes) */}
+    <Route path="/practice" element={<ProtectedRoute><QuizList /></ProtectedRoute>} />
+    <Route path="/practice/:id" element={<ProtectedRoute><QuizDetail /></ProtectedRoute>} />
 
     {/* Exams */}
     <Route path="/exams" element={<ProtectedRoute><ExamList /></ProtectedRoute>} />

@@ -82,7 +82,7 @@ const Home = () => {
             </Col>
 
             <Col xs={24} sm={12} md={8}>
-              <Link to="/quizzes" style={{ textDecoration: 'none' }}>
+              <Link to="/practice" style={{ textDecoration: 'none' }}>
                 <Card
                   hoverable
                   style={{

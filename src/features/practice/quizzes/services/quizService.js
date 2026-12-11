@@ -1,12 +1,14 @@
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '@/shared/services/firebase-config';
 import { createCollectionService } from '@/shared/services/createCollectionService';
+import availableTags from '@/shared/data/tags.json';
 
 const COLLECTION_NAME = 'quizzes';
 
 const service = createCollectionService({
   collectionName: COLLECTION_NAME,
   type: 'quiz',
+  tagsConfig: availableTags,
   label: 'quizzes',
 });
 

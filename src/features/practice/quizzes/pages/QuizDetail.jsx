@@ -29,7 +29,7 @@ const QuizDetail = () => {
   }, [id]);
 
   const handleBackToList = () => {
-    navigate(backTag ? `/quizzes?tag=${backTag}` : '/quizzes');
+    navigate(backTag ? `/practice?tag=${backTag}` : '/practice');
   };
 
   if (loading) {
