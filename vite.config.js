@@ -157,13 +157,32 @@ function safariCssCompatPlugin() {
     name: 'safari-css-compat',
     enforce: 'post',
     transform(code, id) {
-      if (id.split('?')[0].endsWith('.css') && (code.includes('@layer') || code.includes('oklch(') || code.includes('in oklab'))) {
-        return {
-          code: transformCssForSafari(code),
-          map: null,
+      if (
+        !id.split('?')[0].endsWith('.css') ||
+        !(code.includes('@layer') || code.includes('oklch(') || code.includes('in oklab'))
+      ) {
+        return null
+      }
+
+      // In Vite dev mode, vite:css-post wraps CSS inside `const __vite__css = "..."`
+      const viteCssMatch = code.match(/const __vite__css = ("(?:[^"\\]|\\.)*")/)
+      if (viteCssMatch) {
+        try {
+          const rawCss = JSON.parse(viteCssMatch[1])
+          const transformedCss = transformCssForSafari(rawCss)
+          return {
+            code: code.replace(viteCssMatch[1], () => JSON.stringify(transformedCss)),
+            map: null,
+          }
+        } catch {
+          return null
         }
       }
-      return null
+
+      return {
+        code: transformCssForSafari(code),
+        map: null,
+      }
     },
     generateBundle(_, bundle) {
       for (const chunk of Object.values(bundle)) {

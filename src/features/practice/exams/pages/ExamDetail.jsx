@@ -3,15 +3,26 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Result, Button, Spin } from 'antd';
 import ExamSession from '@/features/practice/exams/components/ExamSession';
+import ExamPracticeSession from '@/features/practice/exams/components/ExamPracticeSession';
+import ExamModeSelector from '@/features/practice/exams/components/ExamModeSelector';
 import { getExamById } from '@/features/practice/exams/services/examService';
+import { requestFullscreenSafe } from '@/features/practice/flashcards/components/studying/useStudyingExitGuard';
 
 const ExamDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const tagParam = searchParams.get('tag');
+  const modeParam = searchParams.get('mode');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [mode, setMode] = useState(() =>
+    modeParam === 'real' || modeParam === 'practice' ? modeParam : null
+  );
+
+  useEffect(() => {
+    setMode(modeParam === 'real' || modeParam === 'practice' ? modeParam : null);
+  }, [id, modeParam]);
 
   useEffect(() => {
     const fetchExam = async () => {
@@ -31,6 +42,12 @@ const ExamDetail = () => {
 
   const handleBack = () => {
     navigate(tagParam ? `/exams?tag=${tagParam}` : '/exams');
+  };
+
+  const handleSelectMode = (selectedMode) => {
+    requestFullscreenSafe();
+    setMode(selectedMode);
+    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
   if (loading) {
@@ -54,7 +71,22 @@ const ExamDetail = () => {
     );
   }
 
-  return <ExamSession data={data} onHome={handleBack} />;
+  if (mode === 'real') {
+    return <ExamSession key={`${data.id}-real`} data={data} onHome={handleBack} />;
+  }
+
+  if (mode === 'practice') {
+    return (
+      <ExamPracticeSession
+        key={`${data.id}-practice`}
+        data={data}
+        onHome={handleBack}
+        onSwitchToRealExam={() => handleSelectMode('real')}
+      />
+    );
+  }
+
+  return <ExamModeSelector data={data} onSelectMode={handleSelectMode} onHome={handleBack} />;
 };
 
 export default ExamDetail;

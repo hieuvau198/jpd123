@@ -41,13 +41,18 @@ const ExamQuestionNavigator = ({
         if (secItems.length === 0) return null;
         return (
           <div key={sec.id || sIdx}>
-            <div
-              className={`text-[11px] font-bold uppercase tracking-wider mb-1.5 truncate ${
-                isLightMode ? 'text-slate-500' : 'text-slate-400'
+            <button
+              type="button"
+              onClick={() => onJumpToQuestion(secItems[0])}
+              className={`w-full text-left text-[11px] font-bold uppercase tracking-wider mb-1.5 truncate bg-transparent border-none p-0 cursor-pointer transition-colors ${
+                isLightMode
+                  ? 'text-slate-500 hover:text-indigo-600'
+                  : 'text-slate-400 hover:text-cyan-300'
               }`}
+              title={`Chuyển tới Phần ${sIdx + 1}`}
             >
               P{sIdx + 1}: {sectionTypeLabels[sec.type] || sec.title}
-            </div>
+            </button>
             <div className="grid grid-cols-5 gap-1.5">
               {secItems.map((item) => {
                 const answered = isQuestionAnswered(item.question, item.type, answers[item.qId]);

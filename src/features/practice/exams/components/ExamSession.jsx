@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Button, Drawer, Badge, Modal } from 'antd';
 import {
+  ArrowLeft,
   Clock,
   Send,
   LayoutGrid,
@@ -8,6 +9,10 @@ import {
   XCircle,
   FileCheck2,
   BookOpen,
+  Sun,
+  Moon,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import {
   flattenExamQuestions,
@@ -64,7 +69,6 @@ const ExamSession = ({ data, onHome }) => {
   const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
   const [showTimeoutModal, setShowTimeoutModal] = useState(false);
   const [navDrawerOpen, setNavDrawerOpen] = useState(false);
-  const [activeSectionFilter, setActiveSectionFilter] = useState('all');
   const [reviewFilter, setReviewFilter] = useState('all');
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const timeoutTriggeredRef = useRef(false);
@@ -159,7 +163,6 @@ const ExamSession = ({ data, onHome }) => {
     setShowSubmitConfirm(false);
     setShowTimeoutModal(false);
     setReviewFilter('all');
-    setActiveSectionFilter('all');
     setElapsedSeconds(0);
     timeoutTriggeredRef.current = false;
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -167,16 +170,9 @@ const ExamSession = ({ data, onHome }) => {
 
   const scrollToQuestion = (item) => {
     setNavDrawerOpen(false);
-    const jump = () => {
-      const el = document.getElementById(`exam-q-${item.number}`);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    };
-    if (activeSectionFilter !== 'all' && activeSectionFilter !== item.sectionIndex) {
-      setActiveSectionFilter(item.sectionIndex);
-      setTimeout(jump, 80);
-    } else {
-      jump();
-    }
+    if (!item) return;
+    const el = document.getElementById(`exam-q-${item.number}`);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
   const remainingSeconds =
@@ -212,9 +208,7 @@ const ExamSession = ({ data, onHome }) => {
     }
   };
 
-  const visibleSections = sections
-    .map((sec, idx) => ({ sec, idx }))
-    .filter(({ idx }) => activeSectionFilter === 'all' || activeSectionFilter === idx);
+  const visibleSections = sections.map((sec, idx) => ({ sec, idx }));
 
   const navigatorProps = {
     sections,
@@ -232,40 +226,38 @@ const ExamSession = ({ data, onHome }) => {
     onReset: handleReset,
   };
 
+  const headerBarProps = {
+    title: data?.title,
+    answeredCount,
+    totalQuestions,
+    submitted,
+    gradeResult,
+    isLightMode,
+    totalDurationSeconds,
+    elapsedSeconds,
+    remainingSeconds,
+    isTimeLow,
+    isTimeExpired,
+    formatTimer,
+    onHome: handleBack,
+    onToggleTheme: toggleTheme,
+    isFullscreen,
+    onToggleFullscreen: toggleFullscreen,
+    onRequestSubmit: () => setShowSubmitConfirm(true),
+    onOpenResult: () => setShowResultModal(true),
+    onReset: handleReset,
+  };
+
   return (
     <div
       className={`w-full min-h-screen pb-24 pt-14 transition-colors duration-300 ${
         isLightMode ? 'bg-slate-100 text-slate-800' : 'bg-[#020617] text-slate-100'
       }`}
     >
-      <ExamHeaderBar
-        title={data?.title}
-        sections={sections}
-        questionsBySection={questionsBySection}
-        answers={answers}
-        answeredCount={answeredCount}
-        totalQuestions={totalQuestions}
-        submitted={submitted}
-        gradeResult={gradeResult}
-        isLightMode={isLightMode}
-        totalDurationSeconds={totalDurationSeconds}
-        elapsedSeconds={elapsedSeconds}
-        remainingSeconds={remainingSeconds}
-        isTimeLow={isTimeLow}
-        isTimeExpired={isTimeExpired}
-        formatTimer={formatTimer}
-        activeSectionFilter={activeSectionFilter}
-        onSelectSectionFilter={setActiveSectionFilter}
-        onHome={handleBack}
-        onToggleTheme={toggleTheme}
-        isFullscreen={isFullscreen}
-        onToggleFullscreen={toggleFullscreen}
-        onRequestSubmit={() => setShowSubmitConfirm(true)}
-        onOpenResult={() => setShowResultModal(true)}
-        onReset={handleReset}
-      />
+      <div className="xl:flex xl:items-start">
+        <ExamHeaderBar {...headerBarProps} />
 
-      <div className="max-w-7xl mx-auto px-4 pt-6">
+        <div className="flex-1 min-w-0 max-w-7xl mx-auto px-4 pt-4 xl:pt-6">
         {submitted && gradeResult && (
           <div
             className={`mb-6 p-4 sm:p-5 rounded-2xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 ${
@@ -329,7 +321,7 @@ const ExamSession = ({ data, onHome }) => {
           </div>
         )}
 
-        {!submitted && data?.description && activeSectionFilter === 'all' && (
+        {!submitted && data?.description && (
           <div
             className={`mb-6 p-4 rounded-2xl border text-sm leading-relaxed flex items-start gap-3 ${
               isLightMode
@@ -450,7 +442,7 @@ const ExamSession = ({ data, onHome }) => {
             )}
           </div>
 
-          <aside className="hidden xl:block xl:col-span-3 sticky top-36">
+          <aside className="hidden xl:block xl:col-span-3 sticky top-20">
             <div
               className={`rounded-2xl border p-4 shadow-sm ${
                 isLightMode ? 'bg-white border-slate-200' : 'bg-[#05081f] border-slate-800'
@@ -464,30 +456,95 @@ const ExamSession = ({ data, onHome }) => {
             </div>
           </aside>
         </div>
+        </div>
       </div>
 
       <div className="fixed bottom-5 right-5 z-40 xl:hidden">
-        <Badge count={`${answeredCount}/${totalQuestions}`} color="#4f46e5" offset={[-8, 4]}>
+        <Badge count={`${answeredCount}/${totalQuestions}`} color="#4f46e5" offset={[-6, 4]}>
           <Button
             type="primary"
             size="large"
             icon={<LayoutGrid size={18} />}
             onClick={() => setNavDrawerOpen(true)}
-            className="!h-13 !px-5 !rounded-full !bg-indigo-600 hover:!bg-indigo-500 !border-2 !border-white shadow-2xl font-bold"
+            className="!h-12 !px-4 !rounded-full !bg-indigo-600 hover:!bg-indigo-500 !border-2 !border-white shadow-2xl font-bold"
           >
-            Phiếu câu hỏi
+            Thông tin & Phiếu câu hỏi
           </Button>
         </Badge>
       </div>
 
       <Drawer
-        title="Phiếu câu hỏi"
+        title="Thông tin bài thi & Phiếu câu hỏi"
         placement="right"
-        width={320}
+        width={330}
         open={navDrawerOpen}
         onClose={() => setNavDrawerOpen(false)}
       >
-        <ExamQuestionNavigator {...navigatorProps} />
+        <div className="flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200">
+            <button
+              type="button"
+              onClick={() => {
+                setNavDrawerOpen(false);
+                handleBack();
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 text-xs font-bold cursor-pointer"
+            >
+              <ArrowLeft size={14} />
+              <span>Quay lại</span>
+            </button>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                title={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+                className="w-8 h-8 rounded-lg border border-slate-300 bg-slate-50 text-slate-700 flex items-center justify-center cursor-pointer"
+              >
+                {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+              </button>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                title={isLightMode ? 'Chuyển sang nền tối' : 'Chuyển sang nền sáng'}
+                className="w-8 h-8 rounded-lg border border-amber-300 bg-amber-50 text-amber-700 flex items-center justify-center cursor-pointer"
+              >
+                {isLightMode ? <Moon size={15} /> : <Sun size={15} />}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <div className="font-bold text-sm text-slate-800 leading-snug">
+              {data?.title || 'Đề thi'}
+            </div>
+            <div
+              className={`mt-2 flex items-center justify-between px-3 py-2 rounded-xl border font-mono font-bold text-sm ${
+                submitted
+                  ? 'bg-slate-100 border-slate-300 text-slate-600'
+                  : isTimeExpired
+                  ? 'bg-rose-100 border-rose-400 text-rose-700'
+                  : isTimeLow
+                  ? 'bg-amber-100 border-amber-400 text-amber-800'
+                  : 'bg-indigo-50 border-indigo-200 text-indigo-700'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5 text-xs font-sans font-semibold">
+                <Clock size={14} />
+                {totalDurationSeconds > 0 && !submitted ? 'Thời gian còn lại' : 'Thời gian đã làm'}
+              </span>
+              <span>
+                {submitted
+                  ? formatTimer(elapsedSeconds)
+                  : remainingSeconds !== null
+                  ? formatTimer(remainingSeconds)
+                  : formatTimer(elapsedSeconds)}
+              </span>
+            </div>
+          </div>
+
+          <ExamQuestionNavigator {...navigatorProps} isLightMode={true} />
+        </div>
       </Drawer>
 
       <ExamActionModals

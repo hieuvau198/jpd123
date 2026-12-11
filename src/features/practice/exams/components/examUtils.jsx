@@ -148,6 +148,32 @@ export const renderRichText = (content) => {
   });
 };
 
+export const SECTION_TYPE_LABELS = {
+  multiple_choice: 'Trắc nghiệm',
+  fill_blank: 'Điền từ',
+  find_error: 'Tìm lỗi sai',
+  reading_cloze: 'Đọc điền từ',
+  reading_comprehension: 'Đọc hiểu',
+  sentence_rewrite: 'Viết lại câu',
+  sentence_reorder: 'Sắp xếp câu',
+};
+
+export const formatTimer = (totalSeconds) => {
+  const safe = Math.max(0, totalSeconds);
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+};
+
+export const shuffleArray = (list = []) => {
+  const arr = [...list];
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+};
+
 /**
  * Flatten all gradable questions in an exam with sequential 1-based global numbers.
  */
@@ -168,6 +194,8 @@ export const flattenExamQuestions = (examData) => {
         sectionIndex,
         sectionTitle: section.title || `Phần ${sectionIndex + 1}`,
         sectionType: section.type || effectiveType,
+        section,
+        questionIndexInSection: questionIndex,
         type: effectiveType,
         question,
       });
