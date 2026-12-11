@@ -6,6 +6,7 @@ import { getFlashcardsByTag } from '@/features/practice/flashcards/services/flas
 import { getUserHistory } from '@/shared/services/historyService';
 import PracticeCard from '@/shared/components/practice/PracticeCard';
 import availableTags from '@/shared/data/tags.json';
+import { safeLocalStorageGet } from '@/shared/utils/storageUtils';
 
 const PAGE_SIZE = 10;
 
@@ -52,7 +53,7 @@ const WordList = () => {
   useEffect(() => {
     const fetchHistory = async () => {
       try {
-        const storedUser = JSON.parse(localStorage.getItem('userSession') || '{}');
+        const storedUser = JSON.parse(safeLocalStorageGet('userSession', '{}') || '{}');
         if (storedUser?.id) {
           const historyMap = await getUserHistory(storedUser.id);
           setUserHistory(historyMap || {});
@@ -76,16 +77,27 @@ const WordList = () => {
       }
 
       setLoading(true);
-      const items = await getFlashcardsByTag(selectedTag);
-      if (cancelled) return;
+      try {
+        const items = await getFlashcardsByTag(selectedTag);
+        if (cancelled) return;
 
-      const sortedRes = sortFlashcardsNaturally(items || []);
-      const totalPages = Math.max(1, Math.ceil(sortedRes.length / PAGE_SIZE));
-      const restoredPage = Math.min(lastPageByTag[selectedTag] || 1, totalPages);
+        const sortedRes = sortFlashcardsNaturally(items || []);
+        const totalPages = Math.max(1, Math.ceil(sortedRes.length / PAGE_SIZE));
+        const restoredPage = Math.min(lastPageByTag[selectedTag] || 1, totalPages);
 
-      setData(sortedRes);
-      setCurrentPage(restoredPage);
-      setLoading(false);
+        setData(sortedRes);
+        setCurrentPage(restoredPage);
+      } catch (err) {
+        console.error('Failed to fetch flashcards in WordList:', err);
+        if (!cancelled) {
+          setData([]);
+          setCurrentPage(1);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
     };
 
     fetchWords();
@@ -143,11 +155,12 @@ const WordList = () => {
           {availableTags.map((tag) => (
             <button
               key={tag.id}
+              type="button"
               onClick={() => handleSelectTag(tag.id)}
-              className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all cursor-pointer
+              className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all cursor-pointer border
                 ${selectedTag === tag.id
-                  ? 'bg-yellow-400 text-black shadow-lg scale-105'
-                  : 'bg-white/10 text-white hover:bg-white/20'}`}
+                  ? 'bg-yellow-400 border-yellow-300 text-black shadow-lg scale-105'
+                  : 'bg-white/15 border-white/25 text-white hover:bg-white/25'}`}
             >
               {tag.name}
             </button>
@@ -187,9 +200,10 @@ const WordList = () => {
               {totalPages > 1 && (
                 <div className="flex flex-wrap items-center justify-center gap-2">
                   <button
+                    type="button"
                     onClick={() => handlePageChange(currentPage - 1)}
                     disabled={currentPage === 1}
-                    className="flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium bg-white/10 text-white hover:bg-white/20 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium bg-white/15 border border-white/25 text-white hover:bg-white/25 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
                   >
                     <ChevronLeft size={16} />
                     <span>Trước</span>
@@ -203,11 +217,12 @@ const WordList = () => {
                     ) : (
                       <button
                         key={page}
+                        type="button"
                         onClick={() => handlePageChange(page)}
-                        className={`min-w-9 h-9 px-3 rounded-full text-sm font-medium transition-all cursor-pointer
+                        className={`min-w-9 h-9 px-3 rounded-full text-sm font-medium transition-all cursor-pointer border
                           ${currentPage === page
-                            ? 'bg-yellow-400 text-black font-bold shadow-lg scale-105'
-                            : 'bg-white/10 text-white hover:bg-white/20'}`}
+                            ? 'bg-yellow-400 border-yellow-300 text-black font-bold shadow-lg scale-105'
+                            : 'bg-white/15 border-white/25 text-white hover:bg-white/25'}`}
                       >
                         {page}
                       </button>
@@ -215,9 +230,10 @@ const WordList = () => {
                   )}
 
                   <button
+                    type="button"
                     onClick={() => handlePageChange(currentPage + 1)}
                     disabled={currentPage === totalPages}
-                    className="flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium bg-white/10 text-white hover:bg-white/20 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium bg-white/15 border border-white/25 text-white hover:bg-white/25 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
                   >
                     <span>Sau</span>
                     <ChevronRight size={16} />

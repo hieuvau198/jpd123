@@ -1,9 +1,10 @@
-import React, { lazy } from 'react';
+import React from 'react';
 import { Route } from 'react-router-dom';
 import ProtectedRoute from '@/shared/components/layout/ProtectedRoute';
+import { lazyWithRetry } from '@/shared/utils/lazyWithRetry';
 
-const Profile = lazy(() => import('@/features/profile/pages/Profile'));
-const ProfileSectionPage = lazy(() => import('@/features/profile/pages/ProfileSectionPage'));
+const Profile = lazyWithRetry(() => import('@/features/profile/pages/Profile'));
+const ProfileSectionPage = lazyWithRetry(() => import('@/features/profile/pages/ProfileSectionPage'));
 
 export const profileRoutes = (
   <>

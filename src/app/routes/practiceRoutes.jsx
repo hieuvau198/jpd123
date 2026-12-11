@@ -1,31 +1,32 @@
-import React, { lazy } from 'react';
+import React from 'react';
 import { Route } from 'react-router-dom';
 import ProtectedRoute from '@/shared/components/layout/ProtectedRoute';
+import { lazyWithRetry } from '@/shared/utils/lazyWithRetry';
 
-const WordList = lazy(() => import('@/features/practice/flashcards/pages/WordList'));
-const WordDetail = lazy(() => import('@/features/practice/flashcards/pages/WordDetail'));
-const QuizList = lazy(() => import('@/features/practice/quizzes/pages/QuizList'));
-const QuizDetail = lazy(() => import('@/features/practice/quizzes/pages/QuizDetail'));
-const ExamList = lazy(() => import('@/features/practice/exams/pages/ExamList'));
-const ExamDetail = lazy(() => import('@/features/practice/exams/pages/ExamDetail'));
-const ReadingList = lazy(() => import('@/features/practice/reading/pages/ReadingList'));
-const ReadingDetail = lazy(() => import('@/features/practice/reading/pages/ReadingDetail'));
-const RepairList = lazy(() => import('@/features/practice/repairs/pages/RepairList'));
-const RepairDetail = lazy(() => import('@/features/practice/repairs/pages/RepairDetail'));
-const SpeakList = lazy(() => import('@/features/practice/speaking/pages/SpeakList'));
-const SpeakDetail = lazy(() => import('@/features/practice/speaking/pages/SpeakDetail'));
-const PhoneticList = lazy(() => import('@/features/practice/phonetics/pages/PhoneticList'));
-const PhoneticDetail = lazy(() => import('@/features/practice/phonetics/pages/PhoneticDetail'));
-const DefenseList = lazy(() => import('@/features/practice/defense/pages/DefenseList'));
-const DefenseDetail = lazy(() => import('@/features/practice/defense/pages/DefenseDetail'));
-const ChemQuizList = lazy(() => import('@/features/practice/chemistry/quiz/pages/ChemQuizList'));
-const ChemQuizDetail = lazy(() => import('@/features/practice/chemistry/quiz/pages/ChemQuizDetail'));
-const ChemReactionList = lazy(() => import('@/features/practice/chemistry/reactions/pages/ChemReactionList'));
-const ChemReactionDetail = lazy(() => import('@/features/practice/chemistry/reactions/pages/ChemReactionDetail'));
-const DocumentList = lazy(() => import('@/features/practice/documents/pages/DocumentList'));
-const DocumentDetail = lazy(() => import('@/features/practice/documents/pages/DocumentDetail'));
-const OtherQuizList = lazy(() => import('@/features/practice/other-quizzes/pages/OtherQuizList'));
-const OtherQuizDetail = lazy(() => import('@/features/practice/other-quizzes/pages/OtherQuizDetail'));
+const WordList = lazyWithRetry(() => import('@/features/practice/flashcards/pages/WordList'));
+const WordDetail = lazyWithRetry(() => import('@/features/practice/flashcards/pages/WordDetail'));
+const QuizList = lazyWithRetry(() => import('@/features/practice/quizzes/pages/QuizList'));
+const QuizDetail = lazyWithRetry(() => import('@/features/practice/quizzes/pages/QuizDetail'));
+const ExamList = lazyWithRetry(() => import('@/features/practice/exams/pages/ExamList'));
+const ExamDetail = lazyWithRetry(() => import('@/features/practice/exams/pages/ExamDetail'));
+const ReadingList = lazyWithRetry(() => import('@/features/practice/reading/pages/ReadingList'));
+const ReadingDetail = lazyWithRetry(() => import('@/features/practice/reading/pages/ReadingDetail'));
+const RepairList = lazyWithRetry(() => import('@/features/practice/repairs/pages/RepairList'));
+const RepairDetail = lazyWithRetry(() => import('@/features/practice/repairs/pages/RepairDetail'));
+const SpeakList = lazyWithRetry(() => import('@/features/practice/speaking/pages/SpeakList'));
+const SpeakDetail = lazyWithRetry(() => import('@/features/practice/speaking/pages/SpeakDetail'));
+const PhoneticList = lazyWithRetry(() => import('@/features/practice/phonetics/pages/PhoneticList'));
+const PhoneticDetail = lazyWithRetry(() => import('@/features/practice/phonetics/pages/PhoneticDetail'));
+const DefenseList = lazyWithRetry(() => import('@/features/practice/defense/pages/DefenseList'));
+const DefenseDetail = lazyWithRetry(() => import('@/features/practice/defense/pages/DefenseDetail'));
+const ChemQuizList = lazyWithRetry(() => import('@/features/practice/chemistry/quiz/pages/ChemQuizList'));
+const ChemQuizDetail = lazyWithRetry(() => import('@/features/practice/chemistry/quiz/pages/ChemQuizDetail'));
+const ChemReactionList = lazyWithRetry(() => import('@/features/practice/chemistry/reactions/pages/ChemReactionList'));
+const ChemReactionDetail = lazyWithRetry(() => import('@/features/practice/chemistry/reactions/pages/ChemReactionDetail'));
+const DocumentList = lazyWithRetry(() => import('@/features/practice/documents/pages/DocumentList'));
+const DocumentDetail = lazyWithRetry(() => import('@/features/practice/documents/pages/DocumentDetail'));
+const OtherQuizList = lazyWithRetry(() => import('@/features/practice/other-quizzes/pages/OtherQuizList'));
+const OtherQuizDetail = lazyWithRetry(() => import('@/features/practice/other-quizzes/pages/OtherQuizDetail'));
 
 export const practiceRoutes = (
   <>

@@ -96,7 +96,7 @@ const TheoryOverviewView = ({
               <button
                 type="button"
                 onClick={onStartLearn}
-                className="w-full md:w-auto px-7 py-3.5 rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 text-white font-bold text-base shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2.5 cursor-pointer border-none"
+                className="w-full md:w-auto px-7 py-3.5 rounded-xl bg-indigo-600 bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 text-white font-bold text-base shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2.5 cursor-pointer border-none"
               >
                 <Play size={18} className="fill-current" />
                 <span>{hasProgress ? 'Tiếp tục Học' : 'Bắt đầu Học'}</span>
@@ -213,8 +213,8 @@ const TheoryOverviewView = ({
         <div
           className={`rounded-2xl border p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-4 ${
             isLightMode
-              ? 'bg-gradient-to-r from-indigo-600 to-emerald-600 border-transparent text-white shadow-lg'
-              : 'bg-gradient-to-r from-indigo-900 to-emerald-900 border-indigo-500/40 text-white shadow-lg'
+              ? 'bg-indigo-600 bg-gradient-to-r from-indigo-600 to-emerald-600 border-transparent text-white shadow-lg'
+              : 'bg-indigo-900 bg-gradient-to-r from-indigo-900 to-emerald-900 border-indigo-500/40 text-white shadow-lg'
           }`}
         >
           <div className="flex items-start gap-3">

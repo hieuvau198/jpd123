@@ -4,6 +4,7 @@ import { Card, Typography, Select, Input, Button, message } from 'antd';
 import { User, Lock, ShieldCheck, LogIn, ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { loginUser } from '@/shared/services/userService';
+import { safeLocalStorageRemove, safeLocalStorageSet } from '@/shared/utils/storageUtils';
 
 const { Title, Text } = Typography;
 const { Option } = Select;
@@ -17,7 +18,7 @@ const Login = () => {
 
   // Xóa phiên làm việc cũ khi truy cập lại trang đăng nhập
   useEffect(() => {
-    localStorage.removeItem('userSession');
+    safeLocalStorageRemove('userSession');
     window.dispatchEvent(new Event('authChange'));
   }, []);
 
@@ -31,7 +32,7 @@ const Login = () => {
       const result = await loginUser(username, password, role);
 
       if (result.success) {
-        localStorage.setItem('userSession', JSON.stringify({
+        safeLocalStorageSet('userSession', JSON.stringify({
           isLoggedIn: true,
           ...result.user
         }));
@@ -128,7 +129,7 @@ const Login = () => {
             onClick={handleLogin}
             loading={loading}
             icon={<LogIn size={18} />}
-            className="w-full h-12 rounded-xl mt-2 font-semibold text-base bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 border-0 shadow-lg shadow-blue-500/25"
+            className="w-full h-12 rounded-xl mt-2 font-semibold text-base bg-blue-600 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 border-0 shadow-lg shadow-blue-500/25"
           >
             Đăng nhập
           </Button>

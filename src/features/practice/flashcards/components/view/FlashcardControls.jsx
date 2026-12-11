@@ -26,7 +26,7 @@ const FlashcardControls = ({
         size="large"
         icon={<RotateCw size={18} />}
         onClick={onFlip}
-        className="min-w-[125px] h-12 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 font-semibold shadow-lg shadow-indigo-500/25 border-0 text-white"
+        className="min-w-[125px] h-12 rounded-2xl bg-blue-600 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 font-semibold shadow-lg shadow-indigo-500/25 border-0 text-white"
       />
       <Button
         size="large"

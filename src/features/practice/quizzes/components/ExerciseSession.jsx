@@ -4,9 +4,10 @@ import { ArrowLeft, BookOpen, Dumbbell, Sun, Moon, Maximize2, Minimize2 } from '
 import { detectQuizModes } from '@/features/practice/quizzes/services/quizService';
 import {
   useStudyingExitGuard,
-  requestFullscreenSafe,
   exitFullscreenSafe,
+  isFullscreenSupported,
 } from '@/features/practice/flashcards/components/studying/useStudyingExitGuard';
+import { safeLocalStorageGet, safeLocalStorageSet } from '@/shared/utils/storageUtils';
 import LearnModeView from './learn/LearnModeView';
 import PracticeModePlaceholder from './practice/PracticeModePlaceholder';
 
@@ -15,9 +16,11 @@ const ExerciseSession = ({ data, onHome }) => {
   const [activeMode, setActiveMode] = useState(hasLearn ? 'learn' : 'practice');
 
   const [isLightMode, setIsLightMode] = useState(() => {
-    const saved = localStorage.getItem('exercise_theme');
+    const saved = safeLocalStorageGet('exercise_theme');
     return saved !== 'dark';
   });
+
+  const canFullscreen = isFullscreenSupported();
 
   const {
     isFullscreen,
@@ -32,7 +35,6 @@ const ExerciseSession = ({ data, onHome }) => {
   });
 
   useEffect(() => {
-    requestFullscreenSafe();
     return () => {
       exitFullscreenSafe();
     };
@@ -41,14 +43,14 @@ const ExerciseSession = ({ data, onHome }) => {
   const toggleTheme = () => {
     setIsLightMode((prev) => {
       const next = !prev;
-      localStorage.setItem('exercise_theme', next ? 'light' : 'dark');
+      safeLocalStorageSet('exercise_theme', next ? 'light' : 'dark');
       return next;
     });
   };
 
   return (
     <div
-      className={`w-full min-h-screen font-sans pb-20 pt-14 transition-colors duration-300 ${
+      className={`w-full min-h-screen min-h-[100dvh] font-sans pb-20 pt-14 transition-colors duration-300 ${
         isLightMode ? 'bg-slate-100 text-slate-800' : 'bg-[#030719] text-slate-100'
       }`}
     >
@@ -131,19 +133,21 @@ const ExerciseSession = ({ data, onHome }) => {
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={toggleFullscreen}
-              title={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
-              aria-label={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
-              className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-all cursor-pointer ${
-                isLightMode
-                  ? 'bg-slate-50 border-slate-300 text-slate-700 hover:bg-slate-100'
-                  : 'bg-slate-900 border-cyan-500/40 text-cyan-300 hover:border-cyan-400'
-              }`}
-            >
-              {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-            </button>
+            {canFullscreen && (
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                title={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+                aria-label={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+                className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-all cursor-pointer ${
+                  isLightMode
+                    ? 'bg-slate-50 border-slate-300 text-slate-700 hover:bg-slate-100'
+                    : 'bg-slate-900 border-cyan-500/40 text-cyan-300 hover:border-cyan-400'
+                }`}
+              >
+                {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+              </button>
+            )}
 
             <button
               type="button"

@@ -13,7 +13,7 @@ import {
 import SessionResult from '@/shared/components/practice/SessionResult';
 import { speakText } from '@/shared/utils/speechUtils';
 import { buildWordTestQuestions } from './studying/wordStudyingUtils';
-import { useStudyingExitGuard } from './studying/useStudyingExitGuard';
+import { useStudyingExitGuard, isFullscreenSupported } from './studying/useStudyingExitGuard';
 
 const { Title, Text } = Typography;
 const BLANK_REGEX = /(_{2,})/;
@@ -36,9 +36,15 @@ const WordTestSession = ({ data, onBack }) => {
       timerRef.current = null;
     }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // Ignore Safari speechSynthesis errors
+      }
     }
   }, []);
+
+  const canFullscreen = isFullscreenSupported();
 
   useEffect(() => {
     return cleanupSession;
@@ -222,14 +228,16 @@ const WordTestSession = ({ data, onBack }) => {
                 />
               </div>
 
-              <Button
-                shape="circle"
-                size="small"
-                icon={isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-                onClick={toggleFullscreen}
-                aria-label={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
-                title={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
-              />
+              {canFullscreen && (
+                <Button
+                  shape="circle"
+                  size="small"
+                  icon={isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+                  onClick={toggleFullscreen}
+                  aria-label={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+                  title={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+                />
+              )}
             </Flex>
           </Flex>
         </div>

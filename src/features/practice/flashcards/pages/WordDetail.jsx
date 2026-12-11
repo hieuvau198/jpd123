@@ -63,15 +63,25 @@ const WordDetail = () => {
     navigate(tag ? `/flashcards?tag=${tag}` : '/flashcards');
   };
 
-  if (loading) return <Spin size="large" style={{ display: 'block', margin: '100px auto' }} />;
+  if (loading) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center">
+        <Spin size="large" />
+      </div>
+    );
+  }
   
   if (!data) return (
-    <Result
-      status="404"
-      title="Flashcard Not Found"
-      subTitle="Sorry, the set you visited does not exist."
-      extra={<Button type="primary" onClick={handleBackToList}>Back to List</Button>}
-    />
+    <div className="max-w-xl mx-auto my-20 px-4">
+      <div className="bg-white/95 rounded-2xl shadow-lg p-6">
+        <Result
+          status="404"
+          title="Flashcard Not Found"
+          subTitle="Sorry, the set you visited does not exist."
+          extra={<Button type="primary" onClick={handleBackToList}>Back to List</Button>}
+        />
+      </div>
+    </div>
   );
 
   return (

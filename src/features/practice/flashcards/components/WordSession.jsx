@@ -37,6 +37,8 @@ const WordSession = ({ data, onHome, initialNumbers }) => {
       }
     } else if (isWordStudyingModeData(data)) {
       setSessionData(data);
+    } else if (data) {
+      setSessionData(data);
     }
   }, [data, initialNumbers]);
 
@@ -57,12 +59,12 @@ const WordSession = ({ data, onHome, initialNumbers }) => {
   return (
     <div style={{ maxWidth: 1000, margin: '0 auto', padding: 20, marginTop: 12 }}>
               
-      <Flex justify="flex" style={{ marginBottom: 4, marginTop: 16 }}>
+      <Flex justify="flex-start" style={{ marginBottom: 4, marginTop: 16 }}>
         <Button icon={<ArrowLeft size={20} />} onClick={onHome} />
       </Flex>
       
       <Flex vertical align="center" justify="center" style={{ minHeight: '60vh' }}>
-        <Title level={2} style={{ marginBottom: 40 }}>{sessionData.title}</Title>
+        <Title level={2} style={{ marginBottom: 40, color: '#ffffff', textAlign: 'center' }}>{sessionData.title}</Title>
         
         <Flex wrap="wrap" gap="large" justify="center">
           {canUseStudyingMode && (

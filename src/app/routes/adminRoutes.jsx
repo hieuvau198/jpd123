@@ -1,15 +1,16 @@
-import React, { lazy } from 'react';
+import React from 'react';
 import { Route } from 'react-router-dom';
 import ProtectedRoute from '@/shared/components/layout/ProtectedRoute';
+import { lazyWithRetry } from '@/shared/utils/lazyWithRetry';
 
-const AdminDashboard = lazy(() => import('@/features/admin/dashboard/AdminDashboard'));
-const DataManager = lazy(() => import('@/features/admin/data-manager/DataManager'));
-const UserManager = lazy(() => import('@/features/admin/users/UserManager'));
-const ScheduleManager = lazy(() => import('@/features/admin/schedule/ScheduleManager'));
-const ClassManager = lazy(() => import('@/features/admin/classes/ClassManager'));
-const RevenueManager = lazy(() => import('@/features/admin/revenue/RevenueManager'));
-const GroupManager = lazy(() => import('@/features/admin/groups/GroupManager'));
-const UserHistoryPage = lazy(() => import('@/features/admin/user-history/UserHistoryPage'));
+const AdminDashboard = lazyWithRetry(() => import('@/features/admin/dashboard/AdminDashboard'));
+const DataManager = lazyWithRetry(() => import('@/features/admin/data-manager/DataManager'));
+const UserManager = lazyWithRetry(() => import('@/features/admin/users/UserManager'));
+const ScheduleManager = lazyWithRetry(() => import('@/features/admin/schedule/ScheduleManager'));
+const ClassManager = lazyWithRetry(() => import('@/features/admin/classes/ClassManager'));
+const RevenueManager = lazyWithRetry(() => import('@/features/admin/revenue/RevenueManager'));
+const GroupManager = lazyWithRetry(() => import('@/features/admin/groups/GroupManager'));
+const UserHistoryPage = lazyWithRetry(() => import('@/features/admin/user-history/UserHistoryPage'));
 
 export const adminRoutes = (
   <>

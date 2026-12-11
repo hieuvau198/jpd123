@@ -434,7 +434,7 @@ const LearnStageRunner = ({
               <button
                 type="button"
                 onClick={handleStartStageQuestions}
-                className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 text-white font-extrabold text-base shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer border-none"
+                className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-indigo-600 bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 text-white font-extrabold text-base shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer border-none"
               >
                 <span>Bắt đầu câu hỏi Trạm {stageIdx + 1} ({questions.length} câu)</span>
                 <ArrowRight size={18} />
@@ -697,7 +697,7 @@ const LearnStageRunner = ({
               <button
                 type="button"
                 onClick={handleProceedNextStage}
-                className="px-7 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 text-white font-extrabold text-sm sm:text-base shadow-md flex items-center gap-2 cursor-pointer border-none"
+                className="px-7 py-3 rounded-xl bg-indigo-600 bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 text-white font-extrabold text-sm sm:text-base shadow-md flex items-center gap-2 cursor-pointer border-none"
               >
                 <span>
                   {stageIdx + 1 < stages.length

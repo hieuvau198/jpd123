@@ -1,12 +1,13 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
+import { safeLocalStorageGet } from '@/shared/utils/storageUtils';
 
 const ProtectedRoute = ({ children }) => {
   const location = useLocation();
   let isAuthenticated = false;
 
   // Retrieve the session data saved during login
-  const sessionString = localStorage.getItem('userSession');
+  const sessionString = safeLocalStorageGet('userSession');
 
   if (sessionString) {
     try {

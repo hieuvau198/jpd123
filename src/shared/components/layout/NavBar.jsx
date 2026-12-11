@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { safeLocalStorageGet } from '@/shared/utils/storageUtils';
 
 export default function NavBar() {
   const [isVisible, setIsVisible] = useState(true);
@@ -9,7 +10,7 @@ export default function NavBar() {
 
   // Function to check session and update state
   const checkAuth = () => {
-    const sessionData = localStorage.getItem('userSession');
+    const sessionData = safeLocalStorageGet('userSession');
     if (sessionData) {
       try {
         const user = JSON.parse(sessionData);

@@ -12,7 +12,7 @@ const FlashcardCard = ({ currentCard, isFlipped, isFlagged, onFlip, onManualSpee
       style={{ minHeight: 390 }}
       onClick={onFlip}
     >
-      <div className="w-full h-full min-h-[390px] p-6 sm:p-10 bg-gradient-to-br from-slate-900/95 via-slate-800/95 to-slate-950/95 backdrop-blur-xl shadow-2xl flex flex-col justify-between border border-cyan-500/25 relative overflow-hidden rounded-2xl sm:rounded-3xl">
+      <div className="w-full h-full min-h-[390px] p-6 sm:p-10 bg-slate-900 bg-gradient-to-br from-slate-900/95 via-slate-800/95 to-slate-950/95 backdrop-blur-xl shadow-2xl flex flex-col justify-between border border-cyan-500/25 relative overflow-hidden rounded-2xl sm:rounded-3xl">
         <div className="absolute top-0 right-0 w-36 h-36 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
         
         <Flex justify="space-between" align="center" className="relative z-10 px-2 sm:px-4 mb-4">

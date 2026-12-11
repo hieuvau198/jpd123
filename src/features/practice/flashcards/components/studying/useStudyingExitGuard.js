@@ -12,8 +12,26 @@ export const getFullscreenElement = () => {
   );
 };
 
+export const isFullscreenSupported = () => {
+  if (typeof document === 'undefined') return false;
+  const el = document.documentElement;
+  if (!el) return false;
+  const hasRequest = Boolean(
+    el.requestFullscreen ||
+      el.webkitRequestFullscreen ||
+      el.mozRequestFullScreen ||
+      el.msRequestFullscreen
+  );
+  const enabled =
+    document.fullscreenEnabled ??
+    document.webkitFullscreenEnabled ??
+    document.mozFullScreenEnabled ??
+    document.msFullscreenEnabled;
+  return hasRequest && enabled !== false;
+};
+
 export const requestFullscreenSafe = () => {
-  if (typeof document === 'undefined' || getFullscreenElement()) return;
+  if (typeof document === 'undefined' || !isFullscreenSupported() || getFullscreenElement()) return;
   const el = document.documentElement;
   const requestFs =
     el.requestFullscreen ||
@@ -68,13 +86,29 @@ export const useStudyingExitGuard = ({ isGuardEnabled, onBack, onCleanup }) => {
     if (!isGuardEnabled) return undefined;
 
     guardActiveRef.current = true;
+    const pushGuardState = () => {
+      try {
+        const currentState =
+          window.history.state && typeof window.history.state === 'object'
+            ? window.history.state
+            : {};
+        window.history.pushState(
+          { ...currentState, wordStudyingGuard: true },
+          '',
+          window.location.href
+        );
+      } catch {
+        // Ignore Safari History API restrictions
+      }
+    };
+
     if (!window.history.state?.wordStudyingGuard) {
-      window.history.pushState({ wordStudyingGuard: true }, '', window.location.href);
+      pushGuardState();
     }
 
     const handlePopState = () => {
       if (!guardActiveRef.current) return;
-      window.history.pushState({ wordStudyingGuard: true }, '', window.location.href);
+      pushGuardState();
       setExitModalOpen(true);
     };
 

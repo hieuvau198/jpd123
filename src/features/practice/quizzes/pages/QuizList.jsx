@@ -6,6 +6,7 @@ import { getQuizzesByTag } from '@/features/practice/quizzes/services/quizServic
 import { getUserHistory } from '@/shared/services/historyService';
 import PracticeCard from '@/shared/components/practice/PracticeCard';
 import availableTags from '@/shared/data/tags.json';
+import { safeLocalStorageGet } from '@/shared/utils/storageUtils';
 
 const QuizList = () => {
   const [data, setData] = useState([]);
@@ -21,7 +22,7 @@ const QuizList = () => {
   useEffect(() => {
     const fetchHistory = async () => {
       try {
-        const storedUser = JSON.parse(localStorage.getItem('userSession') || '{}');
+        const storedUser = JSON.parse(safeLocalStorageGet('userSession', '{}') || '{}');
         if (storedUser?.id) {
           const historyMap = await getUserHistory(storedUser.id);
           setUserHistory(historyMap || {});
@@ -78,11 +79,12 @@ const QuizList = () => {
           {availableTags.map((tag) => (
             <button
               key={tag.id}
+              type="button"
               onClick={() => setSearchParams({ tag: tag.id })}
-              className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all
+              className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all cursor-pointer border
                 ${selectedTag === tag.id
-                  ? 'bg-yellow-400 text-black shadow-lg scale-105'
-                  : 'bg-white/10 text-white hover:bg-white/20'}`}
+                  ? 'bg-yellow-400 border-yellow-300 text-black shadow-lg scale-105'
+                  : 'bg-white/15 border-white/25 text-white hover:bg-white/25'}`}
             >
               {tag.name}
             </button>

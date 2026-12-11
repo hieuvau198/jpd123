@@ -16,10 +16,20 @@ const QuizDetail = () => {
     let active = true;
     const fetchQuiz = async () => {
       setLoading(true);
-      const res = await getQuizById(id);
-      if (active) {
-        setData(res);
-        setLoading(false);
+      try {
+        const res = await getQuizById(id);
+        if (active) {
+          setData(res);
+        }
+      } catch (err) {
+        console.error('Error fetching quiz:', err);
+        if (active) {
+          setData(null);
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
       }
     };
     fetchQuiz();
@@ -33,20 +43,28 @@ const QuizDetail = () => {
   };
 
   if (loading) {
-    return <Spin size="large" style={{ display: 'block', margin: '120px auto' }} />;
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center">
+        <Spin size="large" />
+      </div>
+    );
   }
 
   if (!data) {
     return (
-      <Result
-        status="404"
-        title="Không tìm thấy bài tập"
-        extra={
-          <Button type="primary" onClick={handleBackToList}>
-            Quay lại danh sách
-          </Button>
-        }
-      />
+      <div className="max-w-xl mx-auto my-20 px-4">
+        <div className="bg-white/95 rounded-2xl shadow-lg p-6">
+          <Result
+            status="404"
+            title="Không tìm thấy bài tập"
+            extra={
+              <Button type="primary" onClick={handleBackToList}>
+                Quay lại danh sách
+              </Button>
+            }
+          />
+        </div>
+      </div>
     );
   }
 
