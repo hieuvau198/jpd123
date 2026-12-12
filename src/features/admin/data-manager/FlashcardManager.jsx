@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Upload, Button, Table, message, Popconfirm, Tag as AntTag, Typography, Select, Modal, Input, Space } from 'antd';
-import { UploadCloud, Trash2, RefreshCw, Filter, Download, Eye } from 'lucide-react';
+import { UploadCloud, Trash2, RefreshCw, Filter, Download, Eye, Eraser } from 'lucide-react';
 import { getAllFlashcards, getFlashcardsByTag, saveFlashcardSet, deleteFlashcardSet } from '@/features/practice/flashcards/services/flashcardService';
 import tagsData from '@/shared/data/tags.json';
 import { sortDataItems } from './dataSortUtils';
+import QuizQuickCleanupModal from './QuizQuickCleanupModal';
 
 const { Text } = Typography;
 const { Option } = Select;
@@ -28,6 +29,7 @@ const FlashcardManager = ({ icon, color, uploadText, uploadColor, externalTag, e
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [jsonContent, setJsonContent] = useState('');
   const [editingId, setEditingId] = useState(null);
+  const [cleanupVisible, setCleanupVisible] = useState(false);
 
   useEffect(() => {
     loadData();
@@ -230,6 +232,9 @@ const FlashcardManager = ({ icon, color, uploadText, uploadColor, externalTag, e
                </Button>
             </Popconfirm>
           )}
+          <Button danger icon={<Eraser size={16} />} onClick={() => setCleanupVisible(true)}>
+            Dọn dẹp nhanh
+          </Button>
           <Button icon={<RefreshCw size={16}/>} onClick={loadData} loading={loading} disabled={selectedTag === 'none'}>
             Refresh
           </Button>
@@ -273,6 +278,20 @@ const FlashcardManager = ({ icon, color, uploadText, uploadColor, externalTag, e
           style={{ fontFamily: 'monospace', fontSize: '14px' }}
         />
       </Modal>
+
+      <QuizQuickCleanupModal
+        open={cleanupVisible}
+        onClose={() => setCleanupVisible(false)}
+        fetchFn={getAllFlashcards}
+        deleteFn={deleteFlashcardSet}
+        title="Dọn dẹp nhanh dữ liệu Từ vựng"
+        itemLabel="bộ từ vựng"
+        showQuizModes={false}
+        onCompleted={() => {
+          setSelectedRowKeys([]);
+          loadData();
+        }}
+      />
     </div>
   );
 };

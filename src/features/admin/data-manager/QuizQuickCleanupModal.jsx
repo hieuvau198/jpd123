@@ -13,7 +13,16 @@ import {
 
 const { Text } = Typography;
 
-const QuizQuickCleanupModal = ({ open, onClose, fetchFn, deleteFn, onCompleted }) => {
+const QuizQuickCleanupModal = ({
+  open,
+  onClose,
+  fetchFn,
+  deleteFn,
+  onCompleted,
+  title = 'Dọn dẹp nhanh dữ liệu Bài tập',
+  itemLabel = 'bài tập',
+  showQuizModes = true,
+}) => {
   const [loading, setLoading] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [allItems, setAllItems] = useState([]);
@@ -32,7 +41,7 @@ const QuizQuickCleanupModal = ({ open, onClose, fetchFn, deleteFn, onCompleted }
         if (active) setAllItems(res || []);
       } catch (err) {
         console.error('Failed to load items for quick cleanup:', err);
-        message.error('Không thể tải danh sách bài tập để dọn dẹp.');
+        message.error(`Không thể tải danh sách ${itemLabel} để dọn dẹp.`);
         if (active) setAllItems([]);
       } finally {
         if (active) setLoading(false);
@@ -67,13 +76,13 @@ const QuizQuickCleanupModal = ({ open, onClose, fetchFn, deleteFn, onCompleted }
         const chunk = targets.slice(i, i + chunkSize);
         await Promise.all(chunk.map((item) => deleteFn(item.id)));
       }
-      message.success(`Đã xóa ${targets.length} bài tập.`);
+      message.success(`Đã xóa ${targets.length} ${itemLabel}.`);
       setSelectedTags([]);
       onClose();
       onCompleted?.();
     } catch (err) {
       console.error('Quick cleanup failed:', err);
-      message.error('Có lỗi xảy ra khi xóa dữ liệu bài tập.');
+      message.error(`Có lỗi xảy ra khi xóa dữ liệu ${itemLabel}.`);
     } finally {
       setDeleting(false);
     }
@@ -81,7 +90,7 @@ const QuizQuickCleanupModal = ({ open, onClose, fetchFn, deleteFn, onCompleted }
 
   return (
     <Modal
-      title="Dọn dẹp nhanh dữ liệu Bài tập"
+      title={title}
       open={open}
       onCancel={() => !deleting && onClose()}
       width={640}
@@ -91,7 +100,7 @@ const QuizQuickCleanupModal = ({ open, onClose, fetchFn, deleteFn, onCompleted }
         </Button>,
         <Popconfirm
           key="confirm"
-          title={`Xác nhận xóa vĩnh viễn ${targets.length} bài tập?`}
+          title={`Xác nhận xóa vĩnh viễn ${targets.length} ${itemLabel}?`}
           description="Hành động này không thể hoàn tác."
           onConfirm={handleCleanup}
           okText="Xóa ngay"
@@ -115,7 +124,7 @@ const QuizQuickCleanupModal = ({ open, onClose, fetchFn, deleteFn, onCompleted }
         <Alert
           type="warning"
           showIcon
-          message={`Tổng số bài tập hiện có trong hệ thống: ${allItems.length}`}
+          message={`Tổng số ${itemLabel} hiện có trong hệ thống: ${allItems.length}`}
         />
 
         <div>
@@ -131,7 +140,7 @@ const QuizQuickCleanupModal = ({ open, onClose, fetchFn, deleteFn, onCompleted }
             <Radio value="incompatible_tags">
               Xóa dữ liệu có tag không tương thích (không có tag hoặc tất cả tag đều không khớp với hệ thống)
             </Radio>
-            <Radio value="all">Xóa tất cả dữ liệu bài tập</Radio>
+            <Radio value="all">Xóa tất cả dữ liệu {itemLabel}</Radio>
           </Radio.Group>
         </div>
 
@@ -165,7 +174,7 @@ const QuizQuickCleanupModal = ({ open, onClose, fetchFn, deleteFn, onCompleted }
         >
           <Text strong>
             Kết quả khớp:{' '}
-            {loading ? 'Đang tải...' : `${targets.length} / ${allItems.length} bài tập sẽ bị xóa`}
+            {loading ? 'Đang tải...' : `${targets.length} / ${allItems.length} ${itemLabel} sẽ bị xóa`}
           </Text>
           {!loading && targets.length > 0 && (
             <div style={{ marginTop: 8, maxHeight: 180, overflowY: 'auto' }}>
@@ -183,12 +192,13 @@ const QuizQuickCleanupModal = ({ open, onClose, fetchFn, deleteFn, onCompleted }
                 >
                   <Text ellipsis style={{ maxWidth: 340 }}>
                     <Text code>{item.id}</Text> {item.title || ''}
-                    {(() => {
-                      const { modes } = detectQuizModes(item);
-                      return modes.length
-                        ? ` [${modes.map((m) => MODE_LABELS[m]).join(', ')}]`
-                        : '';
-                    })()}
+                    {showQuizModes &&
+                      (() => {
+                        const { modes } = detectQuizModes(item);
+                        return modes.length
+                          ? ` [${modes.map((m) => MODE_LABELS[m]).join(', ')}]`
+                          : '';
+                      })()}
                   </Text>
                   <div>
                     {Array.isArray(item.tags) && item.tags.length > 0 ? (
