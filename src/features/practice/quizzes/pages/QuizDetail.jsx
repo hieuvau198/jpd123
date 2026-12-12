@@ -8,6 +8,7 @@ const QuizDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const backGrade = searchParams.get('grade');
   const backTag = searchParams.get('tag');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -39,7 +40,11 @@ const QuizDetail = () => {
   }, [id]);
 
   const handleBackToList = () => {
-    navigate(backTag ? `/practice?tag=${backTag}` : '/practice');
+    const qs = new URLSearchParams();
+    if (backGrade) qs.set('grade', backGrade);
+    if (backTag) qs.set('tag', backTag);
+    const queryStr = qs.toString();
+    navigate(queryStr ? `/practice?${queryStr}` : '/practice');
   };
 
   if (loading) {

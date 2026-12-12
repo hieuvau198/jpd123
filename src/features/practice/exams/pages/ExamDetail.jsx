@@ -11,7 +11,8 @@ import { requestFullscreenSafe } from '@/features/practice/flashcards/components
 const ExamDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const gradeParam = searchParams.get('grade');
   const tagParam = searchParams.get('tag');
   const modeParam = searchParams.get('mode');
   const [data, setData] = useState(null);
@@ -40,8 +41,22 @@ const ExamDetail = () => {
     if (id) fetchExam();
   }, [id]);
 
-  const handleBack = () => {
-    navigate(tagParam ? `/exams?tag=${tagParam}` : '/exams');
+  const handleBackToList = () => {
+    const qs = new URLSearchParams();
+    if (gradeParam) qs.set('grade', gradeParam);
+    if (tagParam) qs.set('tag', tagParam);
+    const queryStr = qs.toString();
+    navigate(queryStr ? `/exams?${queryStr}` : '/exams');
+  };
+
+  const handleBackToModeSelector = () => {
+    setMode(null);
+    if (modeParam) {
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('mode');
+      setSearchParams(nextParams, { replace: true });
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
   const handleSelectMode = (selectedMode) => {
@@ -62,7 +77,7 @@ const ExamDetail = () => {
           title="Không tìm thấy đề thi"
           subTitle="Đề thi này không tồn tại hoặc đã bị xóa."
           extra={
-            <Button type="primary" onClick={handleBack}>
+            <Button type="primary" onClick={handleBackToList}>
               Quay lại danh sách Đề thi
             </Button>
           }
@@ -72,7 +87,7 @@ const ExamDetail = () => {
   }
 
   if (mode === 'real') {
-    return <ExamSession key={`${data.id}-real`} data={data} onHome={handleBack} />;
+    return <ExamSession key={`${data.id}-real`} data={data} onHome={handleBackToModeSelector} />;
   }
 
   if (mode === 'practice') {
@@ -80,13 +95,13 @@ const ExamDetail = () => {
       <ExamPracticeSession
         key={`${data.id}-practice`}
         data={data}
-        onHome={handleBack}
+        onHome={handleBackToModeSelector}
         onSwitchToRealExam={() => handleSelectMode('real')}
       />
     );
   }
 
-  return <ExamModeSelector data={data} onSelectMode={handleSelectMode} onHome={handleBack} />;
+  return <ExamModeSelector data={data} onSelectMode={handleSelectMode} onHome={handleBackToList} />;
 };
 
 export default ExamDetail;

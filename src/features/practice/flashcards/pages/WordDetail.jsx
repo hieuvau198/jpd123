@@ -11,6 +11,7 @@ const WordDetail = () => {
   const [searchParams] = useSearchParams();
   
   // Explicitly fallback to null if not found
+  const grade = searchParams.get('grade') || null;
   const tag = searchParams.get('tag') || null;
   
   // Extract the "numbers" parameter if it exists safely
@@ -60,7 +61,11 @@ const WordDetail = () => {
   }, [id]);
 
   const handleBackToList = () => {
-    navigate(tag ? `/flashcards?tag=${tag}` : '/flashcards');
+    const qs = new URLSearchParams();
+    if (grade) qs.set('grade', grade);
+    if (tag) qs.set('tag', tag);
+    const queryStr = qs.toString();
+    navigate(queryStr ? `/flashcards?${queryStr}` : '/flashcards');
   };
 
   if (loading) {
