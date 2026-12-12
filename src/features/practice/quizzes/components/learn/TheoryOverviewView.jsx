@@ -1,5 +1,16 @@
 import React, { useState } from 'react';
-import { BookOpen, Play, Layers, CheckCircle2, Sparkles } from 'lucide-react';
+import {
+  BookOpen,
+  Play,
+  Layers,
+  CheckCircle2,
+  Sparkles,
+  ArrowLeft,
+  Sun,
+  Moon,
+  Maximize2,
+  Minimize2,
+} from 'lucide-react';
 import TheoryBlockRenderer from './TheoryBlockRenderer';
 
 const TheoryOverviewView = ({
@@ -9,7 +20,12 @@ const TheoryOverviewView = ({
   stages = [],
   completedStageIds = [],
   onStartLearn,
+  onBack,
   isLightMode = true,
+  onToggleTheme,
+  isFullscreen = false,
+  canFullscreen = false,
+  onToggleFullscreen,
 }) => {
   const sections = theory?.sections || [];
   const [selectedSectionIdx, setSelectedSectionIdx] = useState('all');
@@ -25,7 +41,58 @@ const TheoryOverviewView = ({
   const hasProgress = completedStageIds.length > 0 && stages.length > 0;
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-6 flex flex-col gap-6">
+    <div className="max-w-5xl mx-auto px-4 py-4 sm:py-6 flex flex-col gap-5">
+      {/* Compact utility row (no top navbar) */}
+      <div className="flex items-center justify-between gap-2">
+        {onBack ? (
+          <button
+            type="button"
+            onClick={onBack}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+              isLightMode
+                ? 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-cyan-400'
+            }`}
+          >
+            <ArrowLeft size={15} />
+            <span>Thoát</span>
+          </button>
+        ) : (
+          <div />
+        )}
+
+        <div className="flex items-center gap-1.5">
+          {canFullscreen && onToggleFullscreen && (
+            <button
+              type="button"
+              onClick={onToggleFullscreen}
+              title={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+              className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-all cursor-pointer ${
+                isLightMode
+                  ? 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                  : 'bg-slate-900 border-slate-700 text-cyan-300 hover:border-cyan-400'
+              }`}
+            >
+              {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+            </button>
+          )}
+          {onToggleTheme && (
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              title={isLightMode ? 'Chuyển sang nền tối' : 'Chuyển sang nền sáng'}
+              className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-all cursor-pointer ${
+                isLightMode
+                  ? 'bg-amber-50 border-amber-300 text-amber-700 hover:bg-amber-100'
+                  : 'bg-slate-900 border-cyan-500/40 text-yellow-300 hover:border-cyan-400'
+              }`}
+            >
+              {isLightMode ? <Moon size={15} /> : <Sun size={15} />}
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* Hero Banner */}
       <div
         className={`rounded-2xl border p-6 sm:p-8 shadow-sm ${

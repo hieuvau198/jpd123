@@ -28,6 +28,7 @@ export const hasPracticeData = (record) => {
   const practice = record?.practice ?? record?.modes?.practice;
   if (!practice || typeof practice !== 'object') return false;
   if (Array.isArray(practice)) return practice.length > 0;
+  if (Array.isArray(practice.questions)) return practice.questions.length > 0;
   return Object.keys(practice).length > 0;
 };
 

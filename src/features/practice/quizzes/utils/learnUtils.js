@@ -179,6 +179,68 @@ export const getQuestionBlanks = (question) => {
 };
 
 /**
+ * Extract normalized sentence items for a sentence_order question.
+ */
+export const getSentenceOrderItems = (question) => {
+  const raw = Array.isArray(question?.sentences)
+    ? question.sentences
+    : Array.isArray(question?.items)
+    ? question.items
+    : [];
+
+  return raw.map((item, idx) => {
+    if (typeof item === 'object' && item !== null) {
+      return {
+        id: String(item.id ?? String.fromCharCode(97 + idx)),
+        text: String(item.text ?? item.content ?? ''),
+        speaker: item.speaker ? String(item.speaker) : '',
+        label: item.label ? String(item.label) : '',
+      };
+    }
+    return {
+      id: String.fromCharCode(97 + idx),
+      text: String(item),
+      speaker: '',
+      label: '',
+    };
+  });
+};
+
+/**
+ * Extract normalized sub-questions for a reading_comprehension question.
+ */
+export const getReadingSubQuestions = (question) => {
+  const raw = Array.isArray(question?.sub_questions)
+    ? question.sub_questions
+    : Array.isArray(question?.questions)
+    ? question.questions
+    : [];
+
+  return raw.map((sq, idx) => {
+    const rawOptions = Array.isArray(sq.options) ? sq.options : [];
+    const options = rawOptions.map((opt, oIdx) =>
+      typeof opt === 'object' && opt !== null
+        ? {
+            id: String(opt.id ?? opt.key ?? String.fromCharCode(65 + oIdx)),
+            text: String(opt.text ?? ''),
+          }
+        : {
+            id: String.fromCharCode(65 + oIdx),
+            text: String(opt),
+          }
+    );
+
+    return {
+      id: String(sq.id ?? sq.qid ?? `sq_${idx + 1}`),
+      prompt: String(sq.prompt ?? sq.question ?? ''),
+      options,
+      correct_answer: String(sq.correct_answer ?? sq.correct_option_id ?? '').trim().toUpperCase(),
+      explanation: sq.explanation ? String(sq.explanation) : '',
+    };
+  });
+};
+
+/**
  * Determine whether a question currently has a submittable answer.
  */
 export const canSubmitLearnQuestion = (question, answer) => {
@@ -201,6 +263,18 @@ export const canSubmitLearnQuestion = (question, answer) => {
 
     case 'word_order':
       return Array.isArray(answer) && answer.length > 0;
+
+    case 'sentence_order': {
+      const items = getSentenceOrderItems(question);
+      return items.length > 0 && Array.isArray(answer) && answer.length === items.length;
+    }
+
+    case 'reading_comprehension': {
+      const subQuestions = getReadingSubQuestions(question);
+      if (subQuestions.length === 0) return false;
+      const ansMap = answer && typeof answer === 'object' ? answer : {};
+      return subQuestions.every((sq) => Boolean(ansMap[sq.id] && String(ansMap[sq.id]).trim() !== ''));
+    }
 
     default:
       return false;
@@ -318,6 +392,89 @@ export const gradeLearnQuestion = (question, answer) => {
         userSentence,
         acceptedAnswers: acceptedList,
         correctDisplay: acceptedList[0] || '',
+      };
+    }
+
+    case 'sentence_order': {
+      const items = getSentenceOrderItems(question);
+      const itemMap = items.reduce((acc, it) => {
+        acc[it.id] = it;
+        return acc;
+      }, {});
+      const userOrder = (Array.isArray(answer) ? answer : []).map((id) => String(id));
+      const primaryCorrectOrder = Array.isArray(question.correct_order)
+        ? question.correct_order.map((id) => String(id))
+        : items.map((it) => it.id);
+
+      const acceptedOrders = [primaryCorrectOrder];
+      if (Array.isArray(question.accepted_orders)) {
+        question.accepted_orders.forEach((entry) => {
+          const arr = Array.isArray(entry)
+            ? entry
+            : Array.isArray(entry?.order)
+            ? entry.order
+            : Array.isArray(entry?.cells)
+            ? entry.cells
+            : null;
+          if (arr && arr.length === primaryCorrectOrder.length) {
+            acceptedOrders.push(arr.map((id) => String(id)));
+          }
+        });
+      }
+
+      const matchedOrder = acceptedOrders.find(
+        (ord) =>
+          ord.length === userOrder.length && ord.every((id, idx) => id === userOrder[idx])
+      );
+      const isCorrect = Boolean(matchedOrder);
+      const targetOrder = matchedOrder || primaryCorrectOrder;
+      const positionResults = userOrder.map((id, idx) => ({
+        id,
+        isCorrect: targetOrder[idx] === id,
+        correctPosition: targetOrder.indexOf(id) + 1,
+      }));
+
+      return {
+        isCorrect,
+        userOrder,
+        correctOrder: primaryCorrectOrder,
+        positionResults,
+        correctDisplay: primaryCorrectOrder
+          .map((id, idx) => `${idx + 1}. ${itemMap[id]?.text || id}`)
+          .join(' → '),
+      };
+    }
+
+    case 'reading_comprehension': {
+      const subQuestions = getReadingSubQuestions(question);
+      const ansMap = answer && typeof answer === 'object' ? answer : {};
+      const subResults = subQuestions.map((sq) => {
+        const selectedId = String(ansMap[sq.id] || '').trim().toUpperCase();
+        const isSubCorrect = Boolean(selectedId) && selectedId === sq.correct_answer;
+        const rightOpt = sq.options.find(
+          (o) => String(o.id).trim().toUpperCase() === sq.correct_answer
+        );
+        return {
+          id: sq.id,
+          isCorrect: isSubCorrect,
+          selectedId,
+          correctId: sq.correct_answer,
+          correctDisplay: rightOpt ? `${rightOpt.id}. ${rightOpt.text}` : sq.correct_answer,
+        };
+      });
+
+      const correctSubCount = subResults.filter((r) => r.isCorrect).length;
+      const totalSubCount = subResults.length;
+      const isCorrect = totalSubCount > 0 && correctSubCount === totalSubCount;
+
+      return {
+        isCorrect,
+        subResults,
+        correctSubCount,
+        totalSubCount,
+        correctDisplay: subResults
+          .map((r, idx) => `Câu ${idx + 1}: ${r.correctDisplay}`)
+          .join(' | '),
       };
     }
 

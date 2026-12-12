@@ -63,6 +63,17 @@ const getLearnStats = (record) => {
   return { sections, stages, questions };
 };
 
+const getPracticeStats = (record) => {
+  const practice = record?.practice ?? record?.modes?.practice;
+  if (!practice) return null;
+  const questions = Array.isArray(practice)
+    ? practice.length
+    : Array.isArray(practice.questions)
+    ? practice.questions.length
+    : 0;
+  return questions > 0 ? { questions } : null;
+};
+
 const QuizManager = ({
   icon,
   color = 'green',
@@ -334,6 +345,7 @@ const QuizManager = ({
       key: 'title',
       render: (text, record) => {
         const stats = getLearnStats(record);
+        const practiceStats = getPracticeStats(record);
         return (
           <div style={{ display: 'flex', alignItems: 'center' }}>
             <span style={{ marginRight: 12 }}>{icon}</span>
@@ -342,7 +354,10 @@ const QuizManager = ({
               <Text type="secondary" style={{ fontSize: '0.8em' }}>
                 ID: <code>{record.id}</code>
                 {stats
-                  ? ` • ${stats.sections} mục lý thuyết • ${stats.stages} trạm • ${stats.questions} câu hỏi`
+                  ? ` • Học: ${stats.stages} trạm (${stats.questions} câu)`
+                  : ''}
+                {practiceStats
+                  ? ` • Thực hành: ${practiceStats.questions} câu`
                   : ''}
               </Text>
             </div>

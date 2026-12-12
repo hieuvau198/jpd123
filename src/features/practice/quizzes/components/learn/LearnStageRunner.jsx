@@ -12,6 +12,10 @@ import {
   EyeOff,
   Target,
   Sparkles,
+  Sun,
+  Moon,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import TheoryBlockRenderer from './TheoryBlockRenderer';
 import LearnQuestionCard from './LearnQuestionCard';
@@ -31,6 +35,10 @@ const LearnStageRunner = ({
   onBackToTheory,
   onHome,
   isLightMode = true,
+  onToggleTheme,
+  isFullscreen = false,
+  canFullscreen = false,
+  onToggleFullscreen,
 }) => {
   // Start at first uncompleted stage, or stage 0
   const initialStageIndex = useMemo(() => {
@@ -213,8 +221,17 @@ const LearnStageRunner = ({
   const stagePassed = stagePercent >= passThreshold;
   const wrongStageRecords = stageRecords.filter((r) => !r.gradeResult.isCorrect);
 
+  const isWideQuestion =
+    phase === 'questions' &&
+    (currentQuestion?.type === 'reading_comprehension' ||
+      currentQuestion?.type === 'sentence_order');
+
   return (
-    <div className="max-w-4xl mx-auto px-4 py-6 flex flex-col gap-6">
+    <div
+      className={`${
+        isWideQuestion ? 'max-w-6xl' : 'max-w-4xl'
+      } mx-auto px-4 py-6 flex flex-col gap-6 transition-all`}
+    >
       {/* Top Bar: Roadmap Stepper + Back to Theory */}
       <div
         className={`rounded-2xl border p-4 flex flex-col gap-3 ${
@@ -231,18 +248,62 @@ const LearnStageRunner = ({
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={onBackToTheory}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-              isLightMode
-                ? 'bg-slate-50 border-slate-200 text-slate-700 hover:border-indigo-400 hover:text-indigo-700'
-                : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-400 hover:text-cyan-300'
-            }`}
-          >
-            <BookOpen size={14} />
-            <span>Toàn bộ lý thuyết</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onBackToTheory}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+                isLightMode
+                  ? 'bg-slate-50 border-slate-200 text-slate-700 hover:border-indigo-400 hover:text-indigo-700'
+                  : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-400 hover:text-cyan-300'
+              }`}
+            >
+              <BookOpen size={14} />
+              <span>Lý thuyết</span>
+            </button>
+            {canFullscreen && onToggleFullscreen && (
+              <button
+                type="button"
+                onClick={onToggleFullscreen}
+                title={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+                className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-all cursor-pointer ${
+                  isLightMode
+                    ? 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                    : 'bg-slate-900 border-slate-700 text-cyan-300 hover:border-cyan-400'
+                }`}
+              >
+                {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+              </button>
+            )}
+            {onToggleTheme && (
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                title={isLightMode ? 'Chuyển sang nền tối' : 'Chuyển sang nền sáng'}
+                className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-all cursor-pointer ${
+                  isLightMode
+                    ? 'bg-amber-50 border-amber-300 text-amber-700 hover:bg-amber-100'
+                    : 'bg-slate-900 border-cyan-500/40 text-yellow-300 hover:border-cyan-400'
+                }`}
+              >
+                {isLightMode ? <Moon size={14} /> : <Sun size={14} />}
+              </button>
+            )}
+            {onHome && (
+              <button
+                type="button"
+                onClick={onHome}
+                title="Thoát"
+                className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-all cursor-pointer ${
+                  isLightMode
+                    ? 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                    : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500'
+                }`}
+              >
+                <ArrowLeft size={14} />
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Stage Pills */}

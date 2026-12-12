@@ -13,7 +13,15 @@ const getProgressStorageKey = (quizId) => {
   }
 };
 
-const LearnModeView = ({ data, onHome, isLightMode = true }) => {
+const LearnModeView = ({
+  data,
+  onHome,
+  isLightMode = true,
+  onToggleTheme,
+  isFullscreen = false,
+  canFullscreen = false,
+  onToggleFullscreen,
+}) => {
   const learn = data?.learn ?? data?.modes?.learn;
   const theory = learn?.theory || { sections: [] };
   const stages = Array.isArray(learn?.stages) ? learn.stages : [];
@@ -97,6 +105,10 @@ const LearnModeView = ({ data, onHome, isLightMode = true }) => {
         onBackToTheory={() => setSubView('theory')}
         onHome={onHome}
         isLightMode={isLightMode}
+        onToggleTheme={onToggleTheme}
+        isFullscreen={isFullscreen}
+        canFullscreen={canFullscreen}
+        onToggleFullscreen={onToggleFullscreen}
       />
     );
   }
@@ -109,7 +121,12 @@ const LearnModeView = ({ data, onHome, isLightMode = true }) => {
       stages={stages}
       completedStageIds={completedStageIds}
       onStartLearn={() => setSubView('stages')}
+      onBack={onHome}
       isLightMode={isLightMode}
+      onToggleTheme={onToggleTheme}
+      isFullscreen={isFullscreen}
+      canFullscreen={canFullscreen}
+      onToggleFullscreen={onToggleFullscreen}
     />
   );
 };

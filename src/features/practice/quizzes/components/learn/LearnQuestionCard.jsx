@@ -9,9 +9,18 @@ import {
   PenLine,
   MousePointerClick,
   Sparkles,
+  ArrowUp,
+  ArrowDown,
+  X,
+  BookOpen,
+  HelpCircle,
+  ListOrdered,
+  BookMarked,
 } from 'lucide-react';
 import {
   getQuestionBlanks,
+  getSentenceOrderItems,
+  getReadingSubQuestions,
   joinWordTokens,
   shuffleDistinct,
 } from '@/features/practice/quizzes/utils/learnUtils';
@@ -23,6 +32,8 @@ const QUESTION_TYPE_LABELS = {
   error_correction: 'Sửa lỗi sai tự luận',
   write_sentence: 'Viết câu',
   word_order: 'Sắp xếp từ',
+  sentence_order: 'Sắp xếp câu',
+  reading_comprehension: 'Đọc hiểu',
 };
 
 const LearnQuestionCard = ({
@@ -37,9 +48,13 @@ const LearnQuestionCard = ({
   isLightMode = true,
 }) => {
   const [showHint, setShowHint] = useState(false);
+  const [readingMobileTab, setReadingMobileTab] = useState(checked ? 'questions' : 'passage');
+  const [showGlossary, setShowGlossary] = useState(false);
 
   useEffect(() => {
     setShowHint(false);
+    setReadingMobileTab(checked ? 'questions' : 'passage');
+    setShowGlossary(false);
   }, [question?.id, questionIndex]);
 
   // Shuffled tokens for word_order
@@ -49,6 +64,13 @@ const LearnQuestionCard = ({
     const shuffled = shuffleDistinct(rawWords);
     return shuffled.map((word, idx) => ({ id: `${question.id || 'wo'}_${idx}_${word}`, word }));
   }, [question?.id, question?.type, question?.words]);
+
+  // Shuffled sentences for sentence_order
+  const sentenceOrderItems = useMemo(() => {
+    if (question?.type !== 'sentence_order') return [];
+    const normalized = getSentenceOrderItems(question);
+    return shuffleDistinct(normalized);
+  }, [question?.id, question?.type, question?.sentences, question?.items]);
 
   const cardSurface = isLightMode
     ? 'bg-white border-slate-200 text-slate-800'
@@ -728,6 +750,678 @@ const LearnQuestionCard = ({
     );
   };
 
+  const renderSentenceOrder = () => {
+    const allItems = getSentenceOrderItems(question);
+    const itemMap = allItems.reduce((acc, it) => {
+      acc[it.id] = it;
+      return acc;
+    }, {});
+
+    const selectedIds = Array.isArray(answer) ? answer.map((id) => String(id)) : [];
+    const selectedSet = new Set(selectedIds);
+    const availableItems = sentenceOrderItems.filter((it) => !selectedSet.has(it.id));
+
+    const handleAddSentence = (id) => {
+      if (checked) return;
+      onChange([...selectedIds, id]);
+    };
+
+    const handleRemoveSentence = (id) => {
+      if (checked) return;
+      onChange(selectedIds.filter((sId) => sId !== id));
+    };
+
+    const handleMoveSentence = (idx, direction) => {
+      if (checked) return;
+      const targetIdx = idx + direction;
+      if (targetIdx < 0 || targetIdx >= selectedIds.length) return;
+      const next = [...selectedIds];
+      [next[idx], next[targetIdx]] = [next[targetIdx], next[idx]];
+      onChange(next);
+    };
+
+    const handleResetOrder = () => {
+      if (checked) return;
+      onChange([]);
+    };
+
+    const showSideBySideCorrect = checked && !gradeResult?.isCorrect;
+    const correctOrderIds = gradeResult?.correctOrder || question.correct_order || [];
+
+    return (
+      <div className="flex flex-col gap-4">
+        {question.context && (
+          <div
+            className={`px-4 py-3 rounded-xl border text-sm sm:text-base font-medium ${
+              isLightMode
+                ? 'bg-indigo-50/70 border-indigo-100 text-indigo-950'
+                : 'bg-indigo-950/40 border-indigo-800/60 text-indigo-200'
+            }`}
+          >
+            <span className="font-bold mr-1.5">Ngữ cảnh:</span>
+            <InlineFormattedText content={question.context} isLightMode={isLightMode} />
+          </div>
+        )}
+
+        <div
+          className={`grid grid-cols-1 ${
+            !checked || showSideBySideCorrect ? 'lg:grid-cols-2' : ''
+          } gap-4 items-start`}
+        >
+          {/* Assembled Sentence Sequence */}
+          <div className={`flex flex-col gap-2 ${!checked ? 'order-1 lg:order-2' : 'order-1'}`}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                <ListOrdered size={14} className="text-indigo-500" />
+                <span>
+                  Thứ tự của bạn ({selectedIds.length}/{allItems.length})
+                </span>
+              </span>
+              {!checked && selectedIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleResetOrder}
+                  className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 dark:text-cyan-400 hover:text-indigo-500 cursor-pointer bg-transparent border-none p-0"
+                >
+                  <RotateCcw size={13} />
+                  <span>Xếp lại</span>
+                </button>
+              )}
+            </div>
+
+            <div
+              className={`min-h-[140px] p-3 sm:p-4 rounded-xl border-2 flex flex-col gap-2.5 transition-all ${
+                checked
+                  ? gradeResult?.isCorrect
+                    ? isLightMode
+                      ? 'bg-emerald-50/60 border-emerald-400'
+                      : 'bg-emerald-950/30 border-emerald-500'
+                    : isLightMode
+                    ? 'bg-rose-50/50 border-rose-300'
+                    : 'bg-rose-950/25 border-rose-500/70'
+                  : isLightMode
+                  ? 'bg-slate-50 border-dashed border-slate-300'
+                  : 'bg-[#05081f] border-dashed border-slate-700'
+              }`}
+            >
+              {selectedIds.length === 0 ? (
+                <div className="flex-1 flex flex-col items-center justify-center py-6 text-center text-sm italic text-slate-400">
+                  <span>Bấm từng câu ở kho câu theo thứ tự đúng để ghép thành đoạn hoàn chỉnh.</span>
+                </div>
+              ) : (
+                selectedIds.map((id, idx) => {
+                  const item = itemMap[id];
+                  if (!item) return null;
+                  const posRes = gradeResult?.positionResults?.[idx];
+                  const isPosCorrect = checked && posRes?.isCorrect;
+                  const isPosWrong = checked && posRes && !posRes.isCorrect;
+
+                  const rowClass = checked
+                    ? isPosCorrect
+                      ? isLightMode
+                        ? 'bg-white border-emerald-400 text-slate-900'
+                        : 'bg-emerald-950/50 border-emerald-500/70 text-emerald-100'
+                      : isLightMode
+                      ? 'bg-white border-rose-400 text-slate-900'
+                      : 'bg-rose-950/50 border-rose-500/70 text-rose-100'
+                    : isLightMode
+                    ? 'bg-white border-indigo-200 text-slate-900 shadow-2xs'
+                    : 'bg-[#0d1642] border-indigo-500/40 text-slate-100';
+
+                  return (
+                    <div
+                      key={id}
+                      className={`p-3 rounded-xl border-2 flex items-start gap-2.5 transition-all ${rowClass}`}
+                    >
+                      <span
+                        className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold shrink-0 mt-0.5 ${
+                          isPosCorrect
+                            ? 'bg-emerald-600 text-white'
+                            : isPosWrong
+                            ? 'bg-rose-600 text-white'
+                            : 'bg-indigo-600 text-white'
+                        }`}
+                      >
+                        {idx + 1}
+                      </span>
+
+                      <div className="flex-1 min-w-0 text-sm sm:text-base leading-relaxed">
+                        {item.speaker && (
+                          <span
+                            className={`inline-block mr-2 px-2 py-0.5 rounded-md text-xs font-bold align-middle ${
+                              isLightMode
+                                ? 'bg-indigo-100 text-indigo-800'
+                                : 'bg-indigo-900/70 text-cyan-200'
+                            }`}
+                          >
+                            {item.speaker}
+                          </span>
+                        )}
+                        <InlineFormattedText content={item.text} isLightMode={isLightMode} />
+                        {isPosWrong && posRes.correctPosition > 0 && (
+                          <div className="mt-1">
+                            <span
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold ${
+                                isLightMode
+                                  ? 'bg-rose-100 text-rose-700'
+                                  : 'bg-rose-900/60 text-rose-300'
+                              }`}
+                            >
+                              Vị trí đúng: #{posRes.correctPosition}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      {!checked ? (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => handleMoveSentence(idx, -1)}
+                            title="Di chuyển lên"
+                            className={`w-7 h-7 rounded-lg border flex items-center justify-center transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+                              isLightMode
+                                ? 'bg-slate-50 border-slate-200 text-slate-600 hover:border-indigo-400 hover:text-indigo-600'
+                                : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-400'
+                            }`}
+                          >
+                            <ArrowUp size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === selectedIds.length - 1}
+                            onClick={() => handleMoveSentence(idx, 1)}
+                            title="Di chuyển xuống"
+                            className={`w-7 h-7 rounded-lg border flex items-center justify-center transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+                              isLightMode
+                                ? 'bg-slate-50 border-slate-200 text-slate-600 hover:border-indigo-400 hover:text-indigo-600'
+                                : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-400'
+                            }`}
+                          >
+                            <ArrowDown size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveSentence(id)}
+                            title="Bỏ chọn câu này"
+                            className={`w-7 h-7 rounded-lg border flex items-center justify-center transition-all cursor-pointer ${
+                              isLightMode
+                                ? 'bg-rose-50 border-rose-200 text-rose-600 hover:bg-rose-500 hover:text-white'
+                                : 'bg-rose-950/60 border-rose-500/40 text-rose-300 hover:bg-rose-600 hover:text-white'
+                            }`}
+                          >
+                            <X size={14} />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="shrink-0 mt-0.5">
+                          {isPosCorrect ? (
+                            <CheckCircle2 size={18} className="text-emerald-500" />
+                          ) : (
+                            <XCircle size={18} className="text-rose-500" />
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          {/* Available Sentences Bank (while doing) */}
+          {!checked && (
+            <div className="flex flex-col gap-2 order-2 lg:order-1">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Kho câu cần sắp xếp ({availableItems.length} câu còn lại)
+              </span>
+              <div
+                className={`p-3 sm:p-4 rounded-xl border min-h-[140px] flex flex-col gap-2.5 ${
+                  isLightMode
+                    ? 'bg-slate-100/80 border-slate-200'
+                    : 'bg-[#04081a] border-slate-800'
+                }`}
+              >
+                {availableItems.length === 0 ? (
+                  <div className="flex-1 flex items-center justify-center py-6 text-center text-xs sm:text-sm italic text-emerald-600 dark:text-emerald-400 font-medium">
+                    Đã chọn đủ tất cả các câu! Bạn có thể dùng nút ↑ ↓ để chỉnh lại thứ tự hoặc bấm Kiểm tra.
+                  </div>
+                ) : (
+                  availableItems.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleAddSentence(item.id)}
+                      className={`w-full p-3.5 rounded-xl border-2 text-left transition-all flex items-start gap-2.5 cursor-pointer ${
+                        isLightMode
+                          ? 'bg-white border-slate-200 text-slate-800 hover:border-indigo-500 hover:bg-indigo-50/40 shadow-2xs'
+                          : 'bg-[#0b1438] border-slate-700 text-slate-100 hover:border-cyan-400'
+                      }`}
+                    >
+                      <span
+                        className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold uppercase shrink-0 mt-0.5 ${
+                          isLightMode
+                            ? 'bg-slate-100 text-slate-600'
+                            : 'bg-slate-800 text-cyan-300'
+                        }`}
+                      >
+                        {item.label || item.id}
+                      </span>
+                      <div className="flex-1 min-w-0 text-sm sm:text-base leading-relaxed">
+                        {item.speaker && (
+                          <span
+                            className={`inline-block mr-2 px-2 py-0.5 rounded-md text-xs font-bold align-middle ${
+                              isLightMode
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-amber-950/70 text-amber-300'
+                            }`}
+                          >
+                            {item.speaker}
+                          </span>
+                        )}
+                        <InlineFormattedText content={item.text} isLightMode={isLightMode} />
+                      </div>
+                    </button>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Side-by-side Correct Order (when checked & wrong) */}
+          {showSideBySideCorrect && correctOrderIds.length > 0 && (
+            <div className="flex flex-col gap-2 order-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                <CheckCircle2 size={14} />
+                <span>Thứ tự đúng hoàn chỉnh</span>
+              </span>
+              <div
+                className={`p-3 sm:p-4 rounded-xl border-2 flex flex-col gap-2.5 ${
+                  isLightMode
+                    ? 'bg-emerald-50/70 border-emerald-300'
+                    : 'bg-emerald-950/30 border-emerald-500/50'
+                }`}
+              >
+                {correctOrderIds.map((id, idx) => {
+                  const item = itemMap[id];
+                  if (!item) return null;
+                  return (
+                    <div
+                      key={id}
+                      className={`p-3 rounded-xl border flex items-start gap-2.5 ${
+                        isLightMode
+                          ? 'bg-white border-emerald-200 text-slate-900'
+                          : 'bg-[#081b2a] border-emerald-500/40 text-emerald-100'
+                      }`}
+                    >
+                      <span className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center text-xs font-extrabold shrink-0 mt-0.5">
+                        {idx + 1}
+                      </span>
+                      <div className="flex-1 min-w-0 text-sm sm:text-base leading-relaxed">
+                        {item.speaker && (
+                          <span
+                            className={`inline-block mr-2 px-2 py-0.5 rounded-md text-xs font-bold align-middle ${
+                              isLightMode
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-emerald-900/70 text-emerald-200'
+                            }`}
+                          >
+                            {item.speaker}
+                          </span>
+                        )}
+                        <InlineFormattedText content={item.text} isLightMode={isLightMode} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const renderReadingComprehension = () => {
+    const subQuestions = getReadingSubQuestions(question);
+    const ansMap = answer && typeof answer === 'object' ? answer : {};
+    const answeredCount = subQuestions.filter(
+      (sq) => ansMap[sq.id] && String(ansMap[sq.id]).trim() !== ''
+    ).length;
+    const paragraphs = String(question.passage || '')
+      .replace(/\\n/g, '\n')
+      .split(/\n{2,}/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    const glossary = Array.isArray(question.glossary) ? question.glossary : [];
+
+    const handleSelectSubOption = (sqId, optId) => {
+      if (checked) return;
+      onChange({
+        ...ansMap,
+        [sqId]: optId,
+      });
+    };
+
+    const passagePanel = (
+      <div
+        className={`rounded-2xl border p-4 sm:p-5 flex flex-col gap-3.5 lg:sticky lg:top-20 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto ${
+          isLightMode
+            ? 'bg-amber-50/55 border-amber-200/90 text-slate-800'
+            : 'bg-[#0b1335] border-amber-500/30 text-slate-100'
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-amber-200/70 dark:border-slate-700">
+          <div className="flex items-center gap-2 min-w-0">
+            <BookOpen size={16} className="text-amber-600 dark:text-amber-400 shrink-0" />
+            <span
+              className={`text-xs font-extrabold uppercase tracking-wider ${
+                isLightMode ? 'text-amber-800' : 'text-amber-300'
+              }`}
+            >
+              Bài đọc
+            </span>
+          </div>
+          {glossary.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowGlossary((prev) => !prev)}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+                showGlossary
+                  ? 'bg-amber-500 text-white border-amber-500'
+                  : isLightMode
+                  ? 'bg-white border-amber-300 text-amber-800 hover:bg-amber-100'
+                  : 'bg-amber-950/50 border-amber-500/40 text-amber-300'
+              }`}
+            >
+              <BookMarked size={13} />
+              <span>Từ vựng ({glossary.length})</span>
+            </button>
+          )}
+        </div>
+
+        {question.passage_title && (
+          <h3
+            className={`text-base sm:text-lg font-extrabold m-0 leading-snug ${
+              isLightMode ? 'text-slate-900' : 'text-white'
+            }`}
+          >
+            <InlineFormattedText content={question.passage_title} isLightMode={isLightMode} />
+          </h3>
+        )}
+
+        <div className="flex flex-col gap-3 text-[15px] sm:text-base leading-[1.85]">
+          {paragraphs.map((para, pIdx) => (
+            <p key={pIdx} className="m-0">
+              <InlineFormattedText content={para} isLightMode={isLightMode} />
+            </p>
+          ))}
+        </div>
+
+        {showGlossary && glossary.length > 0 && (
+          <div
+            className={`mt-1 pt-3 border-t flex flex-col gap-2 ${
+              isLightMode ? 'border-amber-200' : 'border-slate-700'
+            }`}
+          >
+            <div className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+              Chú giải từ vựng
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {glossary.map((g, gIdx) => (
+                <div
+                  key={gIdx}
+                  className={`px-2.5 py-1 rounded-lg text-xs sm:text-sm border ${
+                    isLightMode
+                      ? 'bg-white border-amber-200 text-slate-700'
+                      : 'bg-slate-900/70 border-slate-700 text-slate-200'
+                  }`}
+                >
+                  <strong className={isLightMode ? 'text-indigo-700' : 'text-cyan-300'}>
+                    {g.word}
+                  </strong>
+                  <span className="mx-1 opacity-60">:</span>
+                  <span>{g.meaning}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Mobile quick button to jump to questions */}
+        <div className="lg:hidden pt-2">
+          <button
+            type="button"
+            onClick={() => setReadingMobileTab('questions')}
+            className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer border-none"
+          >
+            <span>Chuyển sang trả lời câu hỏi ({answeredCount}/{subQuestions.length})</span>
+            <ArrowRight size={16} />
+          </button>
+        </div>
+      </div>
+    );
+
+    const questionsPanel = (
+      <div className="flex flex-col gap-4">
+        {/* Mobile quick shortcut back to passage */}
+        <div className="flex items-center justify-between lg:hidden">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            Câu hỏi đọc hiểu ({answeredCount}/{subQuestions.length})
+          </span>
+          <button
+            type="button"
+            onClick={() => setReadingMobileTab('passage')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
+              isLightMode
+                ? 'bg-amber-50 border-amber-300 text-amber-800'
+                : 'bg-amber-950/50 border-amber-500/40 text-amber-300'
+            }`}
+          >
+            <BookOpen size={13} />
+            <span>Xem lại bài đọc</span>
+          </button>
+        </div>
+
+        {subQuestions.map((sq, sqIdx) => {
+          const selectedOptId = String(ansMap[sq.id] || '').trim().toUpperCase();
+          const subRes = gradeResult?.subResults?.[sqIdx];
+
+          return (
+            <div
+              key={sq.id}
+              className={`p-4 rounded-xl border-2 flex flex-col gap-3 transition-all ${
+                checked
+                  ? subRes?.isCorrect
+                    ? isLightMode
+                      ? 'bg-emerald-50/40 border-emerald-300'
+                      : 'bg-emerald-950/20 border-emerald-500/50'
+                    : isLightMode
+                    ? 'bg-rose-50/40 border-rose-300'
+                    : 'bg-rose-950/20 border-rose-500/50'
+                  : isLightMode
+                  ? 'bg-slate-50/70 border-slate-200'
+                  : 'bg-[#05081f] border-slate-800'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div
+                  className={`text-sm sm:text-base font-bold leading-snug ${
+                    isLightMode ? 'text-slate-900' : 'text-slate-100'
+                  }`}
+                >
+                  <span className="inline-block mr-2 px-2 py-0.5 rounded-md text-xs font-extrabold bg-indigo-600 text-white align-middle">
+                    {subQuestions.length > 1 ? `Câu ${sqIdx + 1}` : 'Câu hỏi'}
+                  </span>
+                  <InlineFormattedText content={sq.prompt} isLightMode={isLightMode} />
+                </div>
+
+                {checked && (
+                  <span className="shrink-0 mt-0.5">
+                    {subRes?.isCorrect ? (
+                      <CheckCircle2 size={18} className="text-emerald-500" />
+                    ) : (
+                      <XCircle size={18} className="text-rose-500" />
+                    )}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-2">
+                {sq.options.map((opt) => {
+                  const optId = String(opt.id).trim().toUpperCase();
+                  const isSelected = selectedOptId === optId;
+                  const isCorrectOpt = optId === sq.correct_answer;
+
+                  let btnStyle = isLightMode
+                    ? 'bg-white border-slate-200 text-slate-800 hover:border-indigo-400 hover:bg-indigo-50/40'
+                    : 'bg-[#0b1438] border-slate-700 text-slate-200 hover:border-cyan-400/70';
+
+                  if (checked) {
+                    if (isCorrectOpt) {
+                      btnStyle = isLightMode
+                        ? 'bg-emerald-50 border-emerald-500 text-emerald-900 font-bold ring-1 ring-emerald-300'
+                        : 'bg-emerald-950/60 border-emerald-400 text-emerald-200 font-bold';
+                    } else if (isSelected && !isCorrectOpt) {
+                      btnStyle = isLightMode
+                        ? 'bg-rose-50 border-rose-500 text-rose-900 ring-1 ring-rose-300'
+                        : 'bg-rose-950/60 border-rose-500 text-rose-200';
+                    } else {
+                      btnStyle = isLightMode
+                        ? 'bg-slate-50 border-slate-200 text-slate-400'
+                        : 'bg-[#060b21] border-slate-800 text-slate-500';
+                    }
+                  } else if (isSelected) {
+                    btnStyle = isLightMode
+                      ? 'bg-indigo-50 border-indigo-600 text-indigo-950 font-semibold ring-2 ring-indigo-200'
+                      : 'bg-indigo-950/70 border-cyan-400 text-cyan-100 font-semibold ring-1 ring-cyan-400/40';
+                  }
+
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      disabled={checked}
+                      onClick={() => handleSelectSubOption(sq.id, opt.id)}
+                      className={`w-full p-3 rounded-xl border-2 text-left transition-all flex items-center justify-between gap-2.5 text-sm sm:text-[15px] ${
+                        checked ? 'cursor-default' : 'cursor-pointer'
+                      } ${btnStyle}`}
+                    >
+                      <div className="flex items-start gap-2.5 flex-1">
+                        <span
+                          className={`w-6 h-6 rounded-md flex items-center justify-center text-xs font-extrabold shrink-0 mt-0.5 ${
+                            checked && isCorrectOpt
+                              ? 'bg-emerald-600 text-white'
+                              : checked && isSelected && !isCorrectOpt
+                              ? 'bg-rose-600 text-white'
+                              : isSelected
+                              ? 'bg-indigo-600 text-white'
+                              : isLightMode
+                              ? 'bg-slate-100 text-slate-600'
+                              : 'bg-slate-800 text-slate-300'
+                          }`}
+                        >
+                          {opt.id}
+                        </span>
+                        <span className="leading-snug">
+                          <InlineFormattedText content={opt.text} isLightMode={isLightMode} />
+                        </span>
+                      </div>
+
+                      {checked && isCorrectOpt && (
+                        <CheckCircle2 size={17} className="text-emerald-500 shrink-0" />
+                      )}
+                      {checked && isSelected && !isCorrectOpt && (
+                        <XCircle size={17} className="text-rose-500 shrink-0" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {checked && sq.explanation && (
+                <div
+                  className={`p-3 rounded-lg border text-xs sm:text-sm leading-relaxed flex items-start gap-2 ${
+                    isLightMode
+                      ? 'bg-sky-50 border-sky-200 text-slate-700'
+                      : 'bg-[#0b1742] border-cyan-500/30 text-slate-200'
+                  }`}
+                >
+                  <Brain size={15} className="text-sky-500 shrink-0 mt-0.5" />
+                  <div>
+                    <strong className="text-sky-600 dark:text-cyan-300 mr-1">Giải thích:</strong>
+                    <InlineFormattedText content={sq.explanation} isLightMode={isLightMode} />
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    );
+
+    return (
+      <div className="flex flex-col gap-4">
+        {/* Narrow-screen Tab Switcher */}
+        <div
+          className={`lg:hidden grid grid-cols-2 p-1 rounded-xl border ${
+            isLightMode ? 'bg-slate-100 border-slate-200' : 'bg-[#04081c] border-slate-800'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => setReadingMobileTab('passage')}
+            className={`py-2 px-3 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer border-none ${
+              readingMobileTab === 'passage'
+                ? 'bg-amber-500 text-white shadow-xs'
+                : isLightMode
+                ? 'bg-transparent text-slate-600'
+                : 'bg-transparent text-slate-400'
+            }`}
+          >
+            <BookOpen size={15} />
+            <span>Bài đọc</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setReadingMobileTab('questions')}
+            className={`py-2 px-3 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer border-none ${
+              readingMobileTab === 'questions'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : isLightMode
+                ? 'bg-transparent text-slate-600'
+                : 'bg-transparent text-slate-400'
+            }`}
+          >
+            <HelpCircle size={15} />
+            <span>
+              Câu hỏi ({answeredCount}/{subQuestions.length})
+            </span>
+          </button>
+        </div>
+
+        {/* Wide-screen split layout / Narrow-screen active tab */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div
+            className={`lg:col-span-6 ${
+              readingMobileTab === 'passage' ? 'block' : 'hidden lg:block'
+            }`}
+          >
+            {passagePanel}
+          </div>
+          <div
+            className={`lg:col-span-6 ${
+              readingMobileTab === 'questions' ? 'block' : 'hidden lg:block'
+            }`}
+          >
+            {questionsPanel}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   const renderBody = () => {
     switch (question.type) {
       case 'multiple_choice':
@@ -740,6 +1434,10 @@ const LearnQuestionCard = ({
         return renderWriteSentence();
       case 'word_order':
         return renderWordOrder();
+      case 'sentence_order':
+        return renderSentenceOrder();
+      case 'reading_comprehension':
+        return renderReadingComprehension();
       default:
         return <div className="text-rose-500">Không hỗ trợ dạng câu hỏi: {question.type}</div>;
     }
@@ -847,7 +1545,12 @@ const LearnQuestionCard = ({
             ) : (
               <>
                 <XCircle size={20} className="shrink-0" />
-                <span>Chưa chính xác. Hãy xem lại đáp án và giải thích bên dưới nhé.</span>
+                <span>
+                  {question.type === 'reading_comprehension' &&
+                  typeof gradeResult?.correctSubCount === 'number'
+                    ? `Bạn trả lời đúng ${gradeResult.correctSubCount}/${gradeResult.totalSubCount} câu hỏi đọc hiểu. Hãy xem lại đáp án và giải thích nhé.`
+                    : 'Chưa chính xác. Hãy xem lại đáp án và giải thích bên dưới nhé.'}
+                </span>
               </>
             )}
           </div>
