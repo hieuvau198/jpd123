@@ -15,30 +15,50 @@ import {
   serverTimestamp
 } from 'firebase/firestore';
 
+import {
+  DEFAULT_CACHE_TTL_MS,
+  isCacheFresh,
+  registerCacheClearer,
+} from '@/shared/utils/cacheManager';
+
 const DEFAULT_SLOTS_COLLECTION = 'default_slots';
 const SLOTS_COLLECTION = 'slots';
 const FIRESTORE_BATCH_LIMIT = 450;
 const FIRESTORE_IN_LIMIT = 30;
 
-// In-memory cache
+// In-memory cache with TTL
 const cache = {
   defaultSlots: null,
+  defaultSlotsAt: 0,
   slotsByStudent: {},
+  slotsByStudentAt: {},
   allSlots: null,
+  allSlotsAt: 0,
 };
 
 export const clearSlotCache = () => {
   cache.defaultSlots = null;
+  cache.defaultSlotsAt = 0;
   cache.slotsByStudent = {};
+  cache.slotsByStudentAt = {};
   cache.allSlots = null;
+  cache.allSlotsAt = 0;
 };
+
+registerCacheClearer(clearSlotCache);
 
 /* =========================================================================
    1. DEFAULT SLOTS (Khung giờ mặc định: dayOfWeek, startTime, endTime)
    ========================================================================= */
 
 export const getAllDefaultSlots = async (forceRefresh = false) => {
-  if (!forceRefresh && cache.defaultSlots) return cache.defaultSlots;
+  if (
+    !forceRefresh &&
+    cache.defaultSlots &&
+    isCacheFresh(cache.defaultSlotsAt, DEFAULT_CACHE_TTL_MS)
+  ) {
+    return cache.defaultSlots;
+  }
   try {
     const snapshot = await getDocs(collection(db, DEFAULT_SLOTS_COLLECTION));
     const items = [];
@@ -48,6 +68,7 @@ export const getAllDefaultSlots = async (forceRefresh = false) => {
     // Sắp xếp theo giờ bắt đầu trong ngày
     items.sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
     cache.defaultSlots = items;
+    cache.defaultSlotsAt = Date.now();
     return items;
   } catch (error) {
     console.error('Lỗi khi lấy default_slots:', error);
@@ -124,7 +145,9 @@ export const deleteDefaultSlot = async (id) => {
    ========================================================================= */
 
 export const getAllSlots = async (forceRefresh = false) => {
-  if (!forceRefresh && cache.allSlots) return cache.allSlots;
+  if (!forceRefresh && cache.allSlots && isCacheFresh(cache.allSlotsAt, DEFAULT_CACHE_TTL_MS)) {
+    return cache.allSlots;
+  }
   try {
     const snapshot = await getDocs(collection(db, SLOTS_COLLECTION));
     const items = [];
@@ -132,6 +155,7 @@ export const getAllSlots = async (forceRefresh = false) => {
       items.push({ id: d.id, ...d.data() });
     });
     cache.allSlots = items;
+    cache.allSlotsAt = Date.now();
     return items;
   } catch (error) {
     console.error('Lỗi khi lấy tất cả slots:', error);
@@ -157,7 +181,11 @@ export const getSlotsByDateAndDefaultSlotId = async (dateStr, defaultSlotId) => 
 };
 
 export const getSlotsByStudentId = async (studentId, forceRefresh = false) => {
-  if (!forceRefresh && cache.slotsByStudent[studentId]) {
+  if (
+    !forceRefresh &&
+    cache.slotsByStudent[studentId] &&
+    isCacheFresh(cache.slotsByStudentAt[studentId], DEFAULT_CACHE_TTL_MS)
+  ) {
     return cache.slotsByStudent[studentId];
   }
   try {
@@ -173,6 +201,7 @@ export const getSlotsByStudentId = async (studentId, forceRefresh = false) => {
     // Sắp xếp ngày học tăng dần
     items.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
     cache.slotsByStudent[studentId] = items;
+    cache.slotsByStudentAt[studentId] = Date.now();
     return items;
   } catch (error) {
     console.error(`Lỗi khi lấy slots của học sinh ${studentId}:`, error);

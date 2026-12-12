@@ -1,22 +1,36 @@
 import { db } from './firebase-config';
 import { collection, getDocs, doc, addDoc, updateDoc, deleteDoc, query, where, serverTimestamp } from 'firebase/firestore';
+import {
+  DEFAULT_CACHE_TTL_MS,
+  isCacheFresh,
+  registerCacheClearer,
+} from '@/shared/utils/cacheManager';
 
 const COLLECTION_NAME = 'missions';
 
-// Simple in-memory cache to prevent redundant Firebase queries
+// Simple in-memory cache with TTL to prevent redundant Firebase queries
 const missionCache = {};
+const missionCacheAt = {};
 
 export const clearMissionCache = (userId = null) => {
   if (userId) {
     delete missionCache[userId];
+    delete missionCacheAt[userId];
   } else {
     Object.keys(missionCache).forEach((key) => delete missionCache[key]);
+    Object.keys(missionCacheAt).forEach((key) => delete missionCacheAt[key]);
   }
 };
 
+registerCacheClearer(() => clearMissionCache());
+
 export const getUserMissions = async (userId, forceRefresh = false) => {
-  // 1. Return cached result if available and we aren't forcing a refresh
-  if (!forceRefresh && missionCache[userId]) {
+  // 1. Return cached result if available, fresh, and we aren't forcing a refresh
+  if (
+    !forceRefresh &&
+    missionCache[userId] &&
+    isCacheFresh(missionCacheAt[userId], DEFAULT_CACHE_TTL_MS)
+  ) {
     return missionCache[userId];
   }
 
@@ -32,6 +46,7 @@ export const getUserMissions = async (userId, forceRefresh = false) => {
     
     // 2. Save fetched data to cache
     missionCache[userId] = sortedMissions;
+    missionCacheAt[userId] = Date.now();
     
     return sortedMissions;
   } catch (error) {
@@ -50,7 +65,7 @@ export const createMission = async (missionData) => {
     
     // 3. Invalidate cache for the user so next load fetches fresh data
     if (missionData.userId) {
-      delete missionCache[missionData.userId];
+      clearMissionCache(missionData.userId);
     }
     
     return { success: true, id: docRef.id };
@@ -67,10 +82,10 @@ export const updateMission = async (id, missionData) => {
     
     // 4. Invalidate cache
     if (missionData.userId) {
-      delete missionCache[missionData.userId];
+      clearMissionCache(missionData.userId);
     } else {
       // Clear all cache if we don't explicitly know the user ID
-      Object.keys(missionCache).forEach(key => delete missionCache[key]);
+      clearMissionCache();
     }
 
     return { success: true };
@@ -87,9 +102,9 @@ export const deleteMission = async (id, userId = null) => {
     
     // 5. Invalidate cache
     if (userId) {
-      delete missionCache[userId];
+      clearMissionCache(userId);
     } else {
-      Object.keys(missionCache).forEach(key => delete missionCache[key]);
+      clearMissionCache();
     }
 
     return { success: true };

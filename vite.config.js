@@ -5,6 +5,31 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const APP_VERSION = `${Date.now()}-${(process.env.VERCEL_GIT_COMMIT_SHA || 'local').slice(0, 8)}`
+
+/**
+ * Emit `version.json` into the production build output so the running SPA
+ * can detect new deployments without waiting for a manual page reload.
+ */
+function versionManifestPlugin(version) {
+  return {
+    name: 'version-manifest',
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'version.json',
+        source: JSON.stringify(
+          {
+            version,
+            builtAt: new Date().toISOString(),
+          },
+          null,
+          2
+        ),
+      })
+    },
+  }
+}
 
 /**
  * Convert OKLCH color values (emitted by Tailwind CSS v4) to standard sRGB hex/rgba
@@ -195,10 +220,14 @@ function safariCssCompatPlugin() {
 }
 
 export default defineConfig({
+  define: {
+    'import.meta.env.VITE_APP_VERSION': JSON.stringify(APP_VERSION),
+  },
   plugins: [
     react(),
     tailwindcss(),
     safariCssCompatPlugin(),
+    versionManifestPlugin(APP_VERSION),
   ],
   resolve: {
     alias: {

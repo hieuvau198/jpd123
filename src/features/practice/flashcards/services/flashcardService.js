@@ -13,6 +13,11 @@ import {
   startAfter
 } from 'firebase/firestore';
 import tagsData from '@/shared/data/tags.json';
+import {
+  DEFAULT_CACHE_TTL_MS,
+  isCacheFresh,
+  registerCacheClearer,
+} from '@/shared/utils/cacheManager';
 
 const COLLECTION_NAME = 'flashcards';
 
@@ -20,18 +25,28 @@ const COLLECTION_NAME = 'flashcards';
 // This stores fetched data temporarily while the app is open
 const cache = {
   all: null,
+  allAt: 0,
   byTag: {},
+  byTagAt: {},
   byTagPaginated: {},
-  byId: {}
+  byTagPaginatedAt: {},
+  byId: {},
+  byIdAt: {},
 };
 
 // Helper function to clear cache when data is modified (saved/deleted)
 export const clearFlashcardCache = () => {
   cache.all = null;
+  cache.allAt = 0;
   cache.byTag = {};
+  cache.byTagAt = {};
   cache.byTagPaginated = {};
+  cache.byTagPaginatedAt = {};
   cache.byId = {};
+  cache.byIdAt = {};
 };
+
+registerCacheClearer(clearFlashcardCache);
 
 const normalizeTag = (val) => (typeof val === 'string' ? val.trim().toLowerCase() : '');
 
@@ -81,19 +96,24 @@ const buildTagWhereConstraint = (tagValues) => {
   return where('tags', 'array-contains-any', tagValues.slice(0, 30));
 };
 
-export const getAllFlashcards = async () => {
-  if (cache.all) return cache.all; // Return cached data if available
+export const getAllFlashcards = async (forceRefresh = false) => {
+  if (!forceRefresh && cache.all && isCacheFresh(cache.allAt, DEFAULT_CACHE_TTL_MS)) {
+    return cache.all; // Return cached data if still fresh
+  }
 
   try {
     const querySnapshot = await getDocs(collection(db, COLLECTION_NAME));
+    const now = Date.now();
     const flashcards = [];
     querySnapshot.forEach((d) => {
       const data = { type: 'flashcard', ...d.data(), id: d.id };
       flashcards.push(data);
       cache.byId[d.id] = data; // Also cache individual items for quick lookup
+      cache.byIdAt[d.id] = now;
     });
 
     cache.all = flashcards; // Save to cache
+    cache.allAt = now;
     return flashcards;
   } catch (error) {
     console.error("Error fetching flashcards:", error);
@@ -101,16 +121,23 @@ export const getAllFlashcards = async () => {
   }
 };
 
-export const getFlashcardsByTag = async (tag) => {
+export const getFlashcardsByTag = async (tag, forceRefresh = false) => {
   const tagValues = resolveWordTagValues(tag);
   if (tagValues.length === 0) return [];
 
   const cacheKey = getCanonicalTagKey(tag);
-  if (cache.byTag[cacheKey]) return cache.byTag[cacheKey]; // Return cached list for this tag if available
+  if (
+    !forceRefresh &&
+    cache.byTag[cacheKey] &&
+    isCacheFresh(cache.byTagAt[cacheKey], DEFAULT_CACHE_TTL_MS)
+  ) {
+    return cache.byTag[cacheKey]; // Return cached list for this tag if still fresh
+  }
 
   try {
     const q = query(collection(db, COLLECTION_NAME), buildTagWhereConstraint(tagValues));
     const querySnapshot = await getDocs(q);
+    const now = Date.now();
     const flashcards = [];
     const seenIds = new Set();
 
@@ -120,9 +147,11 @@ export const getFlashcardsByTag = async (tag) => {
       const data = { type: 'flashcard', ...d.data(), id: d.id };
       flashcards.push(data);
       cache.byId[d.id] = data; // Also cache individual items so Detail page loads instantly
+      cache.byIdAt[d.id] = now;
     });
 
     cache.byTag[cacheKey] = flashcards; // Save to cache
+    cache.byTagAt[cacheKey] = now;
     return flashcards;
   } catch (error) {
     console.error(`Error fetching flashcards for tag ${tag}:`, error);
@@ -134,12 +163,16 @@ export const getFlashcardsByTag = async (tag) => {
  * Fetches the initial batch (default max 10) of flashcards for a tag,
  * matching any value configured in tags.json, with in-memory caching.
  */
-export const getFlashcardsByTagPaginated = async (tag, initialLimit = 10) => {
+export const getFlashcardsByTagPaginated = async (tag, initialLimit = 10, forceRefresh = false) => {
   const tagValues = resolveWordTagValues(tag);
   if (tagValues.length === 0) return { items: [], hasMore: false };
 
   const cacheKey = getCanonicalTagKey(tag);
-  if (cache.byTagPaginated[cacheKey]) {
+  if (
+    !forceRefresh &&
+    cache.byTagPaginated[cacheKey] &&
+    isCacheFresh(cache.byTagPaginatedAt[cacheKey], DEFAULT_CACHE_TTL_MS)
+  ) {
     const cached = cache.byTagPaginated[cacheKey];
     return { items: cached.items, hasMore: cached.hasMore };
   }
@@ -152,6 +185,7 @@ export const getFlashcardsByTagPaginated = async (tag, initialLimit = 10) => {
       limit(initialLimit + 1)
     );
     const querySnapshot = await getDocs(q);
+    const now = Date.now();
     const docs = querySnapshot.docs;
 
     const hasMore = docs.length > initialLimit;
@@ -162,12 +196,14 @@ export const getFlashcardsByTagPaginated = async (tag, initialLimit = 10) => {
     const items = visibleDocs.map((d) => {
       const data = { type: 'flashcard', ...d.data(), id: d.id };
       cache.byId[d.id] = data;
+      cache.byIdAt[d.id] = now;
       return data;
     });
 
     if (bufferedDoc) {
       const bufferedData = { type: 'flashcard', ...bufferedDoc.data(), id: bufferedDoc.id };
       cache.byId[bufferedDoc.id] = bufferedData;
+      cache.byIdAt[bufferedDoc.id] = now;
     }
 
     cache.byTagPaginated[cacheKey] = {
@@ -176,6 +212,7 @@ export const getFlashcardsByTagPaginated = async (tag, initialLimit = 10) => {
       bufferedDoc,
       hasMore
     };
+    cache.byTagPaginatedAt[cacheKey] = now;
 
     return { items, hasMore };
   } catch (error) {
@@ -246,6 +283,7 @@ export const loadMoreFlashcardsByTag = async (tag, batchSize = 20) => {
       bufferedDoc: nextBufferedDoc,
       hasMore
     };
+    cache.byTagPaginatedAt[cacheKey] = Date.now();
 
     return { items: updatedItems, hasMore, newlyLoadedCount: newItems.length };
   } catch (error) {
@@ -254,8 +292,14 @@ export const loadMoreFlashcardsByTag = async (tag, batchSize = 20) => {
   }
 };
 
-export const getFlashcardById = async (id) => {
-  if (cache.byId[id]) return cache.byId[id]; // Instant load if we fetched this from the list view
+export const getFlashcardById = async (id, forceRefresh = false) => {
+  if (
+    !forceRefresh &&
+    cache.byId[id] &&
+    isCacheFresh(cache.byIdAt[id], DEFAULT_CACHE_TTL_MS)
+  ) {
+    return cache.byId[id]; // Instant load if we fetched this from the list view
+  }
 
   try {
     const docRef = doc(db, COLLECTION_NAME, id);
@@ -263,6 +307,7 @@ export const getFlashcardById = async (id) => {
     if (docSnap.exists()) {
       const data = { type: 'flashcard', ...docSnap.data(), id: docSnap.id };
       cache.byId[id] = data; // Save to cache
+      cache.byIdAt[id] = Date.now();
       return data;
     }
     return null;

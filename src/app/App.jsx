@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react';
 import './App.css';
 
 import NavBar from '@/shared/components/layout/NavBar';
+import AppUpdateBanner from '@/shared/components/layout/AppUpdateBanner';
 import ProtectedRoute from '@/shared/components/layout/ProtectedRoute';
 import ErrorBoundary from '@/shared/components/layout/ErrorBoundary';
 import { lazyWithRetry } from '@/shared/utils/lazyWithRetry';
@@ -31,6 +32,7 @@ export default function App() {
         <div className="snow-layer-2" />
       </div>
       <NavBar />
+      <AppUpdateBanner />
 
       <div className="relative z-10 min-h-screen app-content">
         <ErrorBoundary>

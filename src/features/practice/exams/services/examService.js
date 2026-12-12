@@ -2,30 +2,46 @@
 import { db } from '@/shared/services/firebase-config';
 import { collection, getDocs, doc, setDoc, deleteDoc, getDoc } from 'firebase/firestore';
 import tagsData from '@/shared/data/tags.json';
+import {
+  DEFAULT_CACHE_TTL_MS,
+  isCacheFresh,
+  registerCacheClearer,
+} from '@/shared/utils/cacheManager';
 
 const COLLECTION_NAME = 'exams';
 
 const cache = {
   all: null,
+  allAt: 0,
   byTag: {},
+  byTagAt: {},
   byId: {},
+  byIdAt: {},
 };
 
 export const clearExamCache = () => {
   cache.all = null;
+  cache.allAt = 0;
   cache.byTag = {};
+  cache.byTagAt = {};
   cache.byId = {};
+  cache.byIdAt = {};
 };
+
+registerCacheClearer(clearExamCache);
 
 const normalizeText = (text) => String(text || '').trim().toLowerCase();
 
-export const getAllExams = async () => {
-  if (cache.all) return cache.all;
+export const getAllExams = async (forceRefresh = false) => {
+  if (!forceRefresh && cache.all && isCacheFresh(cache.allAt, DEFAULT_CACHE_TTL_MS)) {
+    return cache.all;
+  }
   try {
     const querySnapshot = await getDocs(collection(db, COLLECTION_NAME));
     const exams = [];
     const backfillPromises = [];
     const nowIso = new Date().toISOString();
+    const now = Date.now();
 
     querySnapshot.forEach((d) => {
       const rawData = d.data();
@@ -41,6 +57,7 @@ export const getAllExams = async () => {
       const data = { ...rawData, id: d.id, type: 'exam', createdAt };
       exams.push(data);
       cache.byId[d.id] = data;
+      cache.byIdAt[d.id] = now;
     });
 
     if (backfillPromises.length > 0) {
@@ -48,6 +65,7 @@ export const getAllExams = async () => {
     }
 
     cache.all = exams;
+    cache.allAt = now;
     return exams;
   } catch (error) {
     console.error('Error fetching exams:', error);
@@ -55,14 +73,20 @@ export const getAllExams = async () => {
   }
 };
 
-export const getExamsByTag = async (tagId) => {
+export const getExamsByTag = async (tagId, forceRefresh = false) => {
   if (!tagId || tagId === 'all') {
-    return await getAllExams();
+    return await getAllExams(forceRefresh);
   }
-  if (cache.byTag[tagId]) return cache.byTag[tagId];
+  if (
+    !forceRefresh &&
+    cache.byTag[tagId] &&
+    isCacheFresh(cache.byTagAt[tagId], DEFAULT_CACHE_TTL_MS)
+  ) {
+    return cache.byTag[tagId];
+  }
 
   try {
-    const allExams = await getAllExams();
+    const allExams = await getAllExams(forceRefresh);
     const tagConfig = tagsData.find(
       (t) => normalizeText(t.id) === normalizeText(tagId)
     );
@@ -80,6 +104,7 @@ export const getExamsByTag = async (tagId) => {
     });
 
     cache.byTag[tagId] = matched;
+    cache.byTagAt[tagId] = Date.now();
     return matched;
   } catch (error) {
     console.error(`Error fetching exams for tag ${tagId}:`, error);
@@ -87,14 +112,21 @@ export const getExamsByTag = async (tagId) => {
   }
 };
 
-export const getExamById = async (id) => {
-  if (cache.byId[id]) return cache.byId[id];
+export const getExamById = async (id, forceRefresh = false) => {
+  if (
+    !forceRefresh &&
+    cache.byId[id] &&
+    isCacheFresh(cache.byIdAt[id], DEFAULT_CACHE_TTL_MS)
+  ) {
+    return cache.byId[id];
+  }
   try {
     const docRef = doc(db, COLLECTION_NAME, id);
     const docSnap = await getDoc(docRef);
     if (docSnap.exists()) {
       const data = { ...docSnap.data(), id: docSnap.id, type: 'exam' };
       cache.byId[id] = data;
+      cache.byIdAt[id] = Date.now();
       return data;
     }
     return null;
