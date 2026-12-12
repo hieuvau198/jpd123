@@ -1,24 +1,14 @@
 // src/components/PracticeCard.jsx
 import React from 'react';
-import { Tag as TagIcon, CheckCircle2 } from 'lucide-react';
-import SUBJECTS_DATA from '@/shared/data/subjects.json';
-import TAGS_DATA from '@/shared/data/tags.json';
+import { Tag as TagIcon, CheckCircle2, GraduationCap } from 'lucide-react';
+import { normalizeText } from '@/shared/utils/textUtils';
 
-const getTagName = (tagId) => {
-  const exactTag = TAGS_DATA.find(t => t.id === tagId);
-  if (exactTag) return exactTag.name;
-  const aliasTag = TAGS_DATA.find(
-    t => Array.isArray(t.values) && t.values.includes(tagId)
-  );
-  return aliasTag ? aliasTag.name : tagId;
+const resolveTagName = (tagValue, tagLabelMap) => {
+  if (!tagLabelMap) return tagValue;
+  return tagLabelMap[tagValue] || tagLabelMap[normalizeText(tagValue)] || tagValue;
 };
 
-const getSubjectName = (subjectId) => {
-  const sub = SUBJECTS_DATA.find(s => s.id === subjectId);
-  return sub ? sub.name : subjectId;
-};
-
-const PracticeCard = ({ practice, onClick, userProgress }) => {
+const PracticeCard = ({ practice, onClick, userProgress, tagLabelMap }) => {
   // Kiểm tra bài tập đã được làm chưa
   const isCompleted = userProgress !== undefined && userProgress !== null;
   const score = isCompleted ? (userProgress.completion ?? 0) : null;
@@ -56,14 +46,24 @@ const PracticeCard = ({ practice, onClick, userProgress }) => {
 
       <div className="flex justify-between items-end mt-auto">
         <div className="flex flex-col gap-3 w-full">
-          {practice.tags && practice.tags.length > 0 && (
+          {(practice.grade || (practice.tags && practice.tags.length > 0)) && (
             <div className="flex flex-wrap gap-1.5 border-t border-gray-100 pt-3 w-full">
-              {practice.tags.map(tagId => (
-                <span key={tagId} className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-[10px] font-medium border border-gray-200">
-                  <TagIcon size={10} className="opacity-50" />
-                  {getTagName(tagId)}
+              {practice.grade && (
+                <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-semibold border border-blue-200">
+                  <GraduationCap size={10} />
+                  {practice.grade}
                 </span>
-              ))}
+              )}
+              {practice.tags &&
+                practice.tags.map((tagId) => (
+                  <span
+                    key={tagId}
+                    className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-[10px] font-medium border border-gray-200"
+                  >
+                    <TagIcon size={10} className="opacity-50" />
+                    {resolveTagName(tagId, tagLabelMap)}
+                  </span>
+                ))}
             </div>
           )}
         </div>

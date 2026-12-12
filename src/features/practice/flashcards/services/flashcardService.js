@@ -12,12 +12,12 @@ import {
   limit,
   startAfter
 } from 'firebase/firestore';
-import tagsData from '@/shared/data/tags.json';
 import {
   DEFAULT_CACHE_TTL_MS,
   isCacheFresh,
   registerCacheClearer,
 } from '@/shared/utils/cacheManager';
+import { itemMatchesDynamicTag } from '@/shared/services/tagService';
 
 const COLLECTION_NAME = 'flashcards';
 
@@ -48,45 +48,25 @@ export const clearFlashcardCache = () => {
 
 registerCacheClearer(clearFlashcardCache);
 
-const normalizeTag = (val) => (typeof val === 'string' ? val.trim().toLowerCase() : '');
-
-const findTagConfig = (tagId) => {
-  const normalized = normalizeTag(tagId);
-  if (!normalized) return null;
-
-  return (
-    tagsData.find((t) => normalizeTag(t.id) === normalized) ||
-    tagsData.find((t) =>
-      [...(t.values || []), ...(t.aliases || [])].some((v) => normalizeTag(v) === normalized)
-    ) ||
-    null
-  );
-};
-
 /**
- * Resolves a tag ID into all accepted tag values defined in data/system/tags.json.
+ * Resolves a tag ID or tag object into accepted tag values (without hardcoded JSON files).
  */
-export const resolveWordTagValues = (tagId) => {
-  if (!tagId) return [];
-  const tagConfig = findTagConfig(tagId);
-  if (!tagConfig) return [tagId];
-
-  const configured = [
-    ...(Array.isArray(tagConfig.values) ? tagConfig.values : []),
-    ...(Array.isArray(tagConfig.aliases) ? tagConfig.aliases : []),
-    tagConfig.id
-  ];
-
-  const uniqueValues = Array.from(
-    new Set(configured.filter((v) => typeof v === 'string' && v.trim() !== ''))
+export const resolveWordTagValues = (tagOrId) => {
+  if (!tagOrId) return [];
+  if (typeof tagOrId === 'string') {
+    const trimmed = tagOrId.trim();
+    return trimmed ? [trimmed] : [];
+  }
+  const values = [tagOrId.id, tagOrId.tagKey, tagOrId.name].filter(
+    (v) => typeof v === 'string' && v.trim() !== ''
   );
-
-  return uniqueValues.length > 0 ? uniqueValues : [tagId];
+  return Array.from(new Set(values));
 };
 
-const getCanonicalTagKey = (tagId) => {
-  const tagConfig = findTagConfig(tagId);
-  return tagConfig ? tagConfig.id : tagId;
+const getCanonicalTagKey = (tagOrId) => {
+  if (!tagOrId) return '';
+  if (typeof tagOrId === 'string') return tagOrId.trim().toLowerCase();
+  return String(tagOrId.id || tagOrId.tagKey || tagOrId.name || '').trim().toLowerCase();
 };
 
 const buildTagWhereConstraint = (tagValues) => {
@@ -122,8 +102,9 @@ export const getAllFlashcards = async (forceRefresh = false) => {
 };
 
 export const getFlashcardsByTag = async (tag, forceRefresh = false) => {
-  const tagValues = resolveWordTagValues(tag);
-  if (tagValues.length === 0) return [];
+  if (!tag || tag === 'all') {
+    return await getAllFlashcards(forceRefresh);
+  }
 
   const cacheKey = getCanonicalTagKey(tag);
   if (
@@ -131,30 +112,17 @@ export const getFlashcardsByTag = async (tag, forceRefresh = false) => {
     cache.byTag[cacheKey] &&
     isCacheFresh(cache.byTagAt[cacheKey], DEFAULT_CACHE_TTL_MS)
   ) {
-    return cache.byTag[cacheKey]; // Return cached list for this tag if still fresh
+    return cache.byTag[cacheKey];
   }
 
   try {
-    const q = query(collection(db, COLLECTION_NAME), buildTagWhereConstraint(tagValues));
-    const querySnapshot = await getDocs(q);
-    const now = Date.now();
-    const flashcards = [];
-    const seenIds = new Set();
-
-    querySnapshot.forEach((d) => {
-      if (seenIds.has(d.id)) return;
-      seenIds.add(d.id);
-      const data = { type: 'flashcard', ...d.data(), id: d.id };
-      flashcards.push(data);
-      cache.byId[d.id] = data; // Also cache individual items so Detail page loads instantly
-      cache.byIdAt[d.id] = now;
-    });
-
-    cache.byTag[cacheKey] = flashcards; // Save to cache
-    cache.byTagAt[cacheKey] = now;
-    return flashcards;
+    const allFlashcards = await getAllFlashcards(forceRefresh);
+    const matched = allFlashcards.filter((item) => itemMatchesDynamicTag(item, tag));
+    cache.byTag[cacheKey] = matched;
+    cache.byTagAt[cacheKey] = Date.now();
+    return matched;
   } catch (error) {
-    console.error(`Error fetching flashcards for tag ${tag}:`, error);
+    console.error(`Error fetching flashcards for tag ${cacheKey}:`, error);
     return [];
   }
 };
@@ -334,6 +302,21 @@ export const saveFlashcardSet = async (data) => {
     return { success: true, message: 'Saved successfully' };
   } catch (error) {
     console.error("Error saving flashcard:", error);
+    throw error;
+  }
+};
+
+export const updateFlashcardSet = async (id, data) => {
+  try {
+    const targetId = id || data?.id;
+    if (!targetId) throw new Error("Flashcard data must have an 'id' field.");
+    const docRef = doc(db, COLLECTION_NAME, targetId);
+    const payload = { ...data, id: targetId, type: data.type || 'flashcard' };
+    await setDoc(docRef, payload);
+    clearFlashcardCache();
+    return { success: true, message: 'Updated successfully' };
+  } catch (error) {
+    console.error("Error updating flashcard:", error);
     throw error;
   }
 };

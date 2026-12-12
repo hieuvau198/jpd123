@@ -42,6 +42,25 @@ export const getAllUsers = async () => {
   }
 };
 
+export const getAllTeachers = async () => {
+  try {
+    const q = query(collection(db, COLLECTION_NAME), where('role', '==', 'Teacher'));
+    const querySnapshot = await getDocs(q);
+    const teachers = querySnapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+    teachers.sort((a, b) =>
+      String(a.name || a.username || '').localeCompare(
+        String(b.name || b.username || ''),
+        'vi',
+        { sensitivity: 'base' }
+      )
+    );
+    return teachers;
+  } catch (error) {
+    console.error("Error fetching teachers:", error);
+    return [];
+  }
+};
+
 export const getUserById = async (userId) => {
   if (!userId) return null;
   try {

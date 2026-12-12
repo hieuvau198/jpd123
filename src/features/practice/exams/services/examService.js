@@ -1,12 +1,12 @@
 // src/firebase/examService.js
 import { db } from '@/shared/services/firebase-config';
 import { collection, getDocs, doc, setDoc, deleteDoc, getDoc } from 'firebase/firestore';
-import tagsData from '@/shared/data/tags.json';
 import {
   DEFAULT_CACHE_TTL_MS,
   isCacheFresh,
   registerCacheClearer,
 } from '@/shared/utils/cacheManager';
+import { itemMatchesDynamicTag } from '@/shared/services/tagService';
 
 const COLLECTION_NAME = 'exams';
 
@@ -73,41 +73,32 @@ export const getAllExams = async (forceRefresh = false) => {
   }
 };
 
-export const getExamsByTag = async (tagId, forceRefresh = false) => {
-  if (!tagId || tagId === 'all') {
+export const getExamsByTag = async (tagOrId, forceRefresh = false) => {
+  if (!tagOrId || tagOrId === 'all') {
     return await getAllExams(forceRefresh);
   }
+  const cacheKey =
+    typeof tagOrId === 'string'
+      ? normalizeText(tagOrId)
+      : normalizeText(tagOrId.id || tagOrId.tagKey || tagOrId.name);
+
   if (
     !forceRefresh &&
-    cache.byTag[tagId] &&
-    isCacheFresh(cache.byTagAt[tagId], DEFAULT_CACHE_TTL_MS)
+    cache.byTag[cacheKey] &&
+    isCacheFresh(cache.byTagAt[cacheKey], DEFAULT_CACHE_TTL_MS)
   ) {
-    return cache.byTag[tagId];
+    return cache.byTag[cacheKey];
   }
 
   try {
     const allExams = await getAllExams(forceRefresh);
-    const tagConfig = tagsData.find(
-      (t) => normalizeText(t.id) === normalizeText(tagId)
-    );
-    const targetValues = new Set(
-      [
-        normalizeText(tagId),
-        tagConfig ? normalizeText(tagConfig.name) : null,
-        ...(tagConfig?.values || []).map(normalizeText),
-      ].filter(Boolean)
-    );
+    const matched = allExams.filter((exam) => itemMatchesDynamicTag(exam, tagOrId));
 
-    const matched = allExams.filter((exam) => {
-      if (!Array.isArray(exam.tags)) return false;
-      return exam.tags.some((t) => targetValues.has(normalizeText(t)));
-    });
-
-    cache.byTag[tagId] = matched;
-    cache.byTagAt[tagId] = Date.now();
+    cache.byTag[cacheKey] = matched;
+    cache.byTagAt[cacheKey] = Date.now();
     return matched;
   } catch (error) {
-    console.error(`Error fetching exams for tag ${tagId}:`, error);
+    console.error(`Error fetching exams for tag ${cacheKey}:`, error);
     return [];
   }
 };

@@ -7,7 +7,6 @@ import {
   Popconfirm,
   Tag as AntTag,
   Typography,
-  Select,
   Modal,
   Input,
   Space,
@@ -19,10 +18,8 @@ import {
   UploadCloud,
   Trash2,
   RefreshCw,
-  Filter,
   Download,
   Eye,
-  Eraser,
   BookOpen,
   Dumbbell,
   FilePlus2,
@@ -31,20 +28,28 @@ import {
 } from 'lucide-react';
 import {
   getAllQuizzes,
-  getQuizzesByTag,
   importQuizSet,
   updateQuizSet,
   deleteQuizSet,
   detectQuizModes,
   MODE_LABELS,
 } from '@/features/practice/quizzes/services/quizService';
-import tagsData from '@/shared/data/tags.json';
+import { itemMatchesDynamicTag, itemMatchesGrade } from '@/shared/services/tagService';
+import { normalizeText } from '@/shared/utils/textUtils';
 import { sortDataItems } from './dataSortUtils';
-import QuizQuickCleanupModal from './QuizQuickCleanupModal';
+import ImportGradeTagModal from './ImportGradeTagModal';
 
 const { Text } = Typography;
-const { Option } = Select;
 const { TextArea } = Input;
+const EMPTY_TAGS = [];
+
+const readFileAsText = (file) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => resolve(e.target.result);
+    reader.onerror = () => reject(new Error(`Không thể đọc file ${file.name}.`));
+    reader.readAsText(file);
+  });
 
 const getLearnStats = (record) => {
   const learn = record?.learn ?? record?.modes?.learn;
@@ -63,30 +68,46 @@ const QuizManager = ({
   color = 'green',
   uploadText = 'Import Bài tập (JSON — tự động nhận dạng chế độ Học / Thực hành)',
   uploadColor = '#52c41a',
-  externalTag,
+  externalGrade = 'all',
+  externalTag = 'none',
   externalSort,
+  dynamicTags = EMPTY_TAGS,
 }) => {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [selectedRowKeys, setSelectedRowKeys] = useState([]);
-  const [internalTag, setInternalTag] = useState('none');
   const [overwriteExistingModes, setOverwriteExistingModes] = useState(false);
-  const selectedTag = externalTag !== undefined ? externalTag : internalTag;
   const activeSort = externalSort || 'id_asc';
   const processingFiles = useRef(0);
+
+  const pendingFilesRef = useRef([]);
+  const queueTimerRef = useRef(null);
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [queuedFiles, setQueuedFiles] = useState([]);
 
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [jsonContent, setJsonContent] = useState('');
   const [editingId, setEditingId] = useState(null);
-  const [cleanupVisible, setCleanupVisible] = useState(false);
   const [importFeedback, setImportFeedback] = useState(null);
+
+  const tagLabelMap = useMemo(() => {
+    const map = {};
+    (dynamicTags || []).forEach((t) => {
+      if (t.id) map[normalizeText(t.id)] = t.name;
+      if (t.tagKey) map[normalizeText(t.tagKey)] = t.name;
+    });
+    return map;
+  }, [dynamicTags]);
+
+  const shouldSkipLoad = externalGrade === 'none' && externalTag === 'none';
 
   useEffect(() => {
     loadData();
-  }, [selectedTag]);
+  }, [externalGrade, externalTag, dynamicTags]);
 
-  const loadData = async () => {
-    if (selectedTag === 'none') {
+  const loadData = async (forceRefresh = false) => {
+    if (shouldSkipLoad) {
       setData([]);
       setLoading(false);
       return;
@@ -94,9 +115,20 @@ const QuizManager = ({
 
     setLoading(true);
     try {
-      const result =
-        selectedTag === 'all' ? await getAllQuizzes() : await getQuizzesByTag(selectedTag);
-      setData(result || []);
+      const allItems = await getAllQuizzes(forceRefresh);
+      let filtered = allItems || [];
+
+      if (externalGrade && externalGrade !== 'all' && externalGrade !== 'none') {
+        filtered = filtered.filter((item) => itemMatchesGrade(item, externalGrade));
+      }
+
+      if (externalTag && externalTag !== 'all' && externalTag !== 'none') {
+        const tagObj =
+          dynamicTags.find((t) => t.id === externalTag || t.tagKey === externalTag) || externalTag;
+        filtered = filtered.filter((item) => itemMatchesDynamicTag(item, tagObj));
+      }
+
+      setData(filtered);
     } catch (err) {
       console.error('Failed to load exercises:', err);
       message.error('Không thể tải danh sách bài tập.');
@@ -105,45 +137,109 @@ const QuizManager = ({
     }
   };
 
-  const processImportedFile = (file, targetRecord = null) => {
+  // Queue files for new imports -> ask for Grade & Tag first
+  const handleQueueImport = (file) => {
+    pendingFilesRef.current.push(file);
+    if (queueTimerRef.current) {
+      clearTimeout(queueTimerRef.current);
+    }
+    queueTimerRef.current = setTimeout(() => {
+      const batch = [...pendingFilesRef.current];
+      pendingFilesRef.current = [];
+      if (batch.length > 0) {
+        setQueuedFiles(batch);
+        setImportModalOpen(true);
+      }
+    }, 60);
+    return false;
+  };
+
+  const handleConfirmImport = async ({
+    files,
+    grade,
+    subject,
+    author,
+    authorId,
+    tags,
+    keepJsonTags,
+  }) => {
+    setImporting(true);
+    let lastFeedback = null;
+
+    try {
+      for (const file of files) {
+        try {
+          const text = await readFileAsText(file);
+          const json = JSON.parse(text);
+          const existingTags = keepJsonTags && Array.isArray(json.tags) ? json.tags : [];
+          const mergedTags = Array.from(new Set([...existingTags, ...(tags || [])]));
+
+          const result = await importQuizSet(
+            {
+              ...json,
+              grade,
+              ...(subject ? { subject } : {}),
+              ...(author ? { author } : {}),
+              ...(authorId ? { authorId } : {}),
+              tags: mergedTags,
+            },
+            { overwriteExistingModes }
+          );
+
+          if (result.success) {
+            message.success(result.message);
+            lastFeedback = { type: 'success', text: result.message };
+          } else {
+            message.warning(result.message);
+            lastFeedback = { type: 'warning', text: result.message };
+          }
+        } catch (err) {
+          console.error(`Import error (${file.name}):`, err);
+          const errMsg = `Lỗi file ${file.name}: ${err.message}`;
+          message.error(errMsg);
+          lastFeedback = { type: 'error', text: errMsg };
+        }
+      }
+
+      if (lastFeedback) setImportFeedback(lastFeedback);
+      setImportModalOpen(false);
+      setQueuedFiles([]);
+      await loadData(true);
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  // Direct merge when clicking "Bổ sung" on an existing row (keeps existing grade/tags)
+  const processSupplementFile = (file, targetRecord) => {
     processingFiles.current += 1;
     setLoading(true);
 
     const finishFile = () => {
       processingFiles.current = Math.max(0, processingFiles.current - 1);
       if (processingFiles.current === 0) {
-        if (selectedTag === 'none') {
+        if (shouldSkipLoad) {
           setLoading(false);
         } else {
-          loadData();
+          loadData(true);
         }
       }
     };
 
-    const reader = new FileReader();
-    reader.onerror = () => {
-      const errMsg = `Không thể đọc file ${file.name}.`;
-      message.error(errMsg);
-      setImportFeedback({ type: 'error', text: errMsg });
-      finishFile();
-    };
-    reader.onload = async (e) => {
-      try {
-        const json = JSON.parse(e.target.result);
-
-        if (targetRecord) {
-          if (json.id && json.id !== targetRecord.id) {
-            throw new Error(
-              `ID trong file ("${json.id}") không khớp với bài tập đang chọn ("${targetRecord.id}").`
-            );
-          }
-          json.id = targetRecord.id;
+    readFileAsText(file)
+      .then(async (text) => {
+        const json = JSON.parse(text);
+        if (json.id && json.id !== targetRecord.id) {
+          throw new Error(
+            `ID trong file ("${json.id}") không khớp với bài tập đang chọn ("${targetRecord.id}").`
+          );
+        }
+        json.id = targetRecord.id;
+        if (!json.grade && targetRecord.grade) {
+          json.grade = targetRecord.grade;
         }
 
-        const result = await importQuizSet(json, {
-          overwriteExistingModes,
-        });
-
+        const result = await importQuizSet(json, { overwriteExistingModes });
         if (result.success) {
           message.success(result.message);
           setImportFeedback({ type: 'success', text: result.message });
@@ -151,16 +247,14 @@ const QuizManager = ({
           message.warning(result.message);
           setImportFeedback({ type: 'warning', text: result.message });
         }
-      } catch (err) {
-        console.error(`Import error (${file.name}):`, err);
+      })
+      .catch((err) => {
         const errMsg = `Lỗi file ${file.name}: ${err.message}`;
         message.error(errMsg);
         setImportFeedback({ type: 'error', text: errMsg });
-      } finally {
-        finishFile();
-      }
-    };
-    reader.readAsText(file);
+      })
+      .finally(finishFile);
+
     return false;
   };
 
@@ -169,7 +263,7 @@ const QuizManager = ({
       setLoading(true);
       await deleteQuizSet(id);
       message.success('Đã xóa bài tập.');
-      loadData();
+      loadData(true);
     } catch {
       message.error('Không thể xóa bài tập.');
     } finally {
@@ -184,7 +278,7 @@ const QuizManager = ({
       await Promise.all(selectedRowKeys.map((id) => deleteQuizSet(id)));
       message.success(`Đã xóa ${selectedRowKeys.length} bài tập.`);
       setSelectedRowKeys([]);
-      loadData();
+      loadData(true);
     } catch {
       message.error('Xóa một số bài tập thất bại.');
     } finally {
@@ -222,7 +316,7 @@ const QuizManager = ({
       if (result.success) {
         message.success('Đã lưu thay đổi bài tập!');
         setIsModalVisible(false);
-        loadData();
+        loadData(true);
       } else {
         message.error(`Cập nhật thất bại: ${result.message}`);
       }
@@ -296,7 +390,7 @@ const QuizManager = ({
               <Upload
                 accept=".json"
                 showUploadList={false}
-                beforeUpload={(file) => processImportedFile(file, record)}
+                beforeUpload={(file) => processSupplementFile(file, record)}
               >
                 <Tooltip
                   title={`Bổ sung file JSON cho chế độ còn thiếu (${missingModes
@@ -319,18 +413,24 @@ const QuizManager = ({
       },
     },
     {
-      title: 'Tag',
+      title: 'Khối & Tag',
       key: 'info',
-      width: 180,
+      width: 210,
       render: (_, record) => (
-        <>
-          {record.subject && <AntTag color={color}>{record.subject}</AntTag>}
-          {record.tags?.map((tag, i) => (
-            <AntTag key={i} style={{ marginTop: 4 }}>
-              {tag}
+        <Space wrap size={[4, 4]}>
+          {record.grade ? (
+            <AntTag color="geekblue">{record.grade}</AntTag>
+          ) : (
+            <AntTag color="default" style={{ borderStyle: 'dashed' }}>
+              Chưa gán khối
             </AntTag>
+          )}
+          {record.subject && <AntTag color={color}>{record.subject}</AntTag>}
+          {record.author && <AntTag color="purple">GV: {record.author}</AntTag>}
+          {record.tags?.map((tag, i) => (
+            <AntTag key={i}>{tagLabelMap[normalizeText(tag)] || tag}</AntTag>
           ))}
-        </>
+        </Space>
       ),
     },
     {
@@ -371,49 +471,32 @@ const QuizManager = ({
       <div
         style={{
           display: 'flex',
-          justifyContent: externalTag !== undefined ? 'space-between' : 'space-between',
+          justifyContent: 'space-between',
           alignItems: 'center',
           marginBottom: 15,
           flexWrap: 'wrap',
           gap: 10,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          {externalTag === undefined && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <Filter size={16} color="#888" />
-              <Select value={internalTag} onChange={setInternalTag} style={{ width: 200 }}>
-                <Option value="none">None</Option>
-                <Option value="all">All</Option>
-                {tagsData.map((tag) => (
-                  <Option key={tag.id} value={tag.id}>
-                    {tag.name}
-                  </Option>
-                ))}
-              </Select>
-            </div>
-          )}
-
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '4px 12px',
-              background: '#f6ffed',
-              border: '1px solid #b7eb8f',
-              borderRadius: 6,
-            }}
-          >
-            <Switch
-              size="small"
-              checked={overwriteExistingModes}
-              onChange={setOverwriteExistingModes}
-            />
-            <Text style={{ fontSize: 13 }}>
-              Cho phép ghi đè chế độ đã có (chỉ ghi đè chế độ có trong file)
-            </Text>
-          </div>
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '4px 12px',
+            background: '#f6ffed',
+            border: '1px solid #b7eb8f',
+            borderRadius: 6,
+          }}
+        >
+          <Switch
+            size="small"
+            checked={overwriteExistingModes}
+            onChange={setOverwriteExistingModes}
+          />
+          <Text style={{ fontSize: 13 }}>
+            Cho phép ghi đè chế độ đã có (chỉ ghi đè chế độ có trong file)
+          </Text>
         </div>
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -429,14 +512,11 @@ const QuizManager = ({
               </Button>
             </Popconfirm>
           )}
-          <Button danger icon={<Eraser size={16} />} onClick={() => setCleanupVisible(true)}>
-            Dọn dẹp nhanh
-          </Button>
           <Button
             icon={<RefreshCw size={16} />}
-            onClick={loadData}
+            onClick={() => loadData(true)}
             loading={loading}
-            disabled={selectedTag === 'none'}
+            disabled={shouldSkipLoad}
           >
             Refresh
           </Button>
@@ -448,7 +528,7 @@ const QuizManager = ({
         showIcon
         style={{ marginBottom: 14 }}
         message="Import thông minh theo từng chế độ (ID duy nhất)"
-        description="Hệ thống tự động nhận dạng file JSON chứa dữ liệu chế độ Học (learn), Thực hành (practice) hoặc cả hai. Nếu bài tập đã có sẵn một chế độ, bạn chỉ cần import file cùng ID chứa chế độ còn thiếu để bổ sung mà không làm mất dữ liệu cũ."
+        description="Hệ thống tự động nhận dạng file JSON chứa dữ liệu chế độ Học (learn), Thực hành (practice) hoặc cả hai. Khi kéo thả file mới, bạn sẽ chọn Khối lớp và Tag phân loại trước khi lưu."
       />
 
       <div
@@ -464,15 +544,14 @@ const QuizManager = ({
           accept=".json"
           multiple
           showUploadList={false}
-          beforeUpload={(file) => processImportedFile(file)}
+          beforeUpload={handleQueueImport}
         >
           <p className="ant-upload-drag-icon">
             <UploadCloud size={32} color={uploadColor} />
           </p>
           <p className="ant-upload-text">{uploadText}</p>
           <p className="ant-upload-hint">
-            Kéo thả một hoặc nhiều file JSON. Tự động tạo mới hoặc bổ sung chế độ còn thiếu theo
-            trường <code>id</code>.
+            Kéo thả một hoặc nhiều file JSON — hệ thống sẽ hỏi Khối lớp và Tag phân loại trước khi lưu.
           </p>
         </Upload.Dragger>
       </div>
@@ -517,14 +596,23 @@ const QuizManager = ({
         />
       </Modal>
 
-      <QuizQuickCleanupModal
-        open={cleanupVisible}
-        onClose={() => setCleanupVisible(false)}
-        fetchFn={getAllQuizzes}
-        deleteFn={deleteQuizSet}
-        onCompleted={() => {
-          setSelectedRowKeys([]);
-          loadData();
+      <ImportGradeTagModal
+        open={importModalOpen}
+        files={queuedFiles}
+        dataType="quiz"
+        dataTypeLabel="Ngữ pháp / Bài tập"
+        defaultGrade={
+          externalGrade && externalGrade !== 'all' && externalGrade !== 'none' && externalGrade !== '__unassigned__'
+            ? externalGrade
+            : ''
+        }
+        confirmLoading={importing}
+        onConfirm={handleConfirmImport}
+        onCancel={() => {
+          if (!importing) {
+            setImportModalOpen(false);
+            setQueuedFiles([]);
+          }
         }}
       />
     </div>

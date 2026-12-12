@@ -27,9 +27,11 @@ const PageLoader = () => (
 export default function App() {
   return (
     <main className="relative min-h-screen app-shell">
-      <div className="snow-container" aria-hidden="true">
-        <div className="snow-layer-1" />
-        <div className="snow-layer-2" />
+      <div className="app-bg" aria-hidden="true">
+        <div className="app-bg-orb app-bg-orb-1" />
+        <div className="app-bg-orb app-bg-orb-2" />
+        <div className="app-bg-orb app-bg-orb-3" />
+        <div className="app-bg-grid" />
       </div>
       <NavBar />
       <AppUpdateBanner />

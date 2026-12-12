@@ -1,5 +1,5 @@
 // src/components/admin/DataManager/DataManager.jsx
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Typography, Button, Tabs, Select } from 'antd';
 import {
@@ -18,6 +18,7 @@ import {
   Filter,
   ArrowUpDown,
   ClipboardCheck,
+  GraduationCap,
 } from 'lucide-react';
 
 import GenericManager from './GenericManager';
@@ -29,12 +30,14 @@ import ChemistryManager from './ChemistryManager';
 import ChemReactionManager from './ChemReactionManager';
 import ReadingManager from './ReadingManager';
 import ExamManager from './ExamManager';
+import TagAndCleanupTab from './TagAndCleanupTab';
 import { DATA_SORT_OPTIONS } from './dataSortUtils';
 
-import tagsData from '@/shared/data/tags.json';
+import gradesData from '@/shared/data/grades.json';
 import readingTagsData from '@/shared/data/reading_tags.json';
 import chemTagsData from '@/shared/data/chem_tags.json';
 import otherTagsData from '@/shared/data/other_tags.json';
+import { getAllTags } from '@/shared/services/tagService';
 
 import {
   getAllChemistry,
@@ -42,8 +45,16 @@ import {
   saveChemistrySet,
   deleteChemistrySet,
 } from '@/features/practice/chemistry/quiz/services/chemistryService';
-import { getAllRepairs, saveRepairSet, deleteRepairSet } from '@/features/practice/repairs/services/repairService';
-import { getAllSpeaks, saveSpeakSet, deleteSpeakSet } from '@/features/practice/speaking/services/speakService';
+import {
+  getAllRepairs,
+  saveRepairSet,
+  deleteRepairSet,
+} from '@/features/practice/repairs/services/repairService';
+import {
+  getAllSpeaks,
+  saveSpeakSet,
+  deleteSpeakSet,
+} from '@/features/practice/speaking/services/speakService';
 import {
   getAllChemReactions,
   getChemReactionsByTag,
@@ -66,34 +77,84 @@ import {
 const { Title } = Typography;
 
 const TAB_CONFIGS = [
-  { key: 'flashcard', label: 'Từ vựng', tags: tagsData },
-  { key: 'quiz', label: 'Ngữ pháp', tags: tagsData },
-  { key: 'exam', label: 'Đề thi', tags: tagsData },
+  { key: 'flashcard', label: 'Từ vựng', mode: 'dynamic' },
+  { key: 'quiz', label: 'Ngữ pháp', mode: 'dynamic' },
+  { key: 'exam', label: 'Đề thi', mode: 'dynamic' },
+  { key: 'tag_cleanup', label: 'Quản lý Tag & Dọn dẹp', mode: 'management' },
   { key: 'reading', label: 'Đọc hiểu', tags: readingTagsData },
-  { key: 'phonetic', label: 'Phát âm', tags: tagsData },
+  { key: 'phonetic', label: 'Phát âm', tags: null },
   { key: 'repair', label: 'Sửa lỗi', tags: null },
   { key: 'speak', label: 'Luyện nói', tags: null },
   { key: 'defense', label: 'Defense', tags: null },
   { key: 'chem_quiz', label: 'Hóa học (Quiz)', tags: chemTagsData },
   { key: 'chem_reaction', label: 'Phản ứng hóa học', tags: chemTagsData },
-  { key: 'document', label: 'Tài liệu', tags: tagsData },
+  { key: 'document', label: 'Tài liệu', tags: null },
   { key: 'other_quiz', label: 'Quiz khác', tags: otherTagsData },
 ];
 
 const DataManager = () => {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('flashcard');
+  const [selectedGrade, setSelectedGrade] = useState('none');
   const [selectedTag, setSelectedTag] = useState('none');
   const [sortBy, setSortBy] = useState('id_asc');
+  const [allDynamicTags, setAllDynamicTags] = useState([]);
+
+  const refreshDynamicTags = useCallback(async (force = false) => {
+    const list = await getAllTags(force);
+    setAllDynamicTags(list || []);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    getAllTags(false).then((list) => {
+      if (active) setAllDynamicTags(list || []);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const currentTabConfig = useMemo(
     () => TAB_CONFIGS.find((t) => t.key === activeTab) || TAB_CONFIGS[0],
     [activeTab]
   );
 
+  const isDynamicTab = currentTabConfig.mode === 'dynamic';
+  const isManagementTab = currentTabConfig.mode === 'management';
+
+  const currentDynamicTags = useMemo(() => {
+    if (!isDynamicTab) return [];
+    return allDynamicTags.filter((t) => t.dataType === activeTab);
+  }, [allDynamicTags, activeTab, isDynamicTab]);
+
+  const filteredDynamicTagsForSelect = useMemo(() => {
+    if (!isDynamicTab) return [];
+    if (
+      !selectedGrade ||
+      selectedGrade === 'none' ||
+      selectedGrade === 'all' ||
+      selectedGrade === '__unassigned__'
+    ) {
+      return currentDynamicTags;
+    }
+    return currentDynamicTags.filter((t) => !t.grade || t.grade === selectedGrade);
+  }, [currentDynamicTags, selectedGrade, isDynamicTab]);
+
   const handleTabChange = (nextKey) => {
     setActiveTab(nextKey);
     const nextConfig = TAB_CONFIGS.find((t) => t.key === nextKey);
+
+    if (nextConfig?.mode === 'dynamic') {
+      setSelectedGrade('none');
+      setSelectedTag('none');
+      return;
+    }
+
+    if (nextConfig?.mode === 'management') {
+      return;
+    }
+
     if (!nextConfig?.tags) {
       setSelectedTag('all');
     } else if (
@@ -107,7 +168,26 @@ const DataManager = () => {
     }
   };
 
+  const gradeOptions = useMemo(
+    () => [
+      { value: 'none', label: 'Chưa tải (Chọn khối)' },
+      { value: 'all', label: 'Tất cả khối' },
+      ...gradesData.map((g) => ({ value: g, label: g })),
+      { value: '__unassigned__', label: 'Chưa gán khối' },
+    ],
+    []
+  );
+
   const tagOptions = useMemo(() => {
+    if (isDynamicTab) {
+      return [
+        { value: 'none', label: 'Tất cả tag (hoặc chưa chọn)' },
+        ...filteredDynamicTagsForSelect.map((tag) => ({
+          value: tag.id,
+          label: tag.grade ? `${tag.name} (${tag.grade})` : tag.name,
+        })),
+      ];
+    }
     if (!currentTabConfig.tags) {
       return [{ value: 'all', label: 'Tất cả (Không phân tag)' }];
     }
@@ -116,7 +196,7 @@ const DataManager = () => {
       { value: 'all', label: 'All (Tất cả)' },
       ...currentTabConfig.tags.map((tag) => ({ value: tag.id, label: tag.name })),
     ];
-  }, [currentTabConfig]);
+  }, [currentTabConfig, isDynamicTab, filteredDynamicTagsForSelect]);
 
   const renderActiveManager = () => {
     switch (activeTab) {
@@ -127,8 +207,10 @@ const DataManager = () => {
             color="blue"
             uploadText="Import Từ vựng / Flashcards (JSON)"
             uploadColor="#1890ff"
+            externalGrade={selectedGrade}
             externalTag={selectedTag}
             externalSort={sortBy}
+            dynamicTags={currentDynamicTags}
           />
         );
       case 'quiz':
@@ -138,8 +220,10 @@ const DataManager = () => {
             color="green"
             uploadText="Import Bài tập (JSON — Học / Thực hành)"
             uploadColor="#52c41a"
+            externalGrade={selectedGrade}
             externalTag={selectedTag}
             externalSort={sortBy}
+            dynamicTags={currentDynamicTags}
           />
         );
       case 'exam':
@@ -149,10 +233,14 @@ const DataManager = () => {
             color="gold"
             uploadText="Import Đề thi / Exams (JSON)"
             uploadColor="#d97706"
+            externalGrade={selectedGrade}
             externalTag={selectedTag}
             externalSort={sortBy}
+            dynamicTags={currentDynamicTags}
           />
         );
+      case 'tag_cleanup':
+        return <TagAndCleanupTab onTagsChanged={() => refreshDynamicTags(true)} />;
       case 'reading':
         return (
           <ReadingManager
@@ -311,45 +399,87 @@ const DataManager = () => {
         style={{ marginBottom: 12 }}
       />
 
-      {/* Shared Filter Bar */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          flexWrap: 'wrap',
-          padding: '10px 14px',
-          marginBottom: 16,
-          background: '#fafafa',
-          border: '1px solid #f0f0f0',
-          borderRadius: 8,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '1 1 220px', maxWidth: 300 }}>
-          <Filter size={15} style={{ color: '#595959', flexShrink: 0 }} />
-          <Select
-            value={currentTabConfig.tags ? selectedTag : 'all'}
-            onChange={setSelectedTag}
-            disabled={!currentTabConfig.tags}
-            options={tagOptions}
-            style={{ width: '100%' }}
-            placeholder="Chọn Tag"
-          />
-        </div>
+      {/* Shared Filter Bar (hidden on Tag & Cleanup management tab) */}
+      {!isManagementTab && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            flexWrap: 'wrap',
+            padding: '10px 14px',
+            marginBottom: 16,
+            background: '#fafafa',
+            border: '1px solid #f0f0f0',
+            borderRadius: 8,
+          }}
+        >
+          {isDynamicTab && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                flex: '1 1 200px',
+                maxWidth: 260,
+              }}
+            >
+              <GraduationCap size={16} style={{ color: '#1890ff', flexShrink: 0 }} />
+              <Select
+                value={selectedGrade}
+                onChange={(val) => {
+                  setSelectedGrade(val);
+                  setSelectedTag('none');
+                }}
+                options={gradeOptions}
+                style={{ width: '100%' }}
+                placeholder="Chọn Khối"
+              />
+            </div>
+          )}
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '1 1 200px', maxWidth: 260 }}>
-          <ArrowUpDown size={15} style={{ color: '#595959', flexShrink: 0 }} />
-          <Select
-            value={sortBy}
-            onChange={setSortBy}
-            options={DATA_SORT_OPTIONS}
-            style={{ width: '100%' }}
-            placeholder="Sắp xếp"
-          />
-        </div>
-      </div>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              flex: '1 1 220px',
+              maxWidth: 300,
+            }}
+          >
+            <Filter size={15} style={{ color: '#595959', flexShrink: 0 }} />
+            <Select
+              value={isDynamicTab || currentTabConfig.tags ? selectedTag : 'all'}
+              onChange={setSelectedTag}
+              disabled={!isDynamicTab && !currentTabConfig.tags}
+              options={tagOptions}
+              style={{ width: '100%' }}
+              placeholder="Chọn Tag"
+            />
+          </div>
 
-      {/* Active Data Manager (edge-to-edge, no wrapping Card) */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              flex: '1 1 200px',
+              maxWidth: 260,
+            }}
+          >
+            <ArrowUpDown size={15} style={{ color: '#595959', flexShrink: 0 }} />
+            <Select
+              value={sortBy}
+              onChange={setSortBy}
+              options={DATA_SORT_OPTIONS}
+              style={{ width: '100%' }}
+              placeholder="Sắp xếp"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Active Data Manager */}
       <div>{renderActiveManager()}</div>
     </div>
   );

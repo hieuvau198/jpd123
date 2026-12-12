@@ -1,14 +1,13 @@
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '@/shared/services/firebase-config';
 import { createCollectionService } from '@/shared/services/createCollectionService';
-import availableTags from '@/shared/data/tags.json';
+import { itemMatchesDynamicTag } from '@/shared/services/tagService';
 
 const COLLECTION_NAME = 'quizzes';
 
 const service = createCollectionService({
   collectionName: COLLECTION_NAME,
   type: 'quiz',
-  tagsConfig: availableTags,
   label: 'quizzes',
 });
 
@@ -78,7 +77,16 @@ export const normalizeQuizPayload = (rawJson) => {
   if (typeof rawJson.subject === 'string' && rawJson.subject.trim()) {
     metadata.subject = rawJson.subject.trim();
   }
-  if (Array.isArray(rawJson.tags) && rawJson.tags.length > 0) {
+  if (typeof rawJson.grade === 'string' && rawJson.grade.trim()) {
+    metadata.grade = rawJson.grade.trim();
+  }
+  if (typeof rawJson.author === 'string' && rawJson.author.trim()) {
+    metadata.author = rawJson.author.trim();
+  }
+  if (typeof rawJson.authorId === 'string' && rawJson.authorId.trim()) {
+    metadata.authorId = rawJson.authorId.trim();
+  }
+  if (Array.isArray(rawJson.tags)) {
     metadata.tags = rawJson.tags.map((t) => String(t).trim()).filter(Boolean);
   }
 
@@ -149,6 +157,9 @@ export const importQuizSet = async (rawJson, { overwriteExistingModes = false } 
       title: metadata.title || id,
       ...(metadata.description ? { description: metadata.description } : {}),
       ...(metadata.subject ? { subject: metadata.subject } : {}),
+      ...(metadata.grade ? { grade: metadata.grade } : {}),
+      ...(metadata.author ? { author: metadata.author } : {}),
+      ...(metadata.authorId ? { authorId: metadata.authorId } : {}),
       tags: metadata.tags || [],
       type: 'quiz',
       ...(learn !== undefined ? { learn } : {}),
@@ -206,6 +217,15 @@ export const importQuizSet = async (rawJson, { overwriteExistingModes = false } 
   if (metadata.subject && (!existing.subject || overwriteExistingModes)) {
     merged.subject = metadata.subject;
   }
+  if (metadata.grade && (!existing.grade || overwriteExistingModes)) {
+    merged.grade = metadata.grade;
+  }
+  if (metadata.author && (!existing.author || overwriteExistingModes)) {
+    merged.author = metadata.author;
+  }
+  if (metadata.authorId && (!existing.authorId || overwriteExistingModes)) {
+    merged.authorId = metadata.authorId;
+  }
   if (metadata.tags?.length && (!Array.isArray(existing.tags) || existing.tags.length === 0 || overwriteExistingModes)) {
     merged.tags = metadata.tags;
   }
@@ -255,7 +275,13 @@ export const importQuizSet = async (rawJson, { overwriteExistingModes = false } 
 
 export const clearQuizCache = service.clearCache;
 export const getAllQuizzes = service.getAll;
-export const getQuizzesByTag = service.getByTag;
+export const getQuizzesByTag = async (tag, forceRefresh = false) => {
+  if (!tag || tag === 'all') {
+    return await getAllQuizzes(forceRefresh);
+  }
+  const all = await getAllQuizzes(forceRefresh);
+  return all.filter((item) => itemMatchesDynamicTag(item, tag));
+};
 export const getQuizById = service.getById;
 export const saveQuizSet = importQuizSet;
 export const updateQuizSet = async (id, data) => {

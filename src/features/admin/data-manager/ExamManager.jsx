@@ -8,7 +8,6 @@ import {
   Popconfirm,
   Tag as AntTag,
   Typography,
-  Select,
   Modal,
   Input,
   Space,
@@ -17,112 +16,190 @@ import {
   UploadCloud,
   Trash2,
   RefreshCw,
-  Filter,
   Download,
   Eye,
   ClipboardCheck,
 } from 'lucide-react';
 import {
   getAllExams,
-  getExamsByTag,
   saveExamSet,
   updateExamSet,
   deleteExamSet,
 } from '@/features/practice/exams/services/examService';
-import tagsData from '@/shared/data/tags.json';
+import { itemMatchesDynamicTag, itemMatchesGrade } from '@/shared/services/tagService';
+import { normalizeText } from '@/shared/utils/textUtils';
 import { sortDataItems } from './dataSortUtils';
+import ImportGradeTagModal from './ImportGradeTagModal';
 
 const { Text } = Typography;
-const { Option } = Select;
 const { TextArea } = Input;
+const EMPTY_TAGS = [];
 
 const countQuestions = (record) => {
   return (record?.sections || []).reduce((acc, s) => acc + (s.questions?.length || 0), 0);
 };
+
+const readFileAsText = (file) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => resolve(e.target.result);
+    reader.onerror = () => reject(new Error(`Không thể đọc file ${file.name}`));
+    reader.readAsText(file);
+  });
 
 const ExamManager = ({
   icon = <ClipboardCheck size={20} color="#d97706" />,
   color = 'gold',
   uploadText = 'Import Đề thi / Exams (JSON)',
   uploadColor = '#d97706',
-  externalTag,
+  externalGrade = 'all',
+  externalTag = 'none',
   externalSort,
+  dynamicTags = EMPTY_TAGS,
 }) => {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [selectedRowKeys, setSelectedRowKeys] = useState([]);
-  const [internalTag, setInternalTag] = useState('none');
-  const selectedTag = externalTag !== undefined ? externalTag : internalTag;
   const activeSort = externalSort || 'id_asc';
-  const processingFiles = useRef(0);
+
+  const pendingFilesRef = useRef([]);
+  const queueTimerRef = useRef(null);
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [queuedFiles, setQueuedFiles] = useState([]);
 
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [jsonContent, setJsonContent] = useState('');
   const [editingId, setEditingId] = useState(null);
 
+  const tagLabelMap = useMemo(() => {
+    const map = {};
+    (dynamicTags || []).forEach((t) => {
+      if (t.id) map[normalizeText(t.id)] = t.name;
+      if (t.tagKey) map[normalizeText(t.tagKey)] = t.name;
+    });
+    return map;
+  }, [dynamicTags]);
+
+  const shouldSkipLoad = externalGrade === 'none' && externalTag === 'none';
+
   useEffect(() => {
     loadData();
-  }, [selectedTag]);
+  }, [externalGrade, externalTag, dynamicTags]);
 
-  const loadData = async () => {
-    if (selectedTag === 'none') {
+  const loadData = async (forceRefresh = false) => {
+    if (shouldSkipLoad) {
       setData([]);
       return;
     }
 
     setLoading(true);
     try {
-      const result =
-        selectedTag === 'all' ? await getAllExams() : await getExamsByTag(selectedTag);
-      setData(result || []);
+      const allItems = await getAllExams(forceRefresh);
+      let filtered = allItems || [];
+
+      if (externalGrade && externalGrade !== 'all' && externalGrade !== 'none') {
+        filtered = filtered.filter((item) => itemMatchesGrade(item, externalGrade));
+      }
+
+      if (externalTag && externalTag !== 'all' && externalTag !== 'none') {
+        const tagObj =
+          dynamicTags.find((t) => t.id === externalTag || t.tagKey === externalTag) || externalTag;
+        filtered = filtered.filter((item) => itemMatchesDynamicTag(item, tagObj));
+      }
+
+      setData(filtered);
     } catch (err) {
       console.error('Failed to load exams:', err);
-      message.error('Failed to load exam sets.');
+      message.error('Không thể tải danh sách đề thi.');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleImport = (file) => {
-    processingFiles.current += 1;
-    setLoading(true);
+  const handleQueueImport = (file) => {
+    pendingFilesRef.current.push(file);
+    if (queueTimerRef.current) {
+      clearTimeout(queueTimerRef.current);
+    }
+    queueTimerRef.current = setTimeout(() => {
+      const batch = [...pendingFilesRef.current];
+      pendingFilesRef.current = [];
+      if (batch.length > 0) {
+        setQueuedFiles(batch);
+        setImportModalOpen(true);
+      }
+    }, 60);
+    return false;
+  };
 
-    const reader = new FileReader();
-    reader.onload = async (e) => {
-      try {
-        const json = JSON.parse(e.target.result);
-        if (!json.id) throw new Error('Missing ID in file');
-        if (!Array.isArray(json.sections) || json.sections.length === 0) {
-          throw new Error("Exam JSON must contain a non-empty 'sections' array.");
-        }
+  const handleConfirmImport = async ({
+    files,
+    grade,
+    subject,
+    author,
+    authorId,
+    tags,
+    keepJsonTags,
+  }) => {
+    setImporting(true);
+    let successCount = 0;
+    let skipCount = 0;
 
-        const result = await saveExamSet(json);
-        if (result.success) {
-          message.success(`Imported: ${json.title || file.name}`);
-        } else {
-          message.warning(`Skipped ${file.name}: ${result.message}`);
-        }
-      } catch (err) {
-        message.error(`Error processing ${file.name}: ${err.message}`);
-      } finally {
-        processingFiles.current -= 1;
-        if (processingFiles.current === 0) {
-          loadData();
+    try {
+      for (const file of files) {
+        try {
+          const text = await readFileAsText(file);
+          const json = JSON.parse(text);
+          if (!json.id) throw new Error('Thiếu trường "id" trong file');
+          if (!Array.isArray(json.sections) || json.sections.length === 0) {
+            throw new Error("File đề thi JSON phải có mảng 'sections' không rỗng.");
+          }
+
+          const existingTags = keepJsonTags && Array.isArray(json.tags) ? json.tags : [];
+          const mergedTags = Array.from(new Set([...existingTags, ...(tags || [])]));
+
+          const result = await saveExamSet({
+            ...json,
+            grade,
+            ...(subject ? { subject } : {}),
+            ...(author ? { author } : {}),
+            ...(authorId ? { authorId } : {}),
+            tags: mergedTags,
+          });
+          if (result.success) {
+            successCount += 1;
+          } else {
+            skipCount += 1;
+            message.warning(`Bỏ qua ${file.name}: ${result.message}`);
+          }
+        } catch (err) {
+          message.error(`Lỗi xử lý ${file.name}: ${err.message}`);
         }
       }
-    };
-    reader.readAsText(file);
-    return false;
+
+      if (successCount > 0) {
+        message.success(
+          `Đã import ${successCount} đề thi vào ${grade}${skipCount ? ` (bỏ qua ${skipCount})` : ''}.`
+        );
+      }
+
+      setImportModalOpen(false);
+      setQueuedFiles([]);
+      await loadData(true);
+    } finally {
+      setImporting(false);
+    }
   };
 
   const handleDelete = async (id) => {
     try {
       setLoading(true);
       await deleteExamSet(id);
-      message.success('Exam deleted successfully');
-      loadData();
-    } catch (err) {
-      message.error('Failed to delete exam set');
+      message.success('Đã xóa đề thi.');
+      loadData(true);
+    } catch {
+      message.error('Không thể xóa đề thi.');
     } finally {
       setLoading(false);
     }
@@ -133,11 +210,11 @@ const ExamManager = ({
     setLoading(true);
     try {
       await Promise.all(selectedRowKeys.map((id) => deleteExamSet(id)));
-      message.success(`Deleted ${selectedRowKeys.length} items`);
+      message.success(`Đã xóa ${selectedRowKeys.length} đề thi.`);
       setSelectedRowKeys([]);
-      loadData();
-    } catch (error) {
-      message.error('Failed to delete some items');
+      loadData(true);
+    } catch {
+      message.error('Xóa một số đề thi thất bại.');
     } finally {
       setLoading(false);
     }
@@ -167,19 +244,19 @@ const ExamManager = ({
   const handleSaveEdit = async () => {
     try {
       const parsedJson = JSON.parse(jsonContent);
-      if (!parsedJson.id) throw new Error("JSON must contain an 'id' field.");
+      if (!parsedJson.id) throw new Error("JSON phải có trường 'id'.");
 
       setLoading(true);
       const result = await updateExamSet(parsedJson.id, parsedJson);
       if (result.success) {
-        message.success('Exam updated successfully!');
+        message.success('Đã cập nhật đề thi!');
         setIsModalVisible(false);
-        loadData();
+        loadData(true);
       } else {
-        message.error(`Failed to update: ${result.message}`);
+        message.error(`Cập nhật thất bại: ${result.message}`);
       }
     } catch (err) {
-      message.error(`Invalid JSON format: ${err.message}`);
+      message.error(`JSON không hợp lệ: ${err.message}`);
     } finally {
       setLoading(false);
     }
@@ -204,18 +281,23 @@ const ExamManager = ({
       ),
     },
     {
-      title: 'Info',
+      title: 'Khối & Tag',
       key: 'info',
       render: (_, record) => (
-        <>
+        <Space wrap size={[4, 4]}>
+          {record.grade ? (
+            <AntTag color="geekblue">{record.grade}</AntTag>
+          ) : (
+            <AntTag color="default" style={{ borderStyle: 'dashed' }}>
+              Chưa gán khối
+            </AntTag>
+          )}
           {record.subject && <AntTag color={color}>{record.subject}</AntTag>}
-          {record.tags &&
-            record.tags.map((tag, i) => (
-              <AntTag key={i} style={{ marginTop: 4 }}>
-                {tag}
-              </AntTag>
-            ))}
-        </>
+          {record.author && <AntTag color="purple">GV: {record.author}</AntTag>}
+          {record.tags?.map((tag, i) => (
+            <AntTag key={i}>{tagLabelMap[normalizeText(tag)] || tag}</AntTag>
+          ))}
+        </Space>
       ),
     },
     {
@@ -256,50 +338,33 @@ const ExamManager = ({
       <div
         style={{
           display: 'flex',
-          justifyContent: externalTag !== undefined ? 'flex-end' : 'space-between',
+          justifyContent: 'flex-end',
           alignItems: 'center',
           marginBottom: 15,
           flexWrap: 'wrap',
           gap: 10,
         }}
       >
-        {externalTag === undefined && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Filter size={16} color="#888" />
-            <Select value={internalTag} onChange={setInternalTag} style={{ width: 220 }}>
-              <Option value="none">None</Option>
-              <Option value="all">All</Option>
-              {tagsData.map((tag) => (
-                <Option key={tag.id} value={tag.id}>
-                  {tag.name}
-                </Option>
-              ))}
-            </Select>
-          </div>
-        )}
-
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          {selectedRowKeys.length > 0 && (
-            <Popconfirm
-              title={`Delete ${selectedRowKeys.length} items?`}
-              onConfirm={handleBulkDelete}
-              okText="Yes"
-              cancelText="No"
-            >
-              <Button danger type="primary" icon={<Trash2 size={16} />}>
-                Delete Selected ({selectedRowKeys.length})
-              </Button>
-            </Popconfirm>
-          )}
-          <Button
-            icon={<RefreshCw size={16} />}
-            onClick={loadData}
-            loading={loading}
-            disabled={selectedTag === 'none'}
+        {selectedRowKeys.length > 0 && (
+          <Popconfirm
+            title={`Delete ${selectedRowKeys.length} items?`}
+            onConfirm={handleBulkDelete}
+            okText="Yes"
+            cancelText="No"
           >
-            Refresh
-          </Button>
-        </div>
+            <Button danger type="primary" icon={<Trash2 size={16} />}>
+              Delete Selected ({selectedRowKeys.length})
+            </Button>
+          </Popconfirm>
+        )}
+        <Button
+          icon={<RefreshCw size={16} />}
+          onClick={() => loadData(true)}
+          loading={loading}
+          disabled={shouldSkipLoad}
+        >
+          Refresh
+        </Button>
       </div>
 
       <div
@@ -315,14 +380,14 @@ const ExamManager = ({
           accept=".json"
           multiple={true}
           showUploadList={false}
-          beforeUpload={handleImport}
+          beforeUpload={handleQueueImport}
         >
           <p className="ant-upload-drag-icon">
             <UploadCloud size={32} color={uploadColor} />
           </p>
           <p className="ant-upload-text">{uploadText}</p>
           <p className="ant-upload-hint">
-            Kéo thả file JSON đề thi vào đây. Các ID đã tồn tại sẽ được bỏ qua.
+            Kéo thả file JSON đề thi — hệ thống sẽ hỏi Khối lớp và Tag phân loại trước khi lưu.
           </p>
         </Upload.Dragger>
       </div>
@@ -355,6 +420,26 @@ const ExamManager = ({
           style={{ fontFamily: 'monospace', fontSize: '14px' }}
         />
       </Modal>
+
+      <ImportGradeTagModal
+        open={importModalOpen}
+        files={queuedFiles}
+        dataType="exam"
+        dataTypeLabel="Đề thi"
+        defaultGrade={
+          externalGrade && externalGrade !== 'all' && externalGrade !== 'none' && externalGrade !== '__unassigned__'
+            ? externalGrade
+            : ''
+        }
+        confirmLoading={importing}
+        onConfirm={handleConfirmImport}
+        onCancel={() => {
+          if (!importing) {
+            setImportModalOpen(false);
+            setQueuedFiles([]);
+          }
+        }}
+      />
     </div>
   );
 };

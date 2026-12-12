@@ -1,14 +1,31 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Upload, Button, Table, message, Popconfirm, Tag as AntTag, Typography, Select, Modal, Input, Space } from 'antd';
-import { UploadCloud, Trash2, RefreshCw, Filter, Download, Eye, Eraser } from 'lucide-react';
-import { getAllFlashcards, getFlashcardsByTag, saveFlashcardSet, deleteFlashcardSet } from '@/features/practice/flashcards/services/flashcardService';
-import tagsData from '@/shared/data/tags.json';
+import {
+  Upload,
+  Button,
+  Table,
+  message,
+  Popconfirm,
+  Tag as AntTag,
+  Typography,
+  Modal,
+  Input,
+  Space,
+} from 'antd';
+import { UploadCloud, Trash2, RefreshCw, Download, Eye } from 'lucide-react';
+import {
+  getAllFlashcards,
+  saveFlashcardSet,
+  updateFlashcardSet,
+  deleteFlashcardSet,
+} from '@/features/practice/flashcards/services/flashcardService';
+import { itemMatchesDynamicTag, itemMatchesGrade } from '@/shared/services/tagService';
+import { normalizeText } from '@/shared/utils/textUtils';
 import { sortDataItems } from './dataSortUtils';
-import QuizQuickCleanupModal from './QuizQuickCleanupModal';
+import ImportGradeTagModal from './ImportGradeTagModal';
 
 const { Text } = Typography;
-const { Option } = Select;
 const { TextArea } = Input;
+const EMPTY_TAGS = [];
 
 const compareNaturalById = (a, b) => {
   const keyA = String(a?.id || a?.title || '');
@@ -16,80 +33,172 @@ const compareNaturalById = (a, b) => {
   return keyA.localeCompare(keyB, undefined, { numeric: true, sensitivity: 'base' });
 };
 
-const FlashcardManager = ({ icon, color, uploadText, uploadColor, externalTag, externalSort }) => {
+const readFileAsText = (file) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => resolve(e.target.result);
+    reader.onerror = () => reject(new Error(`Không thể đọc file ${file.name}`));
+    reader.readAsText(file);
+  });
+
+const FlashcardManager = ({
+  icon,
+  color,
+  uploadText,
+  uploadColor,
+  externalGrade = 'all',
+  externalTag = 'none',
+  externalSort,
+  dynamicTags = EMPTY_TAGS,
+}) => {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [selectedRowKeys, setSelectedRowKeys] = useState([]);
-  const [internalTag, setInternalTag] = useState('none');
-  const selectedTag = externalTag !== undefined ? externalTag : internalTag;
   const activeSort = externalSort || 'id_asc';
-  const processingFiles = useRef(0);
+
+  // Batch queue for drag-and-drop -> open ImportGradeTagModal once
+  const pendingFilesRef = useRef([]);
+  const queueTimerRef = useRef(null);
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [queuedFiles, setQueuedFiles] = useState([]);
 
   // View / Edit Modal State
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [jsonContent, setJsonContent] = useState('');
   const [editingId, setEditingId] = useState(null);
-  const [cleanupVisible, setCleanupVisible] = useState(false);
+
+  const tagLabelMap = useMemo(() => {
+    const map = {};
+    (dynamicTags || []).forEach((t) => {
+      if (t.id) map[normalizeText(t.id)] = t.name;
+      if (t.tagKey) map[normalizeText(t.tagKey)] = t.name;
+    });
+    return map;
+  }, [dynamicTags]);
+
+  const shouldSkipLoad = externalGrade === 'none' && externalTag === 'none';
 
   useEffect(() => {
     loadData();
-  }, [selectedTag]);
+  }, [externalGrade, externalTag, dynamicTags]);
 
-  const loadData = async () => {
-    if (selectedTag === 'none') {
-      setData([]); // Do not fetch to save quota
+  const loadData = async (forceRefresh = false) => {
+    if (shouldSkipLoad) {
+      setData([]);
       return;
     }
 
     setLoading(true);
-    let result = [];
-    if (selectedTag === 'all') {
-      result = await getAllFlashcards();
-    } else {
-      result = await getFlashcardsByTag(selectedTag);
+    try {
+      const allItems = await getAllFlashcards(forceRefresh);
+      let filtered = allItems || [];
+
+      if (externalGrade && externalGrade !== 'all' && externalGrade !== 'none') {
+        filtered = filtered.filter((item) => itemMatchesGrade(item, externalGrade));
+      }
+
+      if (externalTag && externalTag !== 'all' && externalTag !== 'none') {
+        const tagObj =
+          dynamicTags.find((t) => t.id === externalTag || t.tagKey === externalTag) || externalTag;
+        filtered = filtered.filter((item) => itemMatchesDynamicTag(item, tagObj));
+      }
+
+      setData([...filtered].sort(compareNaturalById));
+    } catch (err) {
+      console.error('Failed to load flashcards:', err);
+      message.error('Không thể tải danh sách từ vựng.');
+    } finally {
+      setLoading(false);
     }
-    const sortedResult = [...(result || [])].sort(compareNaturalById);
-    setData(sortedResult);
-    setLoading(false);
   };
 
-  const handleImport = (file) => {
-    processingFiles.current += 1;
-    setLoading(true);
+  const handleQueueImport = (file) => {
+    pendingFilesRef.current.push(file);
+    if (queueTimerRef.current) {
+      clearTimeout(queueTimerRef.current);
+    }
+    queueTimerRef.current = setTimeout(() => {
+      const batch = [...pendingFilesRef.current];
+      pendingFilesRef.current = [];
+      if (batch.length > 0) {
+        setQueuedFiles(batch);
+        setImportModalOpen(true);
+      }
+    }, 60);
+    return false;
+  };
 
-    const reader = new FileReader();
-    reader.onload = async (e) => {
-      try {
-        const json = JSON.parse(e.target.result);
-        if (!json.id) throw new Error("Missing ID");
-        
-        const result = await saveFlashcardSet(json);
-        if (result.success) {
-          message.success(`Imported: ${json.title || file.name}`);
-        } else {
-          message.warning(`Skipped ${file.name}: ${result.message}`);
-        }
-      } catch (err) {
-        message.error(`Error processing ${file.name}: ` + err.message);
-      } finally {
-        processingFiles.current -= 1;
-        if (processingFiles.current === 0) {
-          loadData();
+  const handleConfirmImport = async ({
+    files,
+    grade,
+    subject,
+    author,
+    authorId,
+    tags,
+    keepJsonTags,
+  }) => {
+    setImporting(true);
+    let successCount = 0;
+    let skipCount = 0;
+    let errorCount = 0;
+
+    try {
+      for (const file of files) {
+        try {
+          const text = await readFileAsText(file);
+          const json = JSON.parse(text);
+          if (!json.id) throw new Error('Thiếu trường "id"');
+
+          const existingTags = keepJsonTags && Array.isArray(json.tags) ? json.tags : [];
+          const mergedTags = Array.from(new Set([...existingTags, ...(tags || [])]));
+
+          const payload = {
+            ...json,
+            grade,
+            ...(subject ? { subject } : {}),
+            ...(author ? { author } : {}),
+            ...(authorId ? { authorId } : {}),
+            tags: mergedTags,
+          };
+
+          const result = await saveFlashcardSet(payload);
+          if (result.success) {
+            successCount += 1;
+          } else {
+            skipCount += 1;
+            message.warning(`Bỏ qua ${file.name}: ${result.message}`);
+          }
+        } catch (err) {
+          errorCount += 1;
+          message.error(`Lỗi xử lý ${file.name}: ${err.message}`);
         }
       }
-    };
-    reader.readAsText(file);
-    return false; 
+
+      if (successCount > 0) {
+        message.success(
+          `Đã import ${successCount} bộ từ vựng vào ${grade}${skipCount ? ` (bỏ qua ${skipCount})` : ''}.`
+        );
+      } else if (errorCount === 0 && skipCount > 0) {
+        message.info(`Tất cả ${skipCount} file đã tồn tại và được bỏ qua.`);
+      }
+
+      setImportModalOpen(false);
+      setQueuedFiles([]);
+      await loadData(true);
+    } finally {
+      setImporting(false);
+    }
   };
 
   const handleDelete = async (id) => {
     try {
       setLoading(true);
       await deleteFlashcardSet(id);
-      message.success("Item deleted");
-      loadData();
-    } catch (err) {
-      message.error("Failed to delete");
+      message.success('Đã xóa bộ từ vựng.');
+      loadData(true);
+    } catch {
+      message.error('Không thể xóa bộ từ vựng.');
     } finally {
       setLoading(false);
     }
@@ -99,30 +208,28 @@ const FlashcardManager = ({ icon, color, uploadText, uploadColor, externalTag, e
     if (selectedRowKeys.length === 0) return;
     setLoading(true);
     try {
-      await Promise.all(selectedRowKeys.map(id => deleteFlashcardSet(id)));
-      message.success(`Deleted ${selectedRowKeys.length} items`);
+      await Promise.all(selectedRowKeys.map((id) => deleteFlashcardSet(id)));
+      message.success(`Đã xóa ${selectedRowKeys.length} mục.`);
       setSelectedRowKeys([]);
-      loadData();
-    } catch (error) {
-      message.error("Failed to delete some items");
+      loadData(true);
+    } catch {
+      message.error('Xóa một số mục thất bại.');
     } finally {
       setLoading(false);
     }
   };
 
-  // --- New Handlers for View/Edit & Download ---
-
   const handleDownload = (record) => {
     const dataStr = JSON.stringify(record, null, 2);
-    const blob = new Blob([dataStr], { type: "application/json" });
+    const blob = new Blob([dataStr], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
-    
-    const link = document.createElement("a");
+
+    const link = document.createElement('a');
     link.href = url;
     link.download = `flashcard_${record.id}.json`;
     document.body.appendChild(link);
     link.click();
-    
+
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
   };
@@ -136,19 +243,19 @@ const FlashcardManager = ({ icon, color, uploadText, uploadColor, externalTag, e
   const handleSaveEdit = async () => {
     try {
       const parsedJson = JSON.parse(jsonContent);
-      if (!parsedJson.id) throw new Error("JSON must contain an 'id' field.");
-      
+      if (!parsedJson.id) throw new Error("JSON phải có trường 'id'.");
+
       setLoading(true);
-      const result = await saveFlashcardSet(parsedJson);
+      const result = await updateFlashcardSet(parsedJson.id, parsedJson);
       if (result.success) {
-        message.success("Flashcard updated successfully!");
+        message.success('Đã cập nhật bộ từ vựng!');
         setIsModalVisible(false);
-        loadData();
+        loadData(true);
       } else {
-        message.error(`Failed to update: ${result.message}`);
+        message.error(`Cập nhật thất bại: ${result.message}`);
       }
     } catch (err) {
-      message.error(`Invalid JSON format: ${err.message}`);
+      message.error(`JSON không hợp lệ: ${err.message}`);
     } finally {
       setLoading(false);
     }
@@ -165,7 +272,7 @@ const FlashcardManager = ({ icon, color, uploadText, uploadColor, externalTag, e
           <span style={{ marginRight: 12 }}>{icon}</span>
           <div>
             <div style={{ fontWeight: 500 }}>{text}</div>
-            <Text type="secondary" style={{fontSize:'0.8em'}}>
+            <Text type="secondary" style={{ fontSize: '0.8em' }}>
               {record.id} {record.type && `(Source: ${record.type.toUpperCase()})`}
             </Text>
           </div>
@@ -173,15 +280,23 @@ const FlashcardManager = ({ icon, color, uploadText, uploadColor, externalTag, e
       ),
     },
     {
-      title: 'Info',
+      title: 'Khối & Tag',
       key: 'info',
       render: (_, record) => (
-        <>
+        <Space wrap size={[4, 4]}>
+          {record.grade ? (
+            <AntTag color="geekblue">{record.grade}</AntTag>
+          ) : (
+            <AntTag color="default" style={{ borderStyle: 'dashed' }}>
+              Chưa gán khối
+            </AntTag>
+          )}
           {record.subject && <AntTag color={color}>{record.subject}</AntTag>}
-          {record.tags && record.tags.map((tag, i) => (
-            <AntTag key={i} style={{ marginTop: 4 }}>{tag}</AntTag>
+          {record.author && <AntTag color="purple">GV: {record.author}</AntTag>}
+          {record.tags?.map((tag, i) => (
+            <AntTag key={i}>{tagLabelMap[normalizeText(tag)] || tag}</AntTag>
           ))}
-        </>
+        </Space>
       ),
     },
     {
@@ -190,9 +305,24 @@ const FlashcardManager = ({ icon, color, uploadText, uploadColor, externalTag, e
       width: 140,
       render: (_, record) => (
         <Space size="small">
-          <Button type="text" title="View/Edit JSON" icon={<Eye size={16} />} onClick={() => handleView(record)} />
-          <Button type="text" title="Download JSON" icon={<Download size={16} />} onClick={() => handleDownload(record)} />
-          <Popconfirm title="Delete?" onConfirm={() => handleDelete(record.id)} okText="Yes" cancelText="No">
+          <Button
+            type="text"
+            title="View/Edit JSON"
+            icon={<Eye size={16} />}
+            onClick={() => handleView(record)}
+          />
+          <Button
+            type="text"
+            title="Download JSON"
+            icon={<Download size={16} />}
+            onClick={() => handleDownload(record)}
+          />
+          <Popconfirm
+            title="Delete?"
+            onConfirm={() => handleDelete(record.id)}
+            okText="Yes"
+            cancelText="No"
+          >
             <Button danger type="text" title="Delete" icon={<Trash2 size={16} />} />
           </Popconfirm>
         </Space>
@@ -204,55 +334,66 @@ const FlashcardManager = ({ icon, color, uploadText, uploadColor, externalTag, e
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: externalTag !== undefined ? 'flex-end' : 'space-between', alignItems: 'center', marginBottom: 15 }}>
-        
-        {/* TAG FILTER */}
-        {externalTag === undefined && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Filter size={16} color="#888" />
-            <Select 
-              value={internalTag} 
-              onChange={setInternalTag} 
-              style={{ width: 200 }}
-            >
-              <Option value="none">None</Option>
-              <Option value="all">All</Option>
-              {tagsData.map(tag => (
-                <Option key={tag.id} value={tag.id}>{tag.name}</Option>
-              ))}
-            </Select>
-          </div>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'flex-end',
+          alignItems: 'center',
+          marginBottom: 15,
+          gap: 10,
+        }}
+      >
+        {selectedRowKeys.length > 0 && (
+          <Popconfirm
+            title={`Delete ${selectedRowKeys.length} items?`}
+            onConfirm={handleBulkDelete}
+            okText="Yes"
+            cancelText="No"
+          >
+            <Button danger type="primary" icon={<Trash2 size={16} />}>
+              Delete Selected ({selectedRowKeys.length})
+            </Button>
+          </Popconfirm>
         )}
-
-        <div style={{ display: 'flex', gap: 10 }}>
-          {selectedRowKeys.length > 0 && (
-            <Popconfirm title={`Delete ${selectedRowKeys.length} items?`} onConfirm={handleBulkDelete} okText="Yes" cancelText="No">
-               <Button danger type="primary" icon={<Trash2 size={16}/>}>
-                 Delete Selected ({selectedRowKeys.length})
-               </Button>
-            </Popconfirm>
-          )}
-          <Button danger icon={<Eraser size={16} />} onClick={() => setCleanupVisible(true)}>
-            Dọn dẹp nhanh
-          </Button>
-          <Button icon={<RefreshCw size={16}/>} onClick={loadData} loading={loading} disabled={selectedTag === 'none'}>
-            Refresh
-          </Button>
-        </div>
+        <Button
+          icon={<RefreshCw size={16} />}
+          onClick={() => loadData(true)}
+          loading={loading}
+          disabled={shouldSkipLoad}
+        >
+          Refresh
+        </Button>
       </div>
-      
-      <div style={{ marginBottom: 20, padding: 20, border: '1px dashed #d9d9d9', borderRadius: 8, background: '#fafafa' }}>
-        <Upload.Dragger accept=".json" multiple={true} showUploadList={false} beforeUpload={handleImport}>
-          <p className="ant-upload-drag-icon"><UploadCloud size={32} color={uploadColor} /></p>
+
+      <div
+        style={{
+          marginBottom: 20,
+          padding: 20,
+          border: '1px dashed #d9d9d9',
+          borderRadius: 8,
+          background: '#fafafa',
+        }}
+      >
+        <Upload.Dragger
+          accept=".json"
+          multiple={true}
+          showUploadList={false}
+          beforeUpload={handleQueueImport}
+        >
+          <p className="ant-upload-drag-icon">
+            <UploadCloud size={32} color={uploadColor} />
+          </p>
           <p className="ant-upload-text">{uploadText}</p>
-          <p className="ant-upload-hint">Ignores if ID already exists.</p>
+          <p className="ant-upload-hint">
+            Kéo thả file JSON — hệ thống sẽ hỏi Khối lớp và Tag phân loại trước khi lưu.
+          </p>
         </Upload.Dragger>
       </div>
 
-      <Table 
+      <Table
         rowSelection={{ selectedRowKeys, onChange: setSelectedRowKeys }}
-        columns={columns} 
-        dataSource={sortedData} 
+        columns={columns}
+        dataSource={sortedData}
         rowKey="id"
         loading={loading}
         pagination={{ pageSize: 10 }}
@@ -279,17 +420,23 @@ const FlashcardManager = ({ icon, color, uploadText, uploadColor, externalTag, e
         />
       </Modal>
 
-      <QuizQuickCleanupModal
-        open={cleanupVisible}
-        onClose={() => setCleanupVisible(false)}
-        fetchFn={getAllFlashcards}
-        deleteFn={deleteFlashcardSet}
-        title="Dọn dẹp nhanh dữ liệu Từ vựng"
-        itemLabel="bộ từ vựng"
-        showQuizModes={false}
-        onCompleted={() => {
-          setSelectedRowKeys([]);
-          loadData();
+      <ImportGradeTagModal
+        open={importModalOpen}
+        files={queuedFiles}
+        dataType="flashcard"
+        dataTypeLabel="Từ vựng"
+        defaultGrade={
+          externalGrade && externalGrade !== 'all' && externalGrade !== 'none' && externalGrade !== '__unassigned__'
+            ? externalGrade
+            : ''
+        }
+        confirmLoading={importing}
+        onConfirm={handleConfirmImport}
+        onCancel={() => {
+          if (!importing) {
+            setImportModalOpen(false);
+            setQueuedFiles([]);
+          }
         }}
       />
     </div>

@@ -1,11 +1,10 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Upload, Button, Table, message, Popconfirm, Tag as AntTag, Typography, Select } from 'antd';
-import { UploadCloud, Trash2, RefreshCw, Filter, Eye, Download, Eraser } from 'lucide-react';
+import { UploadCloud, Trash2, RefreshCw, Filter, Eye, Download } from 'lucide-react';
 import tagsData from '@/shared/data/tags.json';
 import { compareNatural } from '@/shared/utils/textUtils';
 import { sortDataItems } from './dataSortUtils';
 import DataPreviewModal from './DataPreviewModal';
-import QuizQuickCleanupModal from './QuizQuickCleanupModal';
 
 const { Text } = Typography;
 const { Option } = Select;
@@ -35,7 +34,6 @@ const GenericManager = ({
 
   const [previewVisible, setPreviewVisible] = useState(false);
   const [previewData, setPreviewData] = useState(null);
-  const [cleanupVisible, setCleanupVisible] = useState(false);
 
   useEffect(() => {
     loadData();
@@ -225,11 +223,6 @@ const GenericManager = ({
               </Button>
             </Popconfirm>
           )}
-          {type === 'quiz' && (
-            <Button danger icon={<Eraser size={16} />} onClick={() => setCleanupVisible(true)}>
-              Dọn dẹp nhanh
-            </Button>
-          )}
           <Button
             icon={<RefreshCw size={16} />}
             onClick={loadData}
@@ -280,19 +273,6 @@ const GenericManager = ({
         previewData={previewData}
         type={type}
       />
-
-      {type === 'quiz' && (
-        <QuizQuickCleanupModal
-          open={cleanupVisible}
-          onClose={() => setCleanupVisible(false)}
-          fetchFn={fetchFn}
-          deleteFn={deleteFn}
-          onCompleted={() => {
-            setSelectedRowKeys([]);
-            loadData();
-          }}
-        />
-      )}
     </div>
   );
 };
