@@ -138,9 +138,20 @@ const ReadingSectionView = ({
       <div
         className={`lg:col-span-6 rounded-2xl border p-5 sm:p-6 lg:sticky lg:top-24 lg:max-h-[calc(100vh-120px)] lg:overflow-y-auto ${passageBoxClass}`}
       >
-        <div className="flex items-center gap-2 mb-3 pb-2.5 border-b border-amber-200/70 dark:border-slate-700/60">
-          <BookOpen size={18} className="text-amber-600 shrink-0" />
-          <span className="font-bold text-sm sm:text-base uppercase tracking-wide text-amber-800 dark:text-amber-300">
+        <div
+          className={`flex items-center gap-2 mb-3 pb-2.5 border-b ${
+            isLightMode ? 'border-amber-200/80' : 'border-slate-700/70'
+          }`}
+        >
+          <BookOpen
+            size={18}
+            className={`shrink-0 ${isLightMode ? 'text-amber-700' : 'text-amber-400'}`}
+          />
+          <span
+            className={`font-bold text-sm sm:text-base uppercase tracking-wide ${
+              isLightMode ? 'text-amber-900' : 'text-amber-300'
+            }`}
+          >
             {section.passage_title || (isCloze ? 'Đoạn văn điền từ' : 'Đoạn văn đọc hiểu')}
           </span>
         </div>

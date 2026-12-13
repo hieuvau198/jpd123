@@ -3,16 +3,17 @@ import { Button, Drawer, Badge, Modal } from 'antd';
 import {
   ArrowLeft,
   ArrowRight,
+  BookMarked,
   BookOpen,
   CheckCircle2,
   ClipboardCheck,
   Clock,
   LayoutGrid,
+  ListOrdered,
   Maximize2,
   Minimize2,
   Moon,
   RotateCcw,
-  Shuffle,
   Sparkles,
   Sun,
   Trophy,
@@ -25,8 +26,8 @@ import {
   gradeQuestion,
   isQuestionAnswered,
   renderRichText,
-  shuffleArray,
 } from './examUtils';
+import SectionPrepView from './SectionPrepView';
 import MultipleChoiceQuestion from './questions/MultipleChoiceQuestion';
 import FillBlankQuestion from './questions/FillBlankQuestion';
 import FindErrorQuestion from './questions/FindErrorQuestion';
@@ -66,6 +67,9 @@ const getInitialAnswer = (item) => {
   return undefined;
 };
 
+const hasSectionPrep = (section) =>
+  Array.isArray(section?.practice_prep?.items) && section.practice_prep.items.length > 0;
+
 const getOptionDisplayText = (question, value) => {
   if (value === undefined || value === null || value === '') return null;
   const found = (question?.options || []).find((o) => o.id === value);
@@ -90,12 +94,16 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
     return saved ? saved === 'light' : true;
   });
 
-  const [initialQueue] = useState(() => shuffleArray(flattenExamQuestions(data)));
+  const sections = useMemo(() => data?.sections || [], [data]);
+  const [initialQueue] = useState(() => flattenExamQuestions(data));
   const [queue, setQueue] = useState(initialQueue);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [round, setRound] = useState(1);
-  // phase: 'practicing' | 'retry_transition' | 'completed'
-  const [phase, setPhase] = useState(initialQueue.length > 0 ? 'practicing' : 'completed');
+  // phase: 'section_intro' | 'practicing' | 'retry_transition' | 'completed'
+  const [phase, setPhase] = useState(() => {
+    if (initialQueue.length === 0) return 'completed';
+    return hasSectionPrep(initialQueue[0]?.section) ? 'section_intro' : 'practicing';
+  });
 
   const [currentAnswer, setCurrentAnswer] = useState(() => getInitialAnswer(initialQueue[0]));
   const [checked, setChecked] = useState(false);
@@ -108,6 +116,7 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
   const [roundCorrectCount, setRoundCorrectCount] = useState(0);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [infoDrawerOpen, setInfoDrawerOpen] = useState(false);
+  const [prepModalOpen, setPrepModalOpen] = useState(false);
 
   const {
     isFullscreen,
@@ -136,6 +145,8 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
     return () => clearInterval(interval);
   }, [phase]);
 
+  const activeItem =
+    phase === 'practicing' || phase === 'section_intro' ? queue[currentIndex] : null;
   const currentItem = phase === 'practicing' ? queue[currentIndex] : null;
   const resolvedType = useMemo(() => resolveQuestionType(currentItem), [currentItem]);
 
@@ -185,16 +196,30 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
     }
   }, [currentItem, checked, canCheck, resolvedType, currentAnswer, round]);
 
+  const handleStartSection = useCallback(() => {
+    setPhase('practicing');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
   const handleNext = useCallback(() => {
     if (!checked) return;
 
     if (currentIndex + 1 < queue.length) {
       const nextIdx = currentIndex + 1;
       const nextItem = queue[nextIdx];
+      const enteringNewSection =
+        round === 1 &&
+        currentItem &&
+        nextItem.sectionIndex !== currentItem.sectionIndex &&
+        hasSectionPrep(nextItem.section);
+
       setCurrentIndex(nextIdx);
       setCurrentAnswer(getInitialAnswer(nextItem));
       setChecked(false);
       setCurrentResult(null);
+      if (enteringNewSection) {
+        setPhase('section_intro');
+      }
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
@@ -206,10 +231,10 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
       setPhase('completed');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-  }, [checked, currentIndex, queue, nextRoundWrong.length]);
+  }, [checked, currentIndex, queue, nextRoundWrong.length, round, currentItem]);
 
   const handleStartRetryRound = () => {
-    const retryQueue = shuffleArray(nextRoundWrong);
+    const retryQueue = [...nextRoundWrong];
     setQueue(retryQueue);
     setCurrentIndex(0);
     setRound((prev) => prev + 1);
@@ -223,7 +248,7 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
   };
 
   const handleRestart = () => {
-    const freshQueue = shuffleArray(flatQuestions);
+    const freshQueue = [...flatQuestions];
     setQueue(freshQueue);
     setCurrentIndex(0);
     setRound(1);
@@ -236,13 +261,16 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
     setCurrentAnswer(getInitialAnswer(freshQueue[0]));
     setChecked(false);
     setCurrentResult(null);
-    setPhase(freshQueue.length > 0 ? 'practicing' : 'completed');
+    setPhase(() => {
+      if (freshQueue.length === 0) return 'completed';
+      return hasSectionPrep(freshQueue[0]?.section) ? 'section_intro' : 'practicing';
+    });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   // Enter shortcut: check answer when ready, or move to next question after checking
   useEffect(() => {
-    if (phase !== 'practicing' || exitModalOpen) return;
+    if (phase !== 'practicing' || exitModalOpen || prepModalOpen) return;
 
     const handleKeyDown = (e) => {
       if (e.key !== 'Enter' || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) {
@@ -262,7 +290,7 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [phase, exitModalOpen, checked, canCheck, handleCheck, handleNext]);
+  }, [phase, exitModalOpen, prepModalOpen, checked, canCheck, handleCheck, handleNext]);
 
   // First-attempt stats for fair summary & SessionResult
   const firstAttemptCorrect = useMemo(
@@ -394,9 +422,20 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
       <div
         className={`rounded-2xl border p-5 sm:p-6 lg:sticky lg:top-24 lg:max-h-[calc(100vh-130px)] lg:overflow-y-auto ${passageBoxClass}`}
       >
-        <div className="flex items-center gap-2 mb-3 pb-2.5 border-b border-amber-200/70 dark:border-slate-700/60">
-          <BookOpen size={18} className="text-amber-600 shrink-0" />
-          <span className="font-bold text-sm sm:text-base uppercase tracking-wide text-amber-800 dark:text-amber-300">
+        <div
+          className={`flex items-center gap-2 mb-3 pb-2.5 border-b ${
+            isLightMode ? 'border-amber-200/80' : 'border-slate-700/70'
+          }`}
+        >
+          <BookOpen
+            size={18}
+            className={`shrink-0 ${isLightMode ? 'text-amber-700' : 'text-amber-400'}`}
+          />
+          <span
+            className={`font-bold text-sm sm:text-base uppercase tracking-wide ${
+              isLightMode ? 'text-amber-900' : 'text-amber-300'
+            }`}
+          >
             {section.passage_title || (isCloze ? 'Đoạn văn điền từ' : 'Đoạn văn đọc hiểu')}
           </span>
         </div>
@@ -521,7 +560,11 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
             </div>
           </div>
 
-          <div className="flex flex-col gap-2 pb-3 border-b border-slate-200/70 dark:border-slate-800">
+          <div
+            className={`flex flex-col gap-2 pb-3 border-b ${
+              isLightMode ? 'border-slate-200/80' : 'border-slate-800'
+            }`}
+          >
             <span
               className={`self-start inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                 round > 1
@@ -581,73 +624,152 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
             </div>
 
             {phase === 'practicing' && (
-              <div className="flex items-center justify-between text-xs font-bold pt-1">
-                <span className="inline-flex items-center gap-1 text-emerald-600">
-                  <CheckCircle2 size={13} /> Đúng: {roundCorrectCount}
+              <div className="flex items-center gap-4 text-xs font-bold pt-1">
+                <span
+                  className={`inline-flex items-center gap-1 ${
+                    isLightMode ? 'text-emerald-700' : 'text-emerald-400'
+                  }`}
+                >
+                  <CheckCircle2 size={14} /> {roundCorrectCount}
                 </span>
-                <span className="inline-flex items-center gap-1 text-rose-500">
-                  <XCircle size={13} /> Sai: {nextRoundWrong.length}
+                <span
+                  className={`inline-flex items-center gap-1 ${
+                    isLightMode ? 'text-rose-600' : 'text-rose-400'
+                  }`}
+                >
+                  <XCircle size={14} /> {nextRoundWrong.length}
                 </span>
               </div>
             )}
           </div>
+
+          {/* Section List */}
+          {sections.length > 0 && (
+            <div
+              className={`p-3 rounded-xl border flex flex-col gap-1.5 ${
+                isLightMode ? 'bg-slate-50 border-slate-200' : 'bg-[#08102d] border-slate-800'
+              }`}
+            >
+              <div
+                className={`text-[11px] font-extrabold uppercase tracking-wider mb-0.5 ${
+                  isLightMode ? 'text-slate-500' : 'text-slate-400'
+                }`}
+              >
+                Lộ trình phần thi
+              </div>
+              {sections.map((sec, idx) => {
+                const secQuestions = questionsBySection[idx] || [];
+                const secDone =
+                  secQuestions.length > 0 &&
+                  secQuestions.every((q) => masteredIds.has(q.qId));
+                const isActiveSec = activeItem?.sectionIndex === idx;
+                return (
+                  <div
+                    key={sec.id || idx}
+                    className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold ${
+                      isActiveSec
+                        ? isLightMode
+                          ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                          : 'bg-indigo-950/60 text-cyan-300 border border-cyan-500/40'
+                        : secDone
+                        ? isLightMode
+                          ? 'text-emerald-700 bg-emerald-50/70'
+                          : 'text-emerald-300 bg-emerald-950/30'
+                        : isLightMode
+                        ? 'text-slate-500'
+                        : 'text-slate-400'
+                    }`}
+                  >
+                    <span className="truncate">
+                      P{idx + 1}: {SECTION_TYPE_LABELS[sec.type] || sec.title}
+                    </span>
+                    <span className="shrink-0 text-[11px] opacity-80">
+                      {secDone ? '✓' : `${secQuestions.length}c`}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </aside>
 
         <div className="flex-1 min-w-0">
 
+      {/* PHASE 0: SECTION PREPARATION INTRO (FULLSCREEN) */}
+      {phase === 'section_intro' && activeItem && (
+        <SectionPrepView
+          section={activeItem.section}
+          sectionIndex={activeItem.sectionIndex}
+          isLightMode={isLightMode}
+          onContinue={handleStartSection}
+        />
+      )}
+
       {/* PHASE 1: PRACTICING */}
       {phase === 'practicing' && currentItem && (
         <div
-          className={`mx-auto px-4 pt-6 flex flex-col gap-5 ${
+          className={`mx-auto px-4 pt-4 flex flex-col gap-4 ${
             isReadingQuestion ? 'max-w-7xl' : 'max-w-3xl'
           }`}
         >
-          {/* Progress & Round Status Card */}
+          {/* Compact Top Status Bar */}
           <div
-            className={`rounded-2xl border p-4 flex flex-col gap-3 shadow-sm ${
+            className={`rounded-2xl border px-3.5 py-2.5 flex flex-col gap-2 shadow-sm ${
               isLightMode
                 ? 'bg-white border-slate-200'
                 : 'bg-[#08102d] border-slate-800'
             }`}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
                 {round === 1 ? (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold">
-                    <Shuffle size={13} />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold shrink-0">
+                    <ListOrdered size={13} />
                     Câu {currentIndex + 1} / {queue.length}
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500 text-white text-xs font-bold">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-600 text-white text-xs font-bold shrink-0">
                     <RotateCcw size={13} />
-                    Ôn lại câu sai (Lần {round - 1}): {currentIndex + 1} / {queue.length}
+                    Ôn sai {currentIndex + 1} / {queue.length}
                   </span>
                 )}
 
-                <span
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold border ${
-                    isLightMode
-                      ? 'bg-slate-100 border-slate-200 text-slate-600'
-                      : 'bg-slate-900 border-slate-700 text-cyan-300'
-                  }`}
-                >
-                  Phần {currentItem.sectionIndex + 1} •{' '}
-                  {SECTION_TYPE_LABELS[currentItem.sectionType] || 'Bài tập'}
-                </span>
+                {hasSectionPrep(currentItem.section) && (
+                  <button
+                    type="button"
+                    onClick={() => setPrepModalOpen(true)}
+                    className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
+                      isLightMode
+                        ? 'bg-indigo-50 border-indigo-200 text-indigo-700 hover:bg-indigo-100'
+                        : 'bg-sky-950/70 border-sky-500/40 text-sky-300 hover:bg-sky-900/70'
+                    }`}
+                  >
+                    <BookMarked size={13} />
+                    <span>Xem kiến thức</span>
+                  </button>
+                )}
               </div>
 
-              <div className="flex items-center gap-3 text-xs font-bold">
-                <span className="inline-flex items-center gap-1 text-emerald-600">
-                  <CheckCircle2 size={14} /> Đúng: {roundCorrectCount}
+              <div className="flex items-center gap-3 text-xs sm:text-sm font-bold shrink-0">
+                <span
+                  className={`inline-flex items-center gap-1 ${
+                    isLightMode ? 'text-emerald-700' : 'text-emerald-400'
+                  }`}
+                >
+                  <CheckCircle2 size={15} /> {roundCorrectCount}
                 </span>
-                <span className="inline-flex items-center gap-1 text-rose-500">
-                  <XCircle size={14} /> Sai: {nextRoundWrong.length}
+                <span
+                  className={`inline-flex items-center gap-1 ${
+                    isLightMode ? 'text-rose-600' : 'text-rose-400'
+                  }`}
+                >
+                  <XCircle size={15} /> {nextRoundWrong.length}
                 </span>
               </div>
             </div>
 
             <div
-              className={`w-full h-2.5 rounded-full overflow-hidden ${
+              className={`w-full h-1.5 rounded-full overflow-hidden ${
                 isLightMode ? 'bg-slate-200' : 'bg-slate-800'
               }`}
             >
@@ -660,43 +782,7 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
                 style={{ width: `${roundProgressPercent}%` }}
               />
             </div>
-
-            {/* Section context / instructions */}
-            {(currentItem.sectionTitle || currentItem.section?.instructions) && (
-              <div
-                className={`pt-2 border-t text-xs sm:text-sm ${
-                  isLightMode
-                    ? 'border-slate-100 text-slate-600'
-                    : 'border-slate-800 text-slate-400'
-                }`}
-              >
-                <div className="font-bold text-indigo-600 dark:text-cyan-300">
-                  {currentItem.sectionTitle}
-                </div>
-                {currentItem.section?.instructions && (
-                  <div className="mt-0.5 leading-relaxed">
-                    {renderRichText(currentItem.section.instructions)}
-                  </div>
-                )}
-              </div>
-            )}
           </div>
-
-          {/* Retry indicator banner when re-doing a previously wrong question */}
-          {round > 1 && (
-            <div
-              className={`px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold flex items-center gap-2 ${
-                isLightMode
-                  ? 'bg-amber-50 border-amber-200 text-amber-800'
-                  : 'bg-amber-950/40 border-amber-500/40 text-amber-200'
-              }`}
-            >
-              <RotateCcw size={15} className="shrink-0 text-amber-500" />
-              <span>
-                Câu hỏi lặp lại (Câu {currentIndex + 1}/{queue.length}) — Bạn đã làm sai ở lượt trước, hãy làm lại thật cẩn thận nhé!
-              </span>
-            </div>
-          )}
 
           {/* Main Question Area (2-column if reading, single column otherwise) */}
           <div
@@ -713,74 +799,14 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
             <div className={isReadingQuestion ? 'lg:col-span-6 flex flex-col gap-4' : 'flex flex-col gap-4'}>
               {renderCurrentQuestionCard()}
 
-              {/* Immediate Feedback Banner */}
-              {checked && currentResult && (
-                <div
-                  className={`rounded-2xl border p-4 flex flex-col gap-2 transition-all ${
-                    currentResult.isCorrect
-                      ? isLightMode
-                        ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                        : 'bg-[#063024] border-emerald-500/60 text-emerald-200'
-                      : isLightMode
-                      ? 'bg-rose-50 border-rose-300 text-rose-900'
-                      : 'bg-[#3b0f1d] border-rose-500/60 text-rose-200'
-                  }`}
-                >
-                  <div className="flex items-center gap-2 font-extrabold text-base">
-                    {currentResult.isCorrect ? (
-                      <>
-                        <CheckCircle2 size={20} className="text-emerald-500 shrink-0" />
-                        <span>
-                          {round > 1
-                            ? 'Chính xác! Bạn đã sửa đúng câu sai này.'
-                            : 'Chính xác! Làm tốt lắm!'}
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <XCircle size={20} className="text-rose-500 shrink-0" />
-                        <span>Chưa chính xác!</span>
-                      </>
-                    )}
-                  </div>
-
-                  {!currentResult.isCorrect && (
-                    <>
-                      {currentResult.correctDisplay && (
-                        <div className="text-sm leading-relaxed">
-                          <span className="font-bold">Đáp án đúng: </span>
-                          <span className="font-semibold">
-                            {renderRichText(currentResult.correctDisplay)}
-                          </span>
-                        </div>
-                      )}
-                      <div className="text-xs sm:text-sm opacity-90 flex items-center gap-1.5 pt-1">
-                        <RotateCcw size={14} className="shrink-0" />
-                        <span>Câu này đã được đưa vào danh sách lặp lại ở cuối lượt để bạn ôn lại.</span>
-                      </div>
-                    </>
-                  )}
-                </div>
-              )}
-
               {/* Action Footer */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
-                <div
-                  className={`text-xs ${
-                    isLightMode ? 'text-slate-500' : 'text-slate-400'
-                  }`}
-                >
-                  {!checked
-                    ? 'Mẹo: Nhấn Enter để kiểm tra nhanh sau khi chọn/nhập đáp án.'
-                    : 'Nhấn Enter hoặc nút bên phải để chuyển câu tiếp theo.'}
-                </div>
-
+              <div className="flex items-center justify-end pt-1">
                 {!checked ? (
                   <button
                     type="button"
                     disabled={!canCheck}
                     onClick={handleCheck}
-                    className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-extrabold text-base shadow-md transition-all cursor-pointer border-none flex items-center justify-center gap-2"
+                    className="w-full sm:w-auto px-8 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-extrabold text-base shadow-md transition-all cursor-pointer border-none flex items-center justify-center gap-2"
                   >
                     <CheckCircle2 size={18} />
                     <span>Kiểm tra</span>
@@ -789,14 +815,14 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
                   <button
                     type="button"
                     onClick={handleNext}
-                    className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-base shadow-md transition-all cursor-pointer border-none flex items-center justify-center gap-2"
+                    className="w-full sm:w-auto px-8 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-base shadow-md transition-all cursor-pointer border-none flex items-center justify-center gap-2"
                   >
                     <span>
                       {currentIndex + 1 < queue.length
                         ? 'Câu tiếp theo'
                         : nextRoundWrong.length > 0
                         ? `Ôn lại ${nextRoundWrong.length} câu sai`
-                        : 'Hoàn thành luyện tập'}
+                        : 'Hoàn thành'}
                     </span>
                     <ArrowRight size={18} />
                   </button>
@@ -817,12 +843,24 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
                 : 'bg-[#08102d] border-amber-500/40'
             }`}
           >
-            <div className="w-16 h-16 rounded-2xl bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-300 flex items-center justify-center">
+            <div
+              className={`w-16 h-16 rounded-2xl flex items-center justify-center ${
+                isLightMode
+                  ? 'bg-amber-100 text-amber-700'
+                  : 'bg-amber-950/60 text-amber-300'
+              }`}
+            >
               <RotateCcw size={34} />
             </div>
 
             <div>
-              <span className="inline-block px-3 py-1 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 text-xs font-extrabold uppercase tracking-wider mb-2">
+              <span
+                className={`inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider mb-2 ${
+                  isLightMode
+                    ? 'bg-amber-100 text-amber-800'
+                    : 'bg-amber-950/60 text-amber-300'
+                }`}
+              >
                 {round === 1 ? 'Hoàn thành lượt đầu tiên' : `Hoàn thành lượt ôn lại ${round - 1}`}
               </span>
               <h2 className="text-2xl sm:text-3xl font-extrabold m-0">
@@ -844,7 +882,7 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
                 isLightMode ? 'text-slate-600' : 'text-slate-300'
               }`}
             >
-              Bạn đã đi qua toàn bộ câu hỏi của lượt này. Hãy làm lại ngẫu nhiên{' '}
+              Bạn đã đi qua toàn bộ câu hỏi của lượt này. Hãy làm lại{' '}
               <strong>{nextRoundWrong.length} câu chưa đúng</strong> để ghi nhớ kiến thức chắc chắn nhé!
             </p>
 
@@ -1018,18 +1056,29 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
               />
             </div>
             {phase === 'practicing' && (
-              <div className="flex items-center justify-between text-xs font-bold pt-1">
-                <span className="inline-flex items-center gap-1 text-emerald-600">
-                  <CheckCircle2 size={13} /> Đúng: {roundCorrectCount}
+              <div className="flex items-center gap-4 text-xs font-bold pt-1">
+                <span className="inline-flex items-center gap-1 text-emerald-700">
+                  <CheckCircle2 size={14} /> {roundCorrectCount}
                 </span>
-                <span className="inline-flex items-center gap-1 text-rose-500">
-                  <XCircle size={13} /> Sai: {nextRoundWrong.length}
+                <span className="inline-flex items-center gap-1 text-rose-600">
+                  <XCircle size={14} /> {nextRoundWrong.length}
                 </span>
               </div>
             )}
           </div>
         </div>
       </Drawer>
+
+      {/* FULLSCREEN KNOWLEDGE REVIEW OVERLAY */}
+      {prepModalOpen && currentItem && hasSectionPrep(currentItem.section) && (
+        <SectionPrepView
+          section={currentItem.section}
+          sectionIndex={currentItem.sectionIndex}
+          isLightMode={isLightMode}
+          onContinue={() => setPrepModalOpen(false)}
+          isReviewMode
+        />
+      )}
 
       <Modal
         open={exitModalOpen}

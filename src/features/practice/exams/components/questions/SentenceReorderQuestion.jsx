@@ -1,6 +1,6 @@
 // src/components/exam/questions/SentenceReorderQuestion.jsx
 import React, { useMemo } from 'react';
-import { RotateCcw, ArrowUp, ArrowDown, CheckCircle2, XCircle, Brain } from 'lucide-react';
+import { RotateCcw, ArrowUp, ArrowDown, Brain } from 'lucide-react';
 import { joinWordTokens, renderRichText } from '@/features/practice/exams/components/examUtils';
 
 /**
@@ -235,8 +235,12 @@ const SentenceReorderQuestion = ({
                         className={`px-3 py-1.5 rounded-lg text-sm sm:text-base font-semibold border transition-all ${
                           submitted
                             ? result?.isCorrect
-                              ? 'bg-emerald-500/20 border-emerald-500 text-emerald-700 dark:text-emerald-200 cursor-default'
-                              : 'bg-rose-500/20 border-rose-500 text-rose-700 dark:text-rose-200 cursor-default'
+                              ? isLightMode
+                                ? 'bg-emerald-100 border-emerald-500 text-emerald-900 cursor-default'
+                                : 'bg-emerald-950/70 border-emerald-500 text-emerald-200 cursor-default'
+                              : isLightMode
+                              ? 'bg-rose-100 border-rose-500 text-rose-900 cursor-default'
+                              : 'bg-rose-950/70 border-rose-500 text-rose-200 cursor-default'
                             : 'bg-indigo-600 border-indigo-600 text-white hover:bg-rose-500 hover:border-rose-500 cursor-pointer shadow-sm'
                         }`}
                         title={!submitted ? 'Bấm để trả từ về kho' : ''}
@@ -297,27 +301,19 @@ const SentenceReorderQuestion = ({
           {/* Post-submission result & explanation */}
           {submitted && (
             <div className="flex flex-col gap-2 mt-1">
-              <div className="flex items-center gap-2 text-sm font-semibold">
-                {result?.isCorrect ? (
-                  <span className="inline-flex items-center gap-1.5 text-emerald-600">
-                    <CheckCircle2 size={16} /> Chính xác!
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 text-rose-600">
-                    <XCircle size={16} /> Chưa chính xác
-                  </span>
-                )}
-              </div>
-
               {!result?.isCorrect && (
                 <div
                   className={`p-3 rounded-lg border text-sm ${
                     isLightMode
-                      ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                      : 'bg-[#063024] border-emerald-500/50 text-emerald-200'
+                      ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                      : 'bg-[#063024] border-emerald-500/50 text-emerald-100'
                   }`}
                 >
-                  <span className="font-bold text-xs uppercase tracking-wider block mb-1 text-emerald-600">
+                  <span
+                    className={`font-bold text-xs uppercase tracking-wider block mb-1 ${
+                      isLightMode ? 'text-emerald-700' : 'text-emerald-300'
+                    }`}
+                  >
                     Đáp án đúng:
                   </span>
                   {isSentenceMode ? (
@@ -344,13 +340,20 @@ const SentenceReorderQuestion = ({
                 <div
                   className={`p-3.5 rounded-lg border text-sm flex items-start gap-2.5 ${
                     isLightMode
-                      ? 'bg-sky-50 border-sky-200 text-slate-700'
-                      : 'bg-[#0a133d] border-cyan-500/30 text-slate-300'
+                      ? 'bg-blue-50/70 border-blue-200 text-slate-800'
+                      : 'bg-[#101c42] border-sky-500/35 text-slate-200'
                   }`}
                 >
-                  <Brain size={16} className="text-sky-500 shrink-0 mt-0.5" />
+                  <Brain
+                    size={16}
+                    className={`shrink-0 mt-0.5 ${isLightMode ? 'text-blue-600' : 'text-sky-400'}`}
+                  />
                   <div className="leading-relaxed">
-                    <span className="font-bold text-sky-600 mr-1">Giải thích:</span>
+                    <span
+                      className={`font-bold mr-1 ${isLightMode ? 'text-blue-700' : 'text-sky-300'}`}
+                    >
+                      Giải thích:
+                    </span>
                     {renderRichText(question.explanation)}
                   </div>
                 </div>

@@ -1,7 +1,7 @@
 // src/components/exam/questions/SentenceRewriteQuestion.jsx
 import React from 'react';
-import { CheckCircle2, XCircle, Brain, PenLine } from 'lucide-react';
-import { renderRichText } from '@/features/practice/exams/components/examUtils';
+import { Brain, PenLine } from 'lucide-react';
+import { normalizeAnswerText, renderRichText } from '@/features/practice/exams/components/examUtils';
 
 const SentenceRewriteQuestion = ({
   question,
@@ -138,44 +138,102 @@ const SentenceRewriteQuestion = ({
           {/* Grading result */}
           {submitted && (
             <div className="flex flex-col gap-2">
-              <div className="flex items-center gap-2 text-sm font-semibold">
-                {result?.isCorrect ? (
-                  <span className="inline-flex items-center gap-1.5 text-emerald-600">
-                    <CheckCircle2 size={16} /> Chính xác!
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 text-rose-600">
-                    <XCircle size={16} /> Chưa chính xác
-                  </span>
-                )}
-              </div>
-
               {!result?.isCorrect && acceptedAnswers.length > 0 && (
                 <div
                   className={`p-3 rounded-lg border text-sm ${
                     isLightMode
-                      ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                      : 'bg-[#063024] border-emerald-500/50 text-emerald-200'
+                      ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                      : 'bg-[#063024] border-emerald-500/50 text-emerald-100'
                   }`}
                 >
-                  <span className="font-bold text-xs uppercase tracking-wider block mb-1 text-emerald-600">
+                  <span
+                    className={`font-bold text-xs uppercase tracking-wider block mb-1 ${
+                      isLightMode ? 'text-emerald-700' : 'text-emerald-300'
+                    }`}
+                  >
                     Đáp án chuẩn:
                   </span>
                   <div className="font-semibold">{acceptedAnswers[0]}</div>
+                  {acceptedAnswers.length > 1 && (
+                    <div
+                      className={`mt-2 pt-2 border-t ${
+                        isLightMode ? 'border-emerald-200' : 'border-emerald-700/50'
+                      }`}
+                    >
+                      <span
+                        className={`font-bold text-xs uppercase tracking-wider block mb-1 ${
+                          isLightMode ? 'text-emerald-700' : 'text-emerald-300'
+                        }`}
+                      >
+                        Các đáp án khác cũng được chấp nhận:
+                      </span>
+                      <ul className="list-disc pl-5 m-0 space-y-0.5 text-xs sm:text-sm">
+                        {acceptedAnswers.slice(1).map((ans, idx) => (
+                          <li key={idx} className="font-medium">
+                            {ans}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </div>
               )}
+
+              {result?.isCorrect && acceptedAnswers.length > 1 && (() => {
+                const matchedNorm = normalizeAnswerText(
+                  result?.matchedAnswer || result?.userDisplay || '',
+                  { expandContractions: true }
+                );
+                const otherAnswers = acceptedAnswers.filter(
+                  (ans) =>
+                    ans !== result?.matchedAnswer &&
+                    normalizeAnswerText(ans, { expandContractions: true }) !== matchedNorm
+                );
+                if (otherAnswers.length === 0) return null;
+                return (
+                  <div
+                    className={`p-3 rounded-lg border text-sm ${
+                      isLightMode
+                        ? 'bg-teal-50/80 border-teal-200 text-teal-950'
+                        : 'bg-[#062925] border-teal-500/40 text-teal-100'
+                    }`}
+                  >
+                    <span
+                      className={`font-bold text-xs uppercase tracking-wider block mb-1 ${
+                        isLightMode ? 'text-teal-700' : 'text-teal-300'
+                      }`}
+                    >
+                      Các cách viết khác cũng đúng:
+                    </span>
+                    <ul className="list-disc pl-5 m-0 space-y-0.5 text-xs sm:text-sm">
+                      {otherAnswers.map((ans, idx) => (
+                        <li key={idx} className="font-medium">
+                          {ans}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })()}
 
               {question.explanation && (
                 <div
                   className={`p-3.5 rounded-lg border text-sm flex items-start gap-2.5 ${
                     isLightMode
-                      ? 'bg-sky-50 border-sky-200 text-slate-700'
-                      : 'bg-[#0a133d] border-cyan-500/30 text-slate-300'
+                      ? 'bg-blue-50/70 border-blue-200 text-slate-800'
+                      : 'bg-[#101c42] border-sky-500/35 text-slate-200'
                   }`}
                 >
-                  <Brain size={16} className="text-sky-500 shrink-0 mt-0.5" />
+                  <Brain
+                    size={16}
+                    className={`shrink-0 mt-0.5 ${isLightMode ? 'text-blue-600' : 'text-sky-400'}`}
+                  />
                   <div className="leading-relaxed">
-                    <span className="font-bold text-sky-600 mr-1">Giải thích:</span>
+                    <span
+                      className={`font-bold mr-1 ${isLightMode ? 'text-blue-700' : 'text-sky-300'}`}
+                    >
+                      Giải thích:
+                    </span>
                     {renderRichText(question.explanation)}
                   </div>
                 </div>

@@ -187,29 +187,50 @@ const FindErrorQuestion = ({
         <div
           className={`mt-4 p-3.5 rounded-lg border text-sm flex flex-col gap-2 ${
             isLightMode
-              ? 'bg-sky-50 border-sky-200 text-slate-700'
-              : 'bg-[#0a133d] border-cyan-500/30 text-slate-300'
+              ? 'bg-blue-50/70 border-blue-200 text-slate-800'
+              : 'bg-[#101c42] border-sky-500/35 text-slate-200'
           }`}
         >
           {question.correction && (
             <div className="flex flex-wrap items-center gap-2 font-semibold">
-              <span className="text-xs uppercase tracking-wider text-emerald-600 font-bold">
+              <span
+                className={`text-xs uppercase tracking-wider font-bold ${
+                  isLightMode ? 'text-emerald-700' : 'text-emerald-400'
+                }`}
+              >
                 Sửa lỗi:
               </span>
-              <span className="line-through text-rose-600">
+              <span
+                className={`line-through ${
+                  isLightMode ? 'text-rose-700' : 'text-rose-400'
+                }`}
+              >
                 {segmentsMap[correctId] || question.segments?.[correctId]}
               </span>
               <ArrowRight size={14} className="text-slate-400" />
-              <span className="text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded font-bold">
+              <span
+                className={`px-2 py-0.5 rounded font-bold ${
+                  isLightMode
+                    ? 'text-emerald-900 bg-emerald-100'
+                    : 'text-emerald-200 bg-emerald-900/60'
+                }`}
+              >
                 {question.correction}
               </span>
             </div>
           )}
           {question.explanation && (
             <div className="flex items-start gap-2 leading-relaxed">
-              <Brain size={16} className="text-sky-500 shrink-0 mt-0.5" />
+              <Brain
+                size={16}
+                className={`shrink-0 mt-0.5 ${isLightMode ? 'text-blue-600' : 'text-sky-400'}`}
+              />
               <div>
-                <span className="font-bold text-sky-600 mr-1">Giải thích:</span>
+                <span
+                  className={`font-bold mr-1 ${isLightMode ? 'text-blue-700' : 'text-sky-300'}`}
+                >
+                  Giải thích:
+                </span>
                 {renderRichText(question.explanation)}
               </div>
             </div>

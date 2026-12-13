@@ -132,13 +132,20 @@ const MultipleChoiceQuestion = ({
         <div
           className={`mt-4 p-3.5 rounded-lg border text-sm flex items-start gap-2.5 ${
             isLightMode
-              ? 'bg-sky-50 border-sky-200 text-slate-700'
-              : 'bg-[#0a133d] border-cyan-500/30 text-slate-300'
+              ? 'bg-blue-50/70 border-blue-200 text-slate-800'
+              : 'bg-[#101c42] border-sky-500/35 text-slate-200'
           }`}
         >
-          <Brain size={16} className="text-sky-500 shrink-0 mt-0.5" />
+          <Brain
+            size={16}
+            className={`shrink-0 mt-0.5 ${isLightMode ? 'text-blue-600' : 'text-sky-400'}`}
+          />
           <div className="leading-relaxed">
-            <span className="font-bold text-sky-600 dark:text-cyan-300 mr-1">Giải thích:</span>
+            <span
+              className={`font-bold mr-1 ${isLightMode ? 'text-blue-700' : 'text-sky-300'}`}
+            >
+              Giải thích:
+            </span>
             {renderRichText(question.explanation)}
           </div>
         </div>

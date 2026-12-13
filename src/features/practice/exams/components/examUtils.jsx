@@ -30,6 +30,9 @@ const CONTRACTIONS_MAP = {
   "you'll": 'you will',
   "he'll": 'he will',
   "she'll": 'she will',
+  "it'll": 'it will',
+  "that'll": 'that will',
+  "there'll": 'there will',
   "we'll": 'we will',
   "they'll": 'they will',
 };
@@ -304,32 +307,53 @@ export const gradeQuestion = (question, type, userAnswer) => {
 
       // Build candidate interpretations of student's input:
       // 1) Raw input as typed
-      // 2) prefix + raw input + suffix (in case prefix is displayed outside the box)
+      // 2) Combinations with prefix and/or suffix (when displayed outside the input box)
+      const lowerRaw = rawUser.toLowerCase();
+      const lowerPrefix = prefix.toLowerCase();
+      const lowerSuffix = suffix.toLowerCase();
+      const hasPrefix = Boolean(prefix) && !lowerRaw.startsWith(lowerPrefix);
+      const hasSuffix = Boolean(suffix) && !lowerRaw.endsWith(lowerSuffix);
+
       const userCandidates = [rawUser];
-      if (prefix && !rawUser.toLowerCase().startsWith(prefix.toLowerCase())) {
-        userCandidates.push(`${prefix} ${rawUser}${suffix ? ` ${suffix}` : ''}`);
+      if (hasPrefix) {
+        userCandidates.push(`${prefix} ${rawUser}`);
+      }
+      if (hasSuffix) {
+        userCandidates.push(`${rawUser} ${suffix}`);
+        userCandidates.push(`${rawUser}${suffix}`);
+      }
+      if (hasPrefix && hasSuffix) {
+        userCandidates.push(`${prefix} ${rawUser} ${suffix}`);
+        userCandidates.push(`${prefix} ${rawUser}${suffix}`);
       }
 
-      const isCorrect =
-        answered &&
-        userCandidates.some((cand) => {
-          const normCand = normalizeAnswerText(cand);
-          const normCandExpanded = normalizeAnswerText(cand, { expandContractions: true });
-          return acceptedList.some((ans) => {
-            const normAns = normalizeAnswerText(ans);
-            const normAnsExpanded = normalizeAnswerText(ans, { expandContractions: true });
+      let matchedAnswer = null;
+      if (answered) {
+        for (const ans of acceptedList) {
+          const normAns = normalizeAnswerText(ans);
+          const normAnsExpanded = normalizeAnswerText(ans, { expandContractions: true });
+          const hit = userCandidates.some((cand) => {
+            const normCand = normalizeAnswerText(cand);
+            const normCandExpanded = normalizeAnswerText(cand, { expandContractions: true });
             return normCand === normAns || normCandExpanded === normAnsExpanded;
           });
-        });
+          if (hit) {
+            matchedAnswer = ans;
+            break;
+          }
+        }
+      }
 
       const fullUserDisplay = answered
-        ? prefix && !rawUser.toLowerCase().startsWith(prefix.toLowerCase())
+        ? hasPrefix
           ? `${prefix} ${rawUser}`
           : rawUser
         : 'Chưa trả lời';
 
       return {
-        isCorrect,
+        isCorrect: Boolean(matchedAnswer),
+        matchedAnswer: matchedAnswer || null,
+        acceptedAnswers: acceptedList,
         userDisplay: fullUserDisplay,
         correctDisplay: acceptedList[0] || '',
       };

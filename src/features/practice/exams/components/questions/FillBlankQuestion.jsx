@@ -1,6 +1,6 @@
 // src/components/exam/questions/FillBlankQuestion.jsx
 import React from 'react';
-import { CheckCircle2, XCircle, Brain } from 'lucide-react';
+import { Brain } from 'lucide-react';
 import { renderRichText } from '@/features/practice/exams/components/examUtils';
 
 const FillBlankQuestion = ({
@@ -118,29 +118,17 @@ const FillBlankQuestion = ({
           )}
 
           {/* Grading feedback */}
-          {submitted && (
-            <div className="flex flex-wrap items-center gap-3 text-sm">
-              {result?.isCorrect ? (
-                <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-600">
-                  <CheckCircle2 size={16} /> Chính xác!
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 font-semibold text-rose-600">
-                  <XCircle size={16} /> Chưa chính xác
-                </span>
-              )}
-
-              {!result?.isCorrect && acceptedAnswers.length > 0 && (
-                <span
-                  className={`px-3 py-1 rounded-lg border text-sm font-semibold ${
-                    isLightMode
-                      ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
-                      : 'bg-[#063024] border-emerald-500/50 text-emerald-300'
-                  }`}
-                >
-                  Đáp án đúng: {acceptedAnswers.join(' / ')}
-                </span>
-              )}
+          {submitted && !result?.isCorrect && acceptedAnswers.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span
+                className={`px-3 py-1.5 rounded-lg border text-sm font-semibold ${
+                  isLightMode
+                    ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                    : 'bg-[#063024] border-emerald-500/50 text-emerald-200'
+                }`}
+              >
+                Đáp án đúng: {acceptedAnswers.join(' / ')}
+              </span>
             </div>
           )}
 
@@ -148,13 +136,20 @@ const FillBlankQuestion = ({
             <div
               className={`p-3.5 rounded-lg border text-sm flex items-start gap-2.5 ${
                 isLightMode
-                  ? 'bg-sky-50 border-sky-200 text-slate-700'
-                  : 'bg-[#0a133d] border-cyan-500/30 text-slate-300'
+                  ? 'bg-blue-50/70 border-blue-200 text-slate-800'
+                  : 'bg-[#101c42] border-sky-500/35 text-slate-200'
               }`}
             >
-              <Brain size={16} className="text-sky-500 shrink-0 mt-0.5" />
+              <Brain
+                size={16}
+                className={`shrink-0 mt-0.5 ${isLightMode ? 'text-blue-600' : 'text-sky-400'}`}
+              />
               <div className="leading-relaxed">
-                <span className="font-bold text-sky-600 mr-1">Giải thích:</span>
+                <span
+                  className={`font-bold mr-1 ${isLightMode ? 'text-blue-700' : 'text-sky-300'}`}
+                >
+                  Giải thích:
+                </span>
                 {renderRichText(question.explanation)}
               </div>
             </div>
