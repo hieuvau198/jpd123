@@ -6,6 +6,8 @@ import {
   BookMarked,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   ClipboardCheck,
   Clock,
   LayoutGrid,
@@ -110,6 +112,11 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
   const [currentResult, setCurrentResult] = useState(null);
 
   const [nextRoundWrong, setNextRoundWrong] = useState([]);
+  const [attemptedInRound, setAttemptedInRound] = useState({});
+  const [seenPrepSections, setSeenPrepSections] = useState(() => new Set());
+  const [expandedSectionIdx, setExpandedSectionIdx] = useState(
+    () => initialQueue[0]?.sectionIndex ?? 0
+  );
   const [firstAttemptResults, setFirstAttemptResults] = useState({});
   const [masteredIds, setMasteredIds] = useState(() => new Set());
   const [solvedAnswers, setSolvedAnswers] = useState({});
@@ -117,6 +124,14 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [infoDrawerOpen, setInfoDrawerOpen] = useState(false);
   const [prepModalOpen, setPrepModalOpen] = useState(false);
+
+  const queueIndexByQId = useMemo(() => {
+    const map = {};
+    queue.forEach((item, idx) => {
+      map[item.qId] = idx;
+    });
+    return map;
+  }, [queue]);
 
   const {
     isFullscreen,
@@ -169,6 +184,10 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
     const result = gradeQuestion(currentItem.question, resolvedType, currentAnswer);
     setCurrentResult(result);
     setChecked(true);
+    setAttemptedInRound((prev) => ({
+      ...prev,
+      [currentItem.qId]: Boolean(result.isCorrect),
+    }));
 
     if (round === 1) {
       setFirstAttemptResults((prev) => ({
@@ -196,31 +215,79 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
     }
   }, [currentItem, checked, canCheck, resolvedType, currentAnswer, round]);
 
+  const jumpToQuestionIndex = useCallback(
+    (targetIdx, { checkPrep = true } = {}) => {
+      if (targetIdx < 0 || targetIdx >= queue.length) return;
+      const targetItem = queue[targetIdx];
+      if (!targetItem) return;
+      if (Object.prototype.hasOwnProperty.call(attemptedInRound, targetItem.qId)) return;
+
+      const shouldShowPrep =
+        checkPrep &&
+        round === 1 &&
+        hasSectionPrep(targetItem.section) &&
+        !seenPrepSections.has(targetItem.sectionIndex);
+
+      setCurrentIndex(targetIdx);
+      setCurrentAnswer(getInitialAnswer(targetItem));
+      setChecked(false);
+      setCurrentResult(null);
+      setExpandedSectionIdx(targetItem.sectionIndex);
+      setPrepModalOpen(false);
+      setInfoDrawerOpen(false);
+      setPhase(shouldShowPrep ? 'section_intro' : 'practicing');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [queue, attemptedInRound, round, seenPrepSections]
+  );
+
   const handleStartSection = useCallback(() => {
+    if (activeItem) {
+      setSeenPrepSections((prev) => {
+        const next = new Set(prev);
+        next.add(activeItem.sectionIndex);
+        return next;
+      });
+    }
     setPhase('practicing');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  }, [activeItem]);
+
+  const handleSectionRowClick = useCallback(
+    (secIdx) => {
+      const firstUnattempted = queue.findIndex(
+        (item) =>
+          item.sectionIndex === secIdx &&
+          !Object.prototype.hasOwnProperty.call(attemptedInRound, item.qId)
+      );
+
+      if (activeItem?.sectionIndex === secIdx) {
+        setExpandedSectionIdx((prev) => (prev === secIdx ? null : secIdx));
+        return;
+      }
+
+      setExpandedSectionIdx(secIdx);
+      if (firstUnattempted !== -1 && (phase === 'practicing' || phase === 'section_intro')) {
+        jumpToQuestionIndex(firstUnattempted, { checkPrep: true });
+      }
+    },
+    [queue, attemptedInRound, activeItem, phase, jumpToQuestionIndex]
+  );
 
   const handleNext = useCallback(() => {
     if (!checked) return;
 
-    if (currentIndex + 1 < queue.length) {
-      const nextIdx = currentIndex + 1;
-      const nextItem = queue[nextIdx];
-      const enteringNewSection =
-        round === 1 &&
-        currentItem &&
-        nextItem.sectionIndex !== currentItem.sectionIndex &&
-        hasSectionPrep(nextItem.section);
-
-      setCurrentIndex(nextIdx);
-      setCurrentAnswer(getInitialAnswer(nextItem));
-      setChecked(false);
-      setCurrentResult(null);
-      if (enteringNewSection) {
-        setPhase('section_intro');
+    let nextIdx = -1;
+    for (let offset = 1; offset <= queue.length; offset += 1) {
+      const candidate = (currentIndex + offset) % queue.length;
+      if (!Object.prototype.hasOwnProperty.call(attemptedInRound, queue[candidate].qId)) {
+        nextIdx = candidate;
+        break;
       }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    if (nextIdx !== -1) {
+      jumpToQuestionIndex(nextIdx, { checkPrep: true });
       return;
     }
 
@@ -231,7 +298,7 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
       setPhase('completed');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-  }, [checked, currentIndex, queue, nextRoundWrong.length, round, currentItem]);
+  }, [checked, currentIndex, queue, attemptedInRound, jumpToQuestionIndex, nextRoundWrong.length]);
 
   const handleStartRetryRound = () => {
     const retryQueue = [...nextRoundWrong];
@@ -239,6 +306,8 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
     setCurrentIndex(0);
     setRound((prev) => prev + 1);
     setNextRoundWrong([]);
+    setAttemptedInRound({});
+    setExpandedSectionIdx(retryQueue[0]?.sectionIndex ?? 0);
     setRoundCorrectCount(0);
     setCurrentAnswer(getInitialAnswer(retryQueue[0]));
     setChecked(false);
@@ -253,6 +322,9 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
     setCurrentIndex(0);
     setRound(1);
     setNextRoundWrong([]);
+    setAttemptedInRound({});
+    setSeenPrepSections(new Set());
+    setExpandedSectionIdx(freshQueue[0]?.sectionIndex ?? 0);
     setFirstAttemptResults({});
     setMasteredIds(new Set());
     setSolvedAnswers({});
@@ -477,10 +549,151 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
     }
   };
 
+  const attemptedCount = Object.keys(attemptedInRound).length;
   const roundProgressPercent =
-    queue.length > 0
-      ? Math.round(((currentIndex + (checked ? 1 : 0)) / queue.length) * 100)
-      : 100;
+    queue.length > 0 ? Math.round((attemptedCount / queue.length) * 100) : 100;
+
+  const renderSectionNavigator = (useLight) => {
+    if (sections.length === 0) return null;
+
+    return (
+      <div
+        className={`p-3 rounded-xl border flex flex-col gap-1.5 ${
+          useLight ? 'bg-slate-50 border-slate-200' : 'bg-[#08102d] border-slate-800'
+        }`}
+      >
+        <div
+          className={`text-[11px] font-extrabold uppercase tracking-wider mb-0.5 ${
+            useLight ? 'text-slate-500' : 'text-slate-400'
+          }`}
+        >
+          Lộ trình phần thi
+        </div>
+        {sections.map((sec, idx) => {
+          const secQuestions = questionsBySection[idx] || [];
+          const secQueueItems = secQuestions.filter((q) => queueIndexByQId[q.qId] !== undefined);
+          const unattemptedCount = secQueueItems.filter(
+            (q) => !Object.prototype.hasOwnProperty.call(attemptedInRound, q.qId)
+          ).length;
+          const secDone = secQuestions.length > 0 && unattemptedCount === 0;
+          const isActiveSec = activeItem?.sectionIndex === idx;
+          const isExpanded = expandedSectionIdx === idx;
+          const hasClickableUnattempted =
+            unattemptedCount > 0 && (phase === 'practicing' || phase === 'section_intro');
+
+          return (
+            <div key={sec.id || idx} className="flex flex-col gap-1">
+              <button
+                type="button"
+                onClick={() => handleSectionRowClick(idx)}
+                className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-semibold text-left transition-colors cursor-pointer border ${
+                  isActiveSec
+                    ? useLight
+                      ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                      : 'bg-sky-950/70 text-sky-300 border-sky-500/40'
+                    : secDone
+                    ? useLight
+                      ? 'text-emerald-700 bg-emerald-50/70 border-emerald-200/70 hover:bg-emerald-100/70'
+                      : 'text-emerald-300 bg-emerald-950/30 border-emerald-800/40 hover:bg-emerald-950/50'
+                    : useLight
+                    ? 'bg-white text-slate-700 border-slate-200/80 hover:border-indigo-300 hover:text-indigo-700'
+                    : 'bg-[#0c1438] text-slate-300 border-slate-800 hover:border-sky-500/40 hover:text-sky-300'
+                }`}
+              >
+                <span className="flex items-center gap-1.5 min-w-0">
+                  {isExpanded ? (
+                    <ChevronDown size={13} className="shrink-0 opacity-75" />
+                  ) : (
+                    <ChevronRight size={13} className="shrink-0 opacity-75" />
+                  )}
+                  <span className="truncate">
+                    P{idx + 1}: {SECTION_TYPE_LABELS[sec.type] || sec.title}
+                  </span>
+                </span>
+                <span className="shrink-0 text-[11px] font-bold opacity-85">
+                  {secDone
+                    ? '✓'
+                    : hasClickableUnattempted
+                    ? `${secQuestions.length - unattemptedCount}/${secQuestions.length}`
+                    : `${secQuestions.length}`}
+                </span>
+              </button>
+
+              {isExpanded && secQuestions.length > 0 && (
+                <div
+                  className={`grid grid-cols-5 gap-1.5 px-2 py-2 rounded-lg border ${
+                    useLight
+                      ? 'bg-white border-slate-200/80'
+                      : 'bg-[#0b1334] border-slate-800'
+                  }`}
+                >
+                  {secQuestions.map((qItem) => {
+                    const qIdx = queueIndexByQId[qItem.qId];
+                    const inRound = qIdx !== undefined;
+                    const isCurrentQ = activeItem?.qId === qItem.qId;
+                    const attemptVal = inRound ? attemptedInRound[qItem.qId] : undefined;
+                    const isMasteredPrev = !inRound && masteredIds.has(qItem.qId);
+                    const canJumpQ =
+                      inRound &&
+                      attemptVal === undefined &&
+                      !isCurrentQ &&
+                      (phase === 'practicing' || phase === 'section_intro');
+
+                    let btnClass = useLight
+                      ? 'bg-slate-100 border-slate-200 text-slate-600'
+                      : 'bg-slate-800/80 border-slate-700 text-slate-300';
+
+                    if (isCurrentQ) {
+                      btnClass = useLight
+                        ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                        : 'bg-sky-500 border-sky-400 text-slate-950 font-extrabold';
+                    } else if (attemptVal === true || isMasteredPrev) {
+                      btnClass = useLight
+                        ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                        : 'bg-emerald-950/60 border-emerald-600/60 text-emerald-300';
+                    } else if (attemptVal === false) {
+                      btnClass = useLight
+                        ? 'bg-rose-50 border-rose-300 text-rose-700'
+                        : 'bg-rose-950/60 border-rose-600/60 text-rose-300';
+                    } else if (canJumpQ) {
+                      btnClass = useLight
+                        ? 'bg-white border-slate-300 text-slate-700 hover:border-indigo-500 hover:text-indigo-700 hover:bg-indigo-50/60'
+                        : 'bg-[#121d4a] border-slate-700 text-slate-200 hover:border-sky-400 hover:text-sky-300';
+                    }
+
+                    return (
+                      <button
+                        key={qItem.qId}
+                        type="button"
+                        disabled={!canJumpQ}
+                        onClick={() => {
+                          if (canJumpQ) {
+                            jumpToQuestionIndex(qIdx, { checkPrep: false });
+                          }
+                        }}
+                        title={
+                          isCurrentQ
+                            ? `Câu ${qItem.number} (đang làm)`
+                            : canJumpQ
+                            ? `Chuyển tới câu ${qItem.number}`
+                            : `Câu ${qItem.number}`
+                        }
+                        className={`h-7 rounded-md border text-xs font-bold flex items-center justify-center transition-colors ${
+                          canJumpQ ? 'cursor-pointer' : 'cursor-default'
+                        } ${btnClass}`}
+                      >
+                        {qItem.number}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
 
   // Empty exam fallback
   if (totalQuestions === 0) {
@@ -643,54 +856,8 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
             )}
           </div>
 
-          {/* Section List */}
-          {sections.length > 0 && (
-            <div
-              className={`p-3 rounded-xl border flex flex-col gap-1.5 ${
-                isLightMode ? 'bg-slate-50 border-slate-200' : 'bg-[#08102d] border-slate-800'
-              }`}
-            >
-              <div
-                className={`text-[11px] font-extrabold uppercase tracking-wider mb-0.5 ${
-                  isLightMode ? 'text-slate-500' : 'text-slate-400'
-                }`}
-              >
-                Lộ trình phần thi
-              </div>
-              {sections.map((sec, idx) => {
-                const secQuestions = questionsBySection[idx] || [];
-                const secDone =
-                  secQuestions.length > 0 &&
-                  secQuestions.every((q) => masteredIds.has(q.qId));
-                const isActiveSec = activeItem?.sectionIndex === idx;
-                return (
-                  <div
-                    key={sec.id || idx}
-                    className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold ${
-                      isActiveSec
-                        ? isLightMode
-                          ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
-                          : 'bg-indigo-950/60 text-cyan-300 border border-cyan-500/40'
-                        : secDone
-                        ? isLightMode
-                          ? 'text-emerald-700 bg-emerald-50/70'
-                          : 'text-emerald-300 bg-emerald-950/30'
-                        : isLightMode
-                        ? 'text-slate-500'
-                        : 'text-slate-400'
-                    }`}
-                  >
-                    <span className="truncate">
-                      P{idx + 1}: {SECTION_TYPE_LABELS[sec.type] || sec.title}
-                    </span>
-                    <span className="shrink-0 text-[11px] opacity-80">
-                      {secDone ? '✓' : `${secQuestions.length}c`}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          {/* Section List with Dropdown Questions */}
+          {renderSectionNavigator(isLightMode)}
         </aside>
 
         <div className="flex-1 min-w-0">
@@ -818,7 +985,7 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
                     className="w-full sm:w-auto px-8 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-base shadow-md transition-all cursor-pointer border-none flex items-center justify-center gap-2"
                   >
                     <span>
-                      {currentIndex + 1 < queue.length
+                      {attemptedCount < queue.length
                         ? 'Câu tiếp theo'
                         : nextRoundWrong.length > 0
                         ? `Ôn lại ${nextRoundWrong.length} câu sai`
@@ -1066,6 +1233,8 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
               </div>
             )}
           </div>
+
+          {renderSectionNavigator(true)}
         </div>
       </Drawer>
 
