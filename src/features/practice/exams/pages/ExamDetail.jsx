@@ -14,6 +14,7 @@ const ExamDetail = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const gradeParam = searchParams.get('grade');
   const tagParam = searchParams.get('tag');
+  const groupParam = searchParams.get('group');
   const modeParam = searchParams.get('mode');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -45,6 +46,7 @@ const ExamDetail = () => {
     const qs = new URLSearchParams();
     if (gradeParam) qs.set('grade', gradeParam);
     if (tagParam) qs.set('tag', tagParam);
+    if (groupParam) qs.set('group', groupParam);
     const queryStr = qs.toString();
     navigate(queryStr ? `/exams?${queryStr}` : '/exams');
   };

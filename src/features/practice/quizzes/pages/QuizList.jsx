@@ -9,7 +9,7 @@ import {
   itemMatchesDynamicTag,
   itemMatchesGrade,
 } from '@/shared/services/tagService';
-import { normalizeText } from '@/shared/utils/textUtils';
+import { normalizeText, sortItemsByTitle } from '@/shared/utils/textUtils';
 import PracticeCard from '@/shared/components/practice/PracticeCard';
 import gradesData from '@/shared/data/grades.json';
 import { safeLocalStorageGet } from '@/shared/utils/storageUtils';
@@ -83,11 +83,7 @@ const QuizList = () => {
           filtered = filtered.filter((item) => itemMatchesDynamicTag(item, tagObj));
         }
 
-        const sortedRes = [...filtered].sort((a, b) => {
-          const textA = a.id || a.title || '';
-          const textB = b.id || b.title || '';
-          return textA.localeCompare(textB, undefined, { numeric: true, sensitivity: 'base' });
-        });
+        const sortedRes = sortItemsByTitle(filtered);
         setData(sortedRes);
       } catch (error) {
         console.error('Error fetching quizzes:', error);

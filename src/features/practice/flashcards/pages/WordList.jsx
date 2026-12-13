@@ -9,7 +9,7 @@ import {
   itemMatchesDynamicTag,
   itemMatchesGrade,
 } from '@/shared/services/tagService';
-import { normalizeText } from '@/shared/utils/textUtils';
+import { normalizeText, sortItemsByTitle } from '@/shared/utils/textUtils';
 import PracticeCard from '@/shared/components/practice/PracticeCard';
 import gradesData from '@/shared/data/grades.json';
 import { safeLocalStorageGet } from '@/shared/utils/storageUtils';
@@ -18,18 +18,6 @@ const PAGE_SIZE = 10;
 
 // Remember current page per filter key during the session when returning from detail view
 const lastPageByFilter = {};
-
-const sortFlashcardsNaturally = (list) =>
-  [...(list || [])].sort((a, b) => {
-    const titleA = String(a?.title || a?.id || '').trim();
-    const titleB = String(b?.title || b?.id || '').trim();
-    const cmp = titleA.localeCompare(titleB, undefined, { numeric: true, sensitivity: 'base' });
-    if (cmp !== 0) return cmp;
-    return String(a?.id || '').localeCompare(String(b?.id || ''), undefined, {
-      numeric: true,
-      sensitivity: 'base',
-    });
-  });
 
 const getPageNumbers = (currentPage, totalPages) => {
   if (totalPages <= 7) {
@@ -121,7 +109,7 @@ const WordList = () => {
           filtered = filtered.filter((item) => itemMatchesDynamicTag(item, tagObj));
         }
 
-        const sortedRes = sortFlashcardsNaturally(filtered);
+        const sortedRes = sortItemsByTitle(filtered);
         const totalPages = Math.max(1, Math.ceil(sortedRes.length / PAGE_SIZE));
         const restoredPage = Math.min(lastPageByFilter[filterKey] || 1, totalPages);
 

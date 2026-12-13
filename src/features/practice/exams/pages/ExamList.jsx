@@ -1,7 +1,18 @@
 // src/pages/ExamList.jsx
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Loader2, ClipboardCheck, Filter, Clock, FileText, GraduationCap } from 'lucide-react';
+import { Modal } from 'antd';
+import {
+  Loader2,
+  ClipboardCheck,
+  Filter,
+  Clock,
+  FileText,
+  GraduationCap,
+  Layers,
+  CheckCircle2,
+  ChevronRight,
+} from 'lucide-react';
 import { getAllExams } from '@/features/practice/exams/services/examService';
 import { getUserHistory } from '@/shared/services/historyService';
 import {
@@ -9,7 +20,7 @@ import {
   itemMatchesDynamicTag,
   itemMatchesGrade,
 } from '@/shared/services/tagService';
-import { normalizeText } from '@/shared/utils/textUtils';
+import { normalizeText, sortItemsByTitle } from '@/shared/utils/textUtils';
 import PracticeCard from '@/shared/components/practice/PracticeCard';
 import gradesData from '@/shared/data/grades.json';
 import { safeLocalStorageGet } from '@/shared/utils/storageUtils';
@@ -18,14 +29,27 @@ const countQuestions = (exam) => {
   return (exam?.sections || []).reduce((acc, s) => acc + (s.questions?.length || 0), 0);
 };
 
-const getTimestampMs = (item) => {
-  const raw = item?.createdAt ?? item?.created_at ?? item?.updatedAt;
-  if (!raw) return 0;
-  if (typeof raw === 'number') return raw;
-  if (typeof raw?.toMillis === 'function') return raw.toMillis();
-  if (typeof raw?.seconds === 'number') return raw.seconds * 1000;
-  const parsed = Date.parse(raw);
-  return Number.isNaN(parsed) ? 0 : parsed;
+const deriveGroupTitle = (groupId, items) => {
+  const explicit = (items || []).find((it) => String(it?.groupTitle || '').trim() !== '')?.groupTitle;
+  if (explicit) return String(explicit).trim();
+
+  const firstTitle = String(items?.[0]?.title || '').trim();
+  if (firstTitle) {
+    const stripped = firstTitle
+      .replace(/\s*[-–—:]\s*(?:Đề(?:\s+(?:thi|kiểm\s*tra))?(?:\s+số)?|Test)\s*\d+$/i, '')
+      .replace(/\s*\((?:Đề|Test)\s*\d+\)$/i, '')
+      .trim();
+    if (stripped) return stripped;
+    return firstTitle;
+  }
+
+  return groupId;
+};
+
+const getScoreBadgeClass = (pts) => {
+  if (pts >= 80) return 'text-emerald-700 bg-emerald-50 border-emerald-200';
+  if (pts >= 50) return 'text-amber-700 bg-amber-50 border-amber-200';
+  return 'text-rose-700 bg-rose-50 border-rose-200';
 };
 
 const ExamList = () => {
@@ -37,6 +61,7 @@ const ExamList = () => {
 
   const selectedGrade = searchParams.get('grade') || '';
   const selectedTag = searchParams.get('tag') || '';
+  const selectedGroupId = searchParams.get('group') || '';
   const navigate = useNavigate();
 
   // 1. Load user history & dynamic tags for exams
@@ -97,13 +122,7 @@ const ExamList = () => {
           filtered = filtered.filter((item) => itemMatchesDynamicTag(item, tagObj));
         }
 
-        const sortedRes = [...filtered].sort((a, b) => {
-          const timeDiff = getTimestampMs(b) - getTimestampMs(a);
-          if (timeDiff !== 0) return timeDiff;
-          const textA = a.id || a.title || '';
-          const textB = b.id || b.title || '';
-          return textA.localeCompare(textB, undefined, { numeric: true, sensitivity: 'base' });
-        });
+        const sortedRes = sortItemsByTitle(filtered);
         setData(sortedRes);
       } catch (error) {
         console.error('Error fetching exams:', error);
@@ -130,13 +149,81 @@ const ExamList = () => {
     setSearchParams(nextParams);
   };
 
-  const buildDetailQuery = () => {
+  const buildDetailQuery = (groupId = '') => {
     const qs = new URLSearchParams();
     if (selectedGrade) qs.set('grade', selectedGrade);
     if (selectedTag) qs.set('tag', selectedTag);
+    if (groupId) qs.set('group', groupId);
     const str = qs.toString();
     return str ? `?${str}` : '';
   };
+
+  const handleOpenGroup = (groupId) => {
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set('group', groupId);
+    setSearchParams(nextParams);
+  };
+
+  const handleCloseGroup = () => {
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('group');
+    setSearchParams(nextParams, { replace: true });
+  };
+
+  const displayItems = useMemo(() => {
+    const groupsMap = new Map();
+    const singles = [];
+
+    (data || []).forEach((item) => {
+      const gid = String(item?.groupId || '').trim();
+      if (!gid) {
+        singles.push({
+          kind: 'single',
+          id: item.id,
+          title: item.title || item.id,
+          item,
+        });
+        return;
+      }
+      if (!groupsMap.has(gid)) {
+        groupsMap.set(gid, []);
+      }
+      groupsMap.get(gid).push(item);
+    });
+
+    const groups = Array.from(groupsMap.entries()).map(([groupId, rawItems]) => {
+      const sortedExams = sortItemsByTitle(rawItems);
+      const completedCount = sortedExams.filter(
+        (ex) => userHistory[ex.id] !== undefined && userHistory[ex.id] !== null
+      ).length;
+      const mergedTags = Array.from(
+        new Set(sortedExams.flatMap((ex) => (Array.isArray(ex.tags) ? ex.tags : [])))
+      );
+      const grade = sortedExams.find((ex) => ex.grade)?.grade || '';
+
+      return {
+        kind: 'group',
+        id: groupId,
+        groupId,
+        title: deriveGroupTitle(groupId, sortedExams),
+        grade,
+        tags: mergedTags,
+        items: sortedExams,
+        completedCount,
+      };
+    });
+
+    return sortItemsByTitle([...singles, ...groups]);
+  }, [data, userHistory]);
+
+  const activeGroup = useMemo(() => {
+    if (!selectedGroupId) return null;
+    return (
+      displayItems.find(
+        (entry) => entry.kind === 'group' && entry.groupId === selectedGroupId
+      ) || null
+    );
+  }, [displayItems, selectedGroupId]);
 
   return (
     <div className="min-h-screen p-4 sm:p-8 max-w-7xl mx-auto">
@@ -240,7 +327,41 @@ const ExamList = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {data.map((item) => {
+          {displayItems.map((entry) => {
+            if (entry.kind === 'group') {
+              return (
+                <div key={`group-${entry.groupId}`} className="flex flex-col h-full">
+                  <PracticeCard
+                    practice={{
+                      id: entry.groupId,
+                      title: entry.title,
+                      grade: entry.grade,
+                      tags: entry.tags,
+                    }}
+                    tagLabelMap={tagLabelMap}
+                    onClick={() => handleOpenGroup(entry.groupId)}
+                  />
+                  <div className="flex items-center justify-between px-3 py-1.5 -mt-2 bg-slate-900/80 text-white/90 text-xs rounded-b-xl backdrop-blur-sm">
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <Layers size={12} className="text-amber-300" />
+                      {entry.items.length} đề thi
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 ${
+                        entry.completedCount === entry.items.length && entry.items.length > 0
+                          ? 'text-emerald-300 font-semibold'
+                          : 'text-sky-200'
+                      }`}
+                    >
+                      <CheckCircle2 size={12} />
+                      Đã làm {entry.completedCount}/{entry.items.length}
+                    </span>
+                  </div>
+                </div>
+              );
+            }
+
+            const item = entry.item;
             const totalQ = countQuestions(item);
             return (
               <div key={item.id} className="flex flex-col h-full">
@@ -269,6 +390,90 @@ const ExamList = () => {
           })}
         </div>
       )}
+
+      <Modal
+        open={Boolean(activeGroup)}
+        onCancel={handleCloseGroup}
+        footer={null}
+        width={640}
+        centered
+        destroyOnHidden
+        title={
+          activeGroup ? (
+            <div className="pr-6">
+              <div className="flex items-center gap-2 text-lg font-bold text-slate-800">
+                <Layers size={20} className="text-amber-500 shrink-0" />
+                <span>{activeGroup.title}</span>
+              </div>
+              <div className="text-xs font-normal text-slate-500 mt-1">
+                Chọn đề thi bên dưới để bắt đầu ({activeGroup.items.length} đề • Đã làm{' '}
+                {activeGroup.completedCount}/{activeGroup.items.length})
+              </div>
+            </div>
+          ) : null
+        }
+      >
+        {activeGroup && (
+          <div className="flex flex-col gap-2.5 max-h-[65vh] overflow-y-auto pt-2 pr-1">
+            {activeGroup.items.map((exam) => {
+              const totalQ = countQuestions(exam);
+              const progress = userHistory[exam.id];
+              const isCompleted = progress !== undefined && progress !== null;
+              const score = isCompleted ? (progress.completion ?? 0) : null;
+
+              return (
+                <button
+                  key={exam.id}
+                  type="button"
+                  onClick={() =>
+                    navigate(`/exam/${exam.id}${buildDetailQuery(activeGroup.groupId)}`)
+                  }
+                  className="w-full text-left flex items-center justify-between gap-3 p-3.5 rounded-xl border border-slate-200 bg-white hover:border-amber-400 hover:bg-amber-50/40 transition-all cursor-pointer group"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="font-semibold text-slate-800 group-hover:text-amber-700 truncate">
+                      {exam.title}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 mt-1">
+                      <span className="inline-flex items-center gap-1">
+                        <FileText size={12} className="text-amber-500" />
+                        {totalQ} câu • {(exam.sections || []).length} phần
+                      </span>
+                      {exam.duration_minutes && (
+                        <span className="inline-flex items-center gap-1">
+                          <Clock size={12} className="text-sky-500" />
+                          {exam.duration_minutes} phút
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {isCompleted ? (
+                      <span
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border ${getScoreBadgeClass(
+                          score
+                        )}`}
+                      >
+                        <CheckCircle2 size={13} />
+                        {score}%
+                      </span>
+                    ) : (
+                      <span className="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 text-slate-500 border border-slate-200">
+                        Chưa làm
+                      </span>
+                    )}
+                    <ChevronRight
+                      size={18}
+                      className="text-slate-400 group-hover:text-amber-600 group-hover:translate-x-0.5 transition-all"
+                    />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

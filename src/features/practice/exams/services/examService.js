@@ -127,22 +127,35 @@ export const getExamById = async (id, forceRefresh = false) => {
   }
 };
 
-export const saveExamSet = async (data) => {
+export const saveExamSet = async (data, { overwrite = false } = {}) => {
   try {
     if (!data.id) throw new Error("Exam data must have an 'id' field.");
     const docRef = doc(db, COLLECTION_NAME, data.id);
     const docSnap = await getDoc(docRef);
-    if (docSnap.exists()) {
+    const exists = docSnap.exists();
+    if (exists && !overwrite) {
       return { success: false, message: 'ID already exists' };
     }
+    const existing = exists ? docSnap.data() : null;
+    const now = new Date().toISOString();
     const payload = {
       ...data,
       type: 'exam',
-      createdAt: data.createdAt || data.created_at || new Date().toISOString(),
+      createdAt:
+        data.createdAt ||
+        data.created_at ||
+        existing?.createdAt ||
+        existing?.created_at ||
+        now,
+      ...(exists ? { updatedAt: now } : {}),
     };
     await setDoc(docRef, payload);
     clearExamCache();
-    return { success: true, message: 'Saved successfully' };
+    return {
+      success: true,
+      action: exists ? 'overwritten' : 'created',
+      message: exists ? 'Overwritten successfully' : 'Saved successfully',
+    };
   } catch (error) {
     console.error('Error saving exam:', error);
     throw error;

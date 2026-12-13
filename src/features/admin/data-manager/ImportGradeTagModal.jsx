@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, Select, Typography, Space, Checkbox, Tag as AntTag, Alert, Row, Col } from 'antd';
-import { GraduationCap, Tag as TagIcon, FileJson, BookOpen, UserPen } from 'lucide-react';
+import { Modal, Select, Typography, Space, Checkbox, Tag as AntTag, Alert, Row, Col, Input } from 'antd';
+import { GraduationCap, Tag as TagIcon, FileJson, BookOpen, UserPen, FolderKanban } from 'lucide-react';
 import gradesData from '@/shared/data/grades.json';
 import fallbackSubjectsData from '@/shared/data/subjects.json';
 import { getTagsByType } from '@/shared/services/tagService';
@@ -26,6 +26,8 @@ const ImportGradeTagModal = ({
   const [authorId, setAuthorId] = useState(undefined);
   const [selectedTags, setSelectedTags] = useState(EMPTY_ARRAY);
   const [keepJsonTags, setKeepJsonTags] = useState(false);
+  const [groupId, setGroupId] = useState('');
+  const [groupTitle, setGroupTitle] = useState('');
 
   const [availableTags, setAvailableTags] = useState([]);
   const [subjects, setSubjects] = useState([]);
@@ -39,6 +41,8 @@ const ImportGradeTagModal = ({
     setAuthorId(undefined);
     setSelectedTags(Array.isArray(defaultTags) ? [...defaultTags] : []);
     setKeepJsonTags(false);
+    setGroupId('');
+    setGroupTitle('');
 
     let active = true;
     const loadMetadata = async () => {
@@ -89,6 +93,12 @@ const ImportGradeTagModal = ({
       authorId: selectedTeacher ? selectedTeacher.id : '',
       tags: selectedTags,
       keepJsonTags,
+      ...(dataType === 'exam'
+        ? {
+            groupId: groupId.trim(),
+            groupTitle: groupTitle.trim(),
+          }
+        : {}),
     });
   };
 
@@ -230,6 +240,35 @@ const ImportGradeTagModal = ({
             }))}
           />
         </div>
+
+        {dataType === 'exam' && (
+          <Row gutter={12}>
+            <Col span={12}>
+              <Text strong style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                <FolderKanban size={15} color="#722ed1" />
+                Mã nhóm đề (groupId, tùy chọn)
+              </Text>
+              <Input
+                placeholder="VD: exam-en9-gk1 (để trống nếu giữ theo JSON)"
+                value={groupId}
+                onChange={(e) => setGroupId(e.target.value)}
+                allowClear
+              />
+            </Col>
+            <Col span={12}>
+              <Text strong style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                <FolderKanban size={15} color="#722ed1" />
+                Tên nhóm hiển thị (groupTitle, tùy chọn)
+              </Text>
+              <Input
+                placeholder="VD: Đề thi giữa kì 1 - Tiếng Anh 9"
+                value={groupTitle}
+                onChange={(e) => setGroupTitle(e.target.value)}
+                allowClear
+              />
+            </Col>
+          </Row>
+        )}
 
         <Checkbox checked={keepJsonTags} onChange={(e) => setKeepJsonTags(e.target.checked)}>
           Giữ thêm các tag có sẵn trong file JSON (nếu có)

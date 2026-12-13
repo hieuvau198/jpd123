@@ -10,6 +10,7 @@ import {
   Modal,
   Input,
   Space,
+  Switch,
 } from 'antd';
 import { UploadCloud, Trash2, RefreshCw, Download, Eye } from 'lucide-react';
 import {
@@ -55,6 +56,7 @@ const FlashcardManager = ({
   const [loading, setLoading] = useState(false);
   const [importing, setImporting] = useState(false);
   const [selectedRowKeys, setSelectedRowKeys] = useState([]);
+  const [overwriteExisting, setOverwriteExisting] = useState(false);
   const activeSort = externalSort || 'id_asc';
 
   // Batch queue for drag-and-drop -> open ImportGradeTagModal once
@@ -140,6 +142,7 @@ const FlashcardManager = ({
   }) => {
     setImporting(true);
     let successCount = 0;
+    let overwriteCount = 0;
     let skipCount = 0;
     let errorCount = 0;
 
@@ -162,9 +165,13 @@ const FlashcardManager = ({
             tags: mergedTags,
           };
 
-          const result = await saveFlashcardSet(payload);
+          const result = await saveFlashcardSet(payload, { overwrite: overwriteExisting });
           if (result.success) {
-            successCount += 1;
+            if (result.action === 'overwritten') {
+              overwriteCount += 1;
+            } else {
+              successCount += 1;
+            }
           } else {
             skipCount += 1;
             message.warning(`Bỏ qua ${file.name}: ${result.message}`);
@@ -175,10 +182,12 @@ const FlashcardManager = ({
         }
       }
 
-      if (successCount > 0) {
-        message.success(
-          `Đã import ${successCount} bộ từ vựng vào ${grade}${skipCount ? ` (bỏ qua ${skipCount})` : ''}.`
-        );
+      if (successCount > 0 || overwriteCount > 0) {
+        const parts = [];
+        if (successCount > 0) parts.push(`thêm mới ${successCount}`);
+        if (overwriteCount > 0) parts.push(`ghi đè ${overwriteCount}`);
+        const skipNote = skipCount ? ` (bỏ qua ${skipCount})` : '';
+        message.success(`Đã ${parts.join(', ')} bộ từ vựng vào ${grade}${skipNote}.`);
       } else if (errorCount === 0 && skipCount > 0) {
         message.info(`Tất cả ${skipCount} file đã tồn tại và được bỏ qua.`);
       }
@@ -337,32 +346,56 @@ const FlashcardManager = ({
       <div
         style={{
           display: 'flex',
-          justifyContent: 'flex-end',
+          justifyContent: 'space-between',
           alignItems: 'center',
           marginBottom: 15,
+          flexWrap: 'wrap',
           gap: 10,
         }}
       >
-        {selectedRowKeys.length > 0 && (
-          <Popconfirm
-            title={`Delete ${selectedRowKeys.length} items?`}
-            onConfirm={handleBulkDelete}
-            okText="Yes"
-            cancelText="No"
-          >
-            <Button danger type="primary" icon={<Trash2 size={16} />}>
-              Delete Selected ({selectedRowKeys.length})
-            </Button>
-          </Popconfirm>
-        )}
-        <Button
-          icon={<RefreshCw size={16} />}
-          onClick={() => loadData(true)}
-          loading={loading}
-          disabled={shouldSkipLoad}
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '4px 12px',
+            background: '#e6f4ff',
+            border: '1px solid #91caff',
+            borderRadius: 6,
+          }}
         >
-          Refresh
-        </Button>
+          <Switch
+            size="small"
+            checked={overwriteExisting}
+            onChange={setOverwriteExisting}
+          />
+          <Text style={{ fontSize: 13 }}>
+            Cho phép ghi đè dữ liệu đã có (nếu trùng ID)
+          </Text>
+        </div>
+
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          {selectedRowKeys.length > 0 && (
+            <Popconfirm
+              title={`Delete ${selectedRowKeys.length} items?`}
+              onConfirm={handleBulkDelete}
+              okText="Yes"
+              cancelText="No"
+            >
+              <Button danger type="primary" icon={<Trash2 size={16} />}>
+                Delete Selected ({selectedRowKeys.length})
+              </Button>
+            </Popconfirm>
+          )}
+          <Button
+            icon={<RefreshCw size={16} />}
+            onClick={() => loadData(true)}
+            loading={loading}
+            disabled={shouldSkipLoad}
+          >
+            Refresh
+          </Button>
+        </div>
       </div>
 
       <div

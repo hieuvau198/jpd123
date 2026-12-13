@@ -16,3 +16,16 @@ export const compareNatural = (valA, valB) =>
     numeric: true,
     sensitivity: 'base',
   });
+
+/**
+ * Sorts items naturally by title (falling back to id), with id as tie-breaker,
+ * so numbered titles like "Đề 2" precede "Đề 15".
+ */
+export const sortItemsByTitle = (list) =>
+  [...(list || [])].sort((a, b) => {
+    const titleA = String(a?.title || a?.id || '').trim();
+    const titleB = String(b?.title || b?.id || '').trim();
+    const cmp = compareNatural(titleA, titleB);
+    if (cmp !== 0) return cmp;
+    return compareNatural(String(a?.id || '').trim(), String(b?.id || '').trim());
+  });

@@ -285,21 +285,33 @@ export const getFlashcardById = async (id, forceRefresh = false) => {
   }
 };
 
-export const saveFlashcardSet = async (data) => {
+export const saveFlashcardSet = async (data, { overwrite = false } = {}) => {
   try {
     if (!data.id) throw new Error("Flashcard data must have an 'id' field.");
     const docRef = doc(db, COLLECTION_NAME, data.id);
     const docSnap = await getDoc(docRef);
-    if (docSnap.exists()) {
+    const exists = docSnap.exists();
+    if (exists && !overwrite) {
       return { success: false, message: 'ID already exists' };
     }
-    const payload = { ...data, type: data.type || 'flashcard' };
+    const existing = exists ? docSnap.data() : null;
+    const now = new Date().toISOString();
+    const payload = {
+      ...data,
+      type: data.type || 'flashcard',
+      ...(existing?.createdAt && !data.createdAt ? { createdAt: existing.createdAt } : {}),
+      ...(exists ? { updatedAt: now } : {}),
+    };
     await setDoc(docRef, payload);
     
     // Data changed, invalidate the cache so fresh data is fetched next time
     clearFlashcardCache(); 
     
-    return { success: true, message: 'Saved successfully' };
+    return {
+      success: true,
+      action: exists ? 'overwritten' : 'created',
+      message: exists ? 'Overwritten successfully' : 'Saved successfully',
+    };
   } catch (error) {
     console.error("Error saving flashcard:", error);
     throw error;
