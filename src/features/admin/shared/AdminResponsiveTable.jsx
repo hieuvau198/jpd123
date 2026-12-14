@@ -192,8 +192,8 @@ const AdminResponsiveTable = ({
   }, [rowSelection, isMobile]);
 
   const combinedClassName = isMobile
-    ? `${className} admin-responsive-table-mobile`.trim()
-    : className;
+    ? `${className} admin-responsive-table admin-responsive-table-mobile`.trim()
+    : `${className} admin-responsive-table`.trim();
 
   return (
     <Table

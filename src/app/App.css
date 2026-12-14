@@ -216,9 +216,13 @@ body {
 }
 
 /* Mobile-friendly AdminResponsiveTable */
+.admin-responsive-table-mobile .ant-table-wrapper,
+.admin-responsive-table-mobile .ant-table,
 .admin-responsive-table-mobile .ant-table-container,
 .admin-responsive-table-mobile .ant-table-content {
-  overflow-x: hidden !important;
+  overflow: visible !important;
+  overflow-x: clip !important;
+  overflow-y: visible !important;
 }
 
 .admin-responsive-table-mobile .ant-table-thead > tr > th {
