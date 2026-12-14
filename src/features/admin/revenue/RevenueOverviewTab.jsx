@@ -53,7 +53,7 @@ const STATUS_META = {
   dropped: { label: 'Ngưng học', color: '#bfbfbf', tagColor: 'default' },
 };
 
-const RevenueOverviewTab = ({ tuitionEntries = [], loading = false }) => {
+const RevenueOverviewTab = ({ tuitionEntries = [], courses = [], loading = false }) => {
   const [granularity, setGranularity] = useState('day'); // 'day' | 'week' | 'month'
   const [selectedDate, setSelectedDate] = useState(() => dayjs());
   const [hoveredBarIdx, setHoveredBarIdx] = useState(null);
@@ -244,6 +244,25 @@ const RevenueOverviewTab = ({ tuitionEntries = [], loading = false }) => {
       percent: total > 0 ? Math.round((counts[key] / total) * 100) : 0,
     }));
   }, [tuitionEntries]);
+
+  // Revenue by Course
+  const courseBreakdown = useMemo(() => {
+    const map = {};
+    paidEntries.forEach((e) => {
+      const key = e.courseId || '__none__';
+      if (!map[key]) {
+        map[key] = {
+          key,
+          name: e.courseName || 'Lớp lẻ (chưa gắn khóa)',
+          amount: 0,
+          count: 0,
+        };
+      }
+      map[key].amount += e.paidAmount;
+      map[key].count += 1;
+    });
+    return Object.values(map).sort((a, b) => b.amount - a.amount);
+  }, [paidEntries]);
 
   // Revenue by Subject
   const subjectBreakdown = useMemo(() => {
@@ -899,6 +918,41 @@ const RevenueOverviewTab = ({ tuitionEntries = [], loading = false }) => {
             </div>
           )}
         </Card>
+        {/* Revenue by Course */}
+        {courses.length > 0 && (
+          <Card title="Doanh thu theo khóa học" size="small" style={{ borderRadius: 10 }}>
+            {courseBreakdown.length === 0 ? (
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có doanh thu" />
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {courseBreakdown.slice(0, 6).map((item) => {
+                  const maxVal = courseBreakdown[0].amount || 1;
+                  const pct = Math.round((item.amount / maxVal) * 100);
+                  return (
+                    <div key={item.key}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 3 }}>
+                        <Text strong>{item.name}</Text>
+                        <Text style={{ color: '#d46b08', fontWeight: 600 }}>
+                          {formatCurrency(item.amount)} ({item.count})
+                        </Text>
+                      </div>
+                      <div style={{ height: 8, background: '#f5f5f5', borderRadius: 4, overflow: 'hidden' }}>
+                        <div
+                          style={{
+                            width: `${pct}%`,
+                            height: '100%',
+                            background: '#fa8c16',
+                            borderRadius: 4,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+        )}
       </div>
 
       {/* Recent Payments Table */}

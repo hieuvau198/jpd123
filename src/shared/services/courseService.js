@@ -1,0 +1,110 @@
+import { db } from './firebase-config';
+import {
+  collection,
+  getDocs,
+  doc,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  serverTimestamp,
+} from 'firebase/firestore';
+
+import {
+  CONTENT_CACHE_TTL_MS,
+  dedupeInFlight,
+  getEffectiveContentTtl,
+  isCacheFresh,
+  readPersistentCache,
+  registerCacheClearer,
+  removePersistentCache,
+  writePersistentCache,
+} from '@/shared/utils/cacheManager';
+
+const COURSES_COLLECTION = 'courses';
+const IDB_KEY = 'col:courses:all';
+
+let coursesCache = null;
+let coursesCacheAt = 0;
+
+export const clearCourseCache = () => {
+  coursesCache = null;
+  coursesCacheAt = 0;
+  removePersistentCache(IDB_KEY);
+};
+
+registerCacheClearer(clearCourseCache, { scope: 'content' });
+
+export const getAllCourses = async (forceRefresh = false) => {
+  const ttl = getEffectiveContentTtl(CONTENT_CACHE_TTL_MS);
+  if (!forceRefresh && coursesCache && isCacheFresh(coursesCacheAt, ttl)) {
+    return coursesCache;
+  }
+
+  return dedupeInFlight(`${IDB_KEY}:${forceRefresh ? 'force' : 'normal'}`, async () => {
+    if (!forceRefresh) {
+      if (coursesCache && isCacheFresh(coursesCacheAt, ttl)) {
+        return coursesCache;
+      }
+      const persisted = await readPersistentCache(IDB_KEY, CONTENT_CACHE_TTL_MS);
+      if (persisted && Array.isArray(persisted.data)) {
+        coursesCache = persisted.data;
+        coursesCacheAt = persisted.cachedAt;
+        return persisted.data;
+      }
+    }
+
+    try {
+      const snapshot = await getDocs(collection(db, COURSES_COLLECTION));
+      const items = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+      items.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'vi', { sensitivity: 'base' }));
+      coursesCache = items;
+      coursesCacheAt = Date.now();
+      writePersistentCache(IDB_KEY, items);
+      return items;
+    } catch (error) {
+      console.error('Lỗi khi lấy danh sách khóa học:', error);
+      return [];
+    }
+  });
+};
+
+export const saveCourse = async (data) => {
+  try {
+    const payload = {
+      name: (data.name || '').trim(),
+      description: (data.description || '').trim(),
+      grade: data.grade || 'Tự do',
+      status: data.status || 'teaching',
+      defaultTuition: Number(data.defaultTuition) || 0,
+      subjectId: data.subjectId || '',
+      teacherId: data.teacherId || '',
+      isPublicSchedule: data.isPublicSchedule !== false,
+      updatedAt: serverTimestamp(),
+    };
+
+    if (data.id) {
+      await updateDoc(doc(db, COURSES_COLLECTION, data.id), payload);
+      clearCourseCache();
+      return { success: true, id: data.id };
+    }
+
+    payload.createdAt = serverTimestamp();
+    const docRef = await addDoc(collection(db, COURSES_COLLECTION), payload);
+    clearCourseCache();
+    return { success: true, id: docRef.id };
+  } catch (error) {
+    console.error('Lỗi khi lưu khóa học:', error);
+    throw error;
+  }
+};
+
+export const deleteCourse = async (id) => {
+  try {
+    await deleteDoc(doc(db, COURSES_COLLECTION, id));
+    clearCourseCache();
+    return { success: true };
+  } catch (error) {
+    console.error('Lỗi khi xóa khóa học:', error);
+    throw error;
+  }
+};

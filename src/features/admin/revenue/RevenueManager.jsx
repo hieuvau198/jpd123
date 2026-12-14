@@ -5,6 +5,7 @@ import { Button, Tabs, Typography, message } from 'antd';
 import { ArrowLeft, TrendingUp, RefreshCw } from 'lucide-react';
 import dayjs from 'dayjs';
 import { getAllClasses } from '@/shared/services/classService';
+import { getAllCourses } from '@/shared/services/courseService';
 import { getAllSubjects } from '@/shared/services/subjectService';
 import { getAllUsers } from '@/shared/services/userService';
 import { getAllPaymentMethods } from '@/shared/services/paymentMethodService';
@@ -24,6 +25,7 @@ const parseFirestoreDate = (val) => {
 const RevenueManager = () => {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('overview');
+  const [courses, setCourses] = useState([]);
   const [classes, setClasses] = useState([]);
   const [subjects, setSubjects] = useState([]);
   const [users, setUsers] = useState([]);
@@ -33,12 +35,14 @@ const RevenueManager = () => {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [classesList, subjectsList, usersList, methodsList] = await Promise.all([
+      const [coursesList, classesList, subjectsList, usersList, methodsList] = await Promise.all([
+        getAllCourses(),
         getAllClasses(),
         getAllSubjects(),
         getAllUsers(),
         getAllPaymentMethods(),
       ]);
+      setCourses(coursesList);
       setClasses(classesList);
       setSubjects(subjectsList);
       setUsers(usersList);
@@ -78,6 +82,14 @@ const RevenueManager = () => {
     return map;
   }, [subjects]);
 
+  const coursesMap = useMemo(() => {
+    const map = {};
+    courses.forEach((c) => {
+      map[c.id] = c;
+    });
+    return map;
+  }, [courses]);
+
   const paymentMethodsMap = useMemo(() => {
     const map = {};
     paymentMethods.forEach((m) => {
@@ -95,6 +107,7 @@ const RevenueManager = () => {
         ...(Array.isArray(cls.studentIds) ? cls.studentIds : []),
         ...Object.keys(records),
       ]);
+      const course = cls.courseId ? coursesMap[cls.courseId] : null;
       const subject = subjectsMap[cls.subjectId];
       const teacher = usersMap[cls.teacherId];
       const defaultTuition = Number(cls.defaultTuition) || 0;
@@ -124,6 +137,8 @@ const RevenueManager = () => {
 
         entries.push({
           key: `${cls.id}__${studentId}`,
+          courseId: course ? course.id : '',
+          courseName: course ? course.name || '' : '',
           classId: cls.id,
           className: cls.name || 'Chưa rõ',
           classStartDate: cls.startDate || '',
@@ -153,7 +168,7 @@ const RevenueManager = () => {
     });
 
     return entries;
-  }, [classes, subjectsMap, usersMap, paymentMethodsMap]);
+  }, [classes, coursesMap, subjectsMap, usersMap, paymentMethodsMap]);
 
   const tabItems = [
     { key: 'overview', label: 'Tổng quan' },
@@ -192,12 +207,13 @@ const RevenueManager = () => {
       />
 
       {activeTab === 'overview' && (
-        <RevenueOverviewTab tuitionEntries={tuitionEntries} loading={loading} />
+        <RevenueOverviewTab tuitionEntries={tuitionEntries} courses={courses} loading={loading} />
       )}
 
       {activeTab === 'tuition' && (
         <RevenueTuitionTab
           tuitionEntries={tuitionEntries}
+          courses={courses}
           classes={classes}
           subjects={subjects}
           teachers={teachers}

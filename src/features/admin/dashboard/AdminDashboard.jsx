@@ -2,7 +2,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Typography, Card } from 'antd';
-import { Database, Users, Calendar, BookOpen, TrendingUp } from 'lucide-react';
+import { Database, Users, Calendar, Layers, TrendingUp } from 'lucide-react';
 
 const { Title } = Typography;
 
@@ -32,10 +32,10 @@ const ADMIN_SECTIONS = [
     bgTint: '#f9f0ff',
   },
   {
-    key: 'classes',
-    title: 'Lớp học',
-    path: '/admin/classes',
-    icon: BookOpen,
+    key: 'courses',
+    title: 'Khóa học',
+    path: '/admin/courses',
+    icon: Layers,
     accentColor: '#fa8c16',
     bgTint: '#fff7e6',
   },

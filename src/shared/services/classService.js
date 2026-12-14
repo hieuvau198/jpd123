@@ -7,6 +7,7 @@ import {
   addDoc,
   updateDoc,
   deleteDoc,
+  writeBatch,
   serverTimestamp,
 } from 'firebase/firestore';
 
@@ -86,6 +87,10 @@ export const saveClass = async (data) => {
       updatedAt: serverTimestamp(),
     };
 
+    if (data.courseId !== undefined) {
+      payload.courseId = data.courseId || '';
+    }
+
     if (data.tuitionRecords !== undefined) {
       payload.tuitionRecords = data.tuitionRecords;
     }
@@ -95,6 +100,7 @@ export const saveClass = async (data) => {
       clearClassCache();
       return { success: true, id: data.id };
     } else {
+      payload.courseId = data.courseId || '';
       payload.tuitionRecords = data.tuitionRecords || {};
       payload.createdAt = serverTimestamp();
       const docRef = await addDoc(collection(db, CLASSES_COLLECTION), payload);
@@ -103,6 +109,30 @@ export const saveClass = async (data) => {
     }
   } catch (error) {
     console.error('Lỗi khi lưu lớp học:', error);
+    throw error;
+  }
+};
+
+export const assignClassesToCourse = async (classIds = [], courseId = '') => {
+  const uniqueIds = [...new Set((classIds || []).filter(Boolean))];
+  if (uniqueIds.length === 0) return { success: true, updatedCount: 0 };
+
+  try {
+    const chunkSize = 400;
+    for (let i = 0; i < uniqueIds.length; i += chunkSize) {
+      const batch = writeBatch(db);
+      uniqueIds.slice(i, i + chunkSize).forEach((classId) => {
+        batch.update(doc(db, CLASSES_COLLECTION, classId), {
+          courseId: courseId || '',
+          updatedAt: serverTimestamp(),
+        });
+      });
+      await batch.commit();
+    }
+    clearClassCache();
+    return { success: true, updatedCount: uniqueIds.length };
+  } catch (error) {
+    console.error('Lỗi khi gán lớp học vào khóa học:', error);
     throw error;
   }
 };

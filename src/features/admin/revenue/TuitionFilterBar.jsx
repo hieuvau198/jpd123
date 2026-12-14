@@ -6,6 +6,9 @@ import { TUITION_STATUS_OPTIONS } from './tuitionConstants';
 const TuitionFilterBar = ({
   filterMonth,
   onMonthChange,
+  courses = [],
+  filterCourseId,
+  onCourseChange,
   availableClasses,
   effectiveFilterClassId,
   onClassChange,
@@ -39,6 +42,19 @@ const TuitionFilterBar = ({
       allowClear
       className="w-full sm:w-[135px]"
     />
+
+    {courses.length > 0 && (
+      <Select
+        allowClear
+        showSearch
+        placeholder="Khóa học"
+        value={filterCourseId}
+        onChange={onCourseChange}
+        optionFilterProp="label"
+        options={courses.map((c) => ({ value: c.id, label: c.name }))}
+        className="w-full sm:w-auto sm:min-w-[170px]"
+      />
+    )}
 
     <Select
       allowClear

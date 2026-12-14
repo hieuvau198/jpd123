@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import {
   Button,
   Tabs,
@@ -13,8 +13,9 @@ import {
   Popconfirm,
   Switch,
 } from 'antd';
-import { BookOpen, Trash2, Save, X } from 'lucide-react';
+import { BookOpen, Trash2, Save, X, Layers } from 'lucide-react';
 import dayjs from 'dayjs';
+import { formatCurrency } from '@/shared/utils/currencyUtils';
 import { CLASS_STATUS_CONFIG, CLASS_STATUS_OPTIONS, CLASS_GRADE_OPTIONS } from './classUtils';
 import MonthRangeQuickPicker from './MonthRangeQuickPicker';
 import ClassSessionsPanel from './ClassSessionsPanel';
@@ -25,6 +26,7 @@ const { Text } = Typography;
 
 const ClassDetailPanel = ({
   selectedClass,
+  courses = [],
   detailTab,
   onDetailTabChange,
   detailForm,
@@ -43,9 +45,13 @@ const ClassDetailPanel = ({
   onRefresh,
   onQuickCreateStudent,
 }) => {
+  const watchedCourseId = Form.useWatch('courseId', detailForm);
+  const watchedTuition = Form.useWatch('defaultTuition', detailForm);
+
   useEffect(() => {
     if (selectedClass) {
       detailForm.setFieldsValue({
+        courseId: selectedClass.courseId || undefined,
         name: selectedClass.name,
         grade: selectedClass.grade || 'Tự do',
         status: selectedClass.status || 'upcoming',
@@ -62,6 +68,12 @@ const ClassDetailPanel = ({
     }
   }, [selectedClass, detailForm]);
 
+  const linkedCourse = useMemo(() => {
+    const cid = watchedCourseId ?? selectedClass?.courseId;
+    if (!cid) return null;
+    return courses.find((c) => c.id === cid) || null;
+  }, [watchedCourseId, selectedClass?.courseId, courses]);
+
   if (!selectedClass) return null;
 
   const statusCfg = CLASS_STATUS_CONFIG[selectedClass.status] || CLASS_STATUS_CONFIG.upcoming;
@@ -69,14 +81,25 @@ const ClassDetailPanel = ({
     (r) => r.classId === selectedClass.id && r.status === 'pending'
   ).length;
 
+  const courseDefaultTuition = Number(linkedCourse?.defaultTuition) || 0;
+  const isCustomTuition =
+    Boolean(linkedCourse) &&
+    courseDefaultTuition > 0 &&
+    Number(watchedTuition ?? selectedClass.defaultTuition ?? 0) !== courseDefaultTuition;
+
   return (
     <Card
       title={
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <BookOpen size={18} color="#fa8c16" />
           <span>{selectedClass.name}</span>
-          <Tag color="geekblue">{selectedClass.grade || 'Tự do'}</Tag>
-          <Tag color={statusCfg.color}>{statusCfg.label}</Tag>
+          {linkedCourse && (
+            <Tag color="orange" style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <Layers size={11} /> {linkedCourse.name}
+            </Tag>
+          )}
+          <Tag color="geekblue" style={{ margin: 0 }}>{selectedClass.grade || 'Tự do'}</Tag>
+          <Tag color={statusCfg.color} style={{ margin: 0 }}>{statusCfg.label}</Tag>
         </div>
       }
       extra={<Button type="text" icon={<X size={16} />} onClick={onClose} />}
@@ -100,6 +123,22 @@ const ClassDetailPanel = ({
 
       {detailTab === 'info' && (
         <Form form={detailForm} layout="vertical">
+          {courses.length > 0 && (
+            <Form.Item
+              name="courseId"
+              label="Thuộc khóa học"
+              extra="Có thể gắn vào khóa học, đổi sang khóa khác hoặc để trống làm lớp độc lập"
+            >
+              <Select
+                allowClear
+                showSearch
+                placeholder="Không gắn khóa học (lớp độc lập)"
+                optionFilterProp="label"
+                options={courses.map((c) => ({ value: c.id, label: c.name }))}
+              />
+            </Form.Item>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-[2fr_1fr] gap-x-3">
             <Form.Item
               name="name"
@@ -121,7 +160,18 @@ const ClassDetailPanel = ({
             <Form.Item name="status" label="Trạng thái lớp">
               <Select options={CLASS_STATUS_OPTIONS} />
             </Form.Item>
-            <Form.Item name="defaultTuition" label="Học phí mặc định (VNĐ)">
+            <Form.Item
+              name="defaultTuition"
+              label="Học phí lớp (VNĐ)"
+              extra={
+                linkedCourse ? (
+                  <span style={{ fontSize: 12 }}>
+                    Học phí chung khóa: {formatCurrency(courseDefaultTuition)}
+                    {isCustomTuition ? ' • Đang dùng học phí riêng' : ''}
+                  </span>
+                ) : undefined
+              }
+            >
               <InputNumber
                 min={0}
                 step={50000}

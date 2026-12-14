@@ -18,6 +18,7 @@ export const adminRoutes = (
     <Route path="/admin/data" element={<ProtectedRoute><DataManager /></ProtectedRoute>} />
     <Route path="/admin/users" element={<ProtectedRoute><UserManager /></ProtectedRoute>} />
     <Route path="/admin/schedule" element={<ProtectedRoute><ScheduleManager /></ProtectedRoute>} />
+    <Route path="/admin/courses" element={<ProtectedRoute><ClassManager /></ProtectedRoute>} />
     <Route path="/admin/classes" element={<ProtectedRoute><ClassManager /></ProtectedRoute>} />
     <Route path="/admin/revenue" element={<ProtectedRoute><RevenueManager /></ProtectedRoute>} />
     <Route path="/admin/groups" element={<ProtectedRoute><GroupManager /></ProtectedRoute>} />

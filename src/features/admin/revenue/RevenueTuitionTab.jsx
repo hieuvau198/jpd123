@@ -16,6 +16,7 @@ const { Text } = Typography;
 
 const RevenueTuitionTab = ({
   tuitionEntries = [],
+  courses = [],
   classes = [],
   subjects = [],
   teachers = [],
@@ -28,6 +29,7 @@ const RevenueTuitionTab = ({
   onRefresh,
 }) => {
   const [filterMonth, setFilterMonth] = useState(() => dayjs());
+  const [filterCourseId, setFilterCourseId] = useState(undefined);
   const [filterClassId, setFilterClassId] = useState(undefined);
   const [filterStatus, setFilterStatus] = useState(undefined);
   const [filterSubjectId, setFilterSubjectId] = useState(undefined);
@@ -49,8 +51,13 @@ const RevenueTuitionTab = ({
   const [editSaving, setEditSaving] = useState(false);
 
   const availableClasses = useMemo(
-    () => classes.filter((cls) => doesClassMatchMonth(cls, filterMonth)),
-    [classes, filterMonth]
+    () =>
+      classes.filter((cls) => {
+        if (!doesClassMatchMonth(cls, filterMonth)) return false;
+        if (filterCourseId && cls.courseId !== filterCourseId) return false;
+        return true;
+      }),
+    [classes, filterMonth, filterCourseId]
   );
 
   const effectiveFilterClassId = useMemo(
@@ -64,7 +71,11 @@ const RevenueTuitionTab = ({
   const handleMonthChange = (nextMonth) => {
     setFilterMonth(nextMonth);
     if (filterClassId) {
-      const nextAvailable = classes.filter((cls) => doesClassMatchMonth(cls, nextMonth));
+      const nextAvailable = classes.filter(
+        (cls) =>
+          doesClassMatchMonth(cls, nextMonth) &&
+          (!filterCourseId || cls.courseId === filterCourseId)
+      );
       if (!nextAvailable.some((c) => c.id === filterClassId)) {
         setFilterClassId(undefined);
       }
@@ -92,6 +103,7 @@ const RevenueTuitionTab = ({
     const q = searchText.trim().toLowerCase();
     const list = tuitionEntries.filter((entry) => {
       if (filterMonth && !doesClassMatchMonth(classesMap[entry.classId], filterMonth)) return false;
+      if (filterCourseId && entry.courseId !== filterCourseId) return false;
       if (effectiveFilterClassId && entry.classId !== effectiveFilterClassId) return false;
       if (filterStatus && entry.status !== filterStatus) return false;
       if (filterSubjectId && entry.subjectId !== filterSubjectId) return false;
@@ -118,6 +130,7 @@ const RevenueTuitionTab = ({
     tuitionEntries,
     classesMap,
     filterMonth,
+    filterCourseId,
     effectiveFilterClassId,
     filterStatus,
     filterSubjectId,
@@ -198,6 +211,7 @@ const RevenueTuitionTab = ({
 
   const handleResetFilters = () => {
     setFilterMonth(dayjs());
+    setFilterCourseId(undefined);
     setFilterClassId(undefined);
     setFilterStatus(undefined);
     setFilterSubjectId(undefined);
@@ -307,7 +321,12 @@ const RevenueTuitionTab = ({
       key: 'className',
       render: (_, r) => (
         <div>
-          <Tag color="blue">{r.className}</Tag>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+            <Tag color="blue" style={{ margin: 0 }}>{r.className}</Tag>
+            {r.courseName && (
+              <Tag color="orange" style={{ margin: 0, fontSize: 11 }}>{r.courseName}</Tag>
+            )}
+          </div>
           {r.classStartDate && (
             <div style={{ fontSize: 11, color: '#8c8c8c', marginTop: 2 }}>
               {dayjs(r.classStartDate).format('DD/MM/YYYY')}
@@ -433,6 +452,12 @@ const RevenueTuitionTab = ({
       <TuitionFilterBar
         filterMonth={filterMonth}
         onMonthChange={handleMonthChange}
+        courses={courses}
+        filterCourseId={filterCourseId}
+        onCourseChange={(nextCourseId) => {
+          setFilterCourseId(nextCourseId);
+          setFilterClassId(undefined);
+        }}
         availableClasses={availableClasses}
         effectiveFilterClassId={effectiveFilterClassId}
         onClassChange={setFilterClassId}

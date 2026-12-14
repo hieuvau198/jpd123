@@ -6,7 +6,15 @@ import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 
 const { Text } = Typography;
 
-const TeachersTab = ({ teachers, classes, subjects, subjectsMap, loading, onRefresh }) => {
+const TeachersTab = ({
+  teachers,
+  courses = [],
+  classes,
+  subjects,
+  subjectsMap,
+  loading,
+  onRefresh,
+}) => {
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form] = Form.useForm();
@@ -51,6 +59,27 @@ const TeachersTab = ({ teachers, classes, subjects, subjectsMap, loading, onRefr
       render: (subjectId) => {
         const sub = subjectsMap[subjectId];
         return <Tag color={sub ? 'cyan' : 'default'}>{sub?.name || 'Chưa rõ'}</Tag>;
+      },
+    },
+    {
+      title: 'Khóa học phụ trách',
+      key: 'courses',
+      render: (_, teacher) => {
+        const teacherCourses = courses.filter(
+          (c) => c.teacherId === teacher.id && c.status !== 'cancelled'
+        );
+        if (teacherCourses.length === 0) {
+          return <Text type="secondary">Chưa có khóa học</Text>;
+        }
+        return (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {teacherCourses.map((c) => (
+              <Tag key={c.id} color="orange">
+                {c.name}
+              </Tag>
+            ))}
+          </div>
+        );
       },
     },
     {
