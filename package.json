@@ -13,6 +13,7 @@
     "@tailwindcss/vite": "^4.1.18",
     "antd": "^6.2.3",
     "firebase": "^12.8.0",
+    "firebase-admin": "^14.6.0",
     "katex": "^0.16.37",
     "lucide-react": "^0.555.0",
     "react": "^19.2.0",

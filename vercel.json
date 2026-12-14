@@ -52,7 +52,7 @@
       ]
     },
     {
-      "source": "/:path((?!assets/|brand-image\\.svg|vite\\.svg|favicon\\.ico).*)",
+      "source": "/:path((?!api/|assets/|brand-image\\.svg|vite\\.svg|favicon\\.ico).*)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -80,7 +80,7 @@
   ],
   "rewrites": [
     {
-      "source": "/:path((?!assets/|version\\.json|brand-image\\.svg|vite\\.svg|favicon\\.ico).*)",
+      "source": "/:path((?!api/|assets/|version\\.json|brand-image\\.svg|vite\\.svg|favicon\\.ico).*)",
       "destination": "/index.html"
     }
   ]
