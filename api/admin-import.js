@@ -16,6 +16,7 @@ const ALLOWED_COLLECTIONS = new Set([
   'other_quizzes',
   'documents',
   'content_tags',
+  'users',
 ]);
 
 const MAX_ITEMS_PER_REQUEST = 200;
