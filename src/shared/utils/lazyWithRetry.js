@@ -3,6 +3,31 @@ import { safeSessionStorageGet, safeSessionStorageSet } from './storageUtils';
 
 const RELOAD_GUARD_KEY = 'nedu_chunk_reload_at';
 const RELOAD_COOLDOWN_MS = 15000;
+export const CACHE_BUST_PARAM = '_r';
+
+export const buildCacheBustedUrl = (targetUrl, now = Date.now()) => {
+  const fallbackBase =
+    typeof window !== 'undefined' && window.location?.href
+      ? window.location.href
+      : 'https://localhost/';
+  const url = new URL(targetUrl || fallbackBase, fallbackBase);
+  url.searchParams.set(CACHE_BUST_PARAM, String(now));
+  return url.toString();
+};
+
+export const forceHardReload = ({ targetPath } = {}) => {
+  if (typeof window === 'undefined') return;
+  try {
+    const nextUrl = buildCacheBustedUrl(targetPath || window.location.href);
+    window.location.replace(nextUrl);
+  } catch {
+    if (targetPath) {
+      window.location.assign(targetPath);
+    } else {
+      window.location.reload();
+    }
+  }
+};
 
 export const isChunkLoadError = (error) => {
   const message = String(error?.message || error || '');
@@ -10,7 +35,11 @@ export const isChunkLoadError = (error) => {
     /Importing a module script failed/i.test(message) ||
     /Failed to fetch dynamically imported module/i.test(message) ||
     /error loading dynamically imported module/i.test(message) ||
-    /Loading chunk [\d]+ failed/i.test(message) ||
+    /Failed to load module script/i.test(message) ||
+    /disallowed MIME type/i.test(message) ||
+    /Expected a JavaScript/i.test(message) ||
+    /Unable to preload CSS/i.test(message) ||
+    /Loading (?:CSS )?chunk [\d]+ failed/i.test(message) ||
     /ChunkLoadError/i.test(error?.name || '')
   );
 };
@@ -23,7 +52,7 @@ export const triggerSafeChunkReload = () => {
     return false;
   }
   safeSessionStorageSet(RELOAD_GUARD_KEY, String(now));
-  window.location.reload();
+  forceHardReload();
   return true;
 };
 

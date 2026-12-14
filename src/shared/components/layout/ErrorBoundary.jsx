@@ -1,5 +1,9 @@
 import React from 'react';
-import { isChunkLoadError, triggerSafeChunkReload } from '@/shared/utils/lazyWithRetry';
+import {
+  forceHardReload,
+  isChunkLoadError,
+  triggerSafeChunkReload,
+} from '@/shared/utils/lazyWithRetry';
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -19,16 +23,20 @@ class ErrorBoundary extends React.Component {
   }
 
   handleReload = () => {
-    window.location.reload();
+    forceHardReload();
   };
 
   handleGoHome = () => {
     this.setState({ hasError: false, error: null });
-    window.location.assign('/');
+    forceHardReload({ targetPath: '/' });
   };
 
   render() {
     if (this.state.hasError) {
+      const errorMessage = this.state.error?.message
+        ? String(this.state.error.message).slice(0, 180)
+        : '';
+
       return (
         <div
           style={{
@@ -94,6 +102,19 @@ class ErrorBoundary extends React.Component {
                 Về trang chủ
               </button>
             </div>
+            {errorMessage ? (
+              <p
+                style={{
+                  margin: '16px 0 0 0',
+                  fontSize: 11,
+                  lineHeight: 1.4,
+                  color: '#94a3b8',
+                  wordBreak: 'break-word',
+                }}
+              >
+                {errorMessage}
+              </p>
+            ) : null}
           </div>
         </div>
       );

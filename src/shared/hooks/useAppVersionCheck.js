@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { safeSessionStorageGet, safeSessionStorageSet } from '@/shared/utils/storageUtils';
+import { forceHardReload } from '@/shared/utils/lazyWithRetry';
 
 const CURRENT_VERSION = import.meta.env.VITE_APP_VERSION;
 const POLL_INTERVAL_MS = 60 * 1000; // Check every 60s while tab is visible
@@ -51,7 +52,7 @@ const performHardReload = (targetVersion) => {
     RELOAD_GUARD_KEY,
     JSON.stringify({ version: targetVersion || 'manual', at: Date.now() })
   );
-  window.location.reload();
+  forceHardReload();
 };
 
 /**
