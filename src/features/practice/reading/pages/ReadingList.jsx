@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Typography, Row, Col } from 'antd';
 import { BookOpen, Filter, Loader2, Home } from 'lucide-react';
-import { getReadingsByTag, getAllReadings } from '@/features/practice/reading/services/readingService';
+import { getReadingCatalogByTag, getReadingCatalog } from '@/features/practice/reading/services/readingService';
 import { getUserHistory } from '@/shared/services/historyService'; 
 import PracticeCard from '@/shared/components/practice/PracticeCard'; 
 import readingTags from '@/shared/data/reading_tags.json';
@@ -44,9 +44,9 @@ const ReadingList = () => {
       try {
         let data = [];
         if (selectedTag === 'all') {
-          data = await getAllReadings(); 
+          data = await getReadingCatalog(); 
         } else {
-          data = await getReadingsByTag(selectedTag);
+          data = await getReadingCatalogByTag(selectedTag);
         }
 
         // Natural sort by title / id

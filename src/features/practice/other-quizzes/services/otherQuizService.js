@@ -9,6 +9,7 @@ const service = createCollectionService({
 export const clearOtherQuizCache = service.clearCache;
 export const getAllOtherQuizzes = service.getAll;
 export const getOtherQuizzesByTag = service.getByTag;
+export const getOtherQuizCatalogByTag = service.getCatalogByTag;
 export const getOtherQuizById = service.getById;
 export const saveOtherQuizSet = service.save;
 export const deleteOtherQuizSet = service.remove;

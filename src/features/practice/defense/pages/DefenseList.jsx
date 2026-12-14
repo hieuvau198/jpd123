@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Shield, Home, Swords } from 'lucide-react';
-import { getAllDefenses } from '@/features/practice/defense/services/defenseService';
+import { getDefenseCatalog } from '@/features/practice/defense/services/defenseService';
 
 const DefenseList = () => {
   const navigate = useNavigate();
@@ -10,7 +10,7 @@ const DefenseList = () => {
 
   useEffect(() => {
     const fetchLevels = async () => {
-      const data = await getAllDefenses();
+      const data = await getDefenseCatalog();
       setLevels(data);
       setLoading(false);
     };
@@ -47,7 +47,7 @@ const DefenseList = () => {
                   <Swords className="text-red-500 group-hover:text-white" size={24} />
                 </div>
                 <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-500 text-white uppercase">
-                  {level.type = 'flashcard' ? 'Words' : 'English'}
+                  {level.type === 'flashcard' ? 'Words' : 'English'}
                 </span>
               </div>
               <h3 className="text-xl font-bold text-white mb-2">{level.title}</h3>

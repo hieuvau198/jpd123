@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Loader2, Layers, Filter, ChevronLeft, ChevronRight, GraduationCap } from 'lucide-react';
-import { getAllFlashcards } from '@/features/practice/flashcards/services/flashcardService';
+import { getFlashcardCatalog } from '@/features/practice/flashcards/services/flashcardService';
 import { getUserHistory } from '@/shared/services/historyService';
 import {
   getTagsByType,
@@ -95,7 +95,7 @@ const WordList = () => {
 
       setLoading(true);
       try {
-        const allItems = await getAllFlashcards();
+        const allItems = await getFlashcardCatalog();
         if (cancelled) return;
 
         let filtered = allItems || [];

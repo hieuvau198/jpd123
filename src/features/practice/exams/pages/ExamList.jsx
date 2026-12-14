@@ -13,7 +13,7 @@ import {
   CheckCircle2,
   ChevronRight,
 } from 'lucide-react';
-import { getAllExams } from '@/features/practice/exams/services/examService';
+import { getExamCatalog } from '@/features/practice/exams/services/examService';
 import { getUserHistory } from '@/shared/services/historyService';
 import {
   getTagsByType,
@@ -26,7 +26,13 @@ import gradesData from '@/shared/data/grades.json';
 import { safeLocalStorageGet } from '@/shared/utils/storageUtils';
 
 const countQuestions = (exam) => {
+  if (typeof exam?.questionCount === 'number') return exam.questionCount;
   return (exam?.sections || []).reduce((acc, s) => acc + (s.questions?.length || 0), 0);
+};
+
+const countSections = (exam) => {
+  if (typeof exam?.sectionCount === 'number') return exam.sectionCount;
+  return (exam?.sections || []).length;
 };
 
 const deriveGroupTitle = (groupId, items) => {
@@ -108,7 +114,7 @@ const ExamList = () => {
 
       setLoading(true);
       try {
-        const allItems = await getAllExams();
+        const allItems = await getExamCatalog();
         if (cancelled) return;
 
         let filtered = allItems || [];
@@ -375,7 +381,7 @@ const ExamList = () => {
                   <div className="flex items-center justify-between px-3 py-1.5 -mt-2 bg-slate-900/75 text-white/90 text-xs rounded-b-xl backdrop-blur-sm">
                     <span className="inline-flex items-center gap-1">
                       <FileText size={12} className="text-amber-300" />
-                      {totalQ} câu • {(item.sections || []).length} phần
+                      {totalQ} câu • {countSections(item)} phần
                     </span>
                     {item.duration_minutes && (
                       <span className="inline-flex items-center gap-1">
@@ -437,7 +443,7 @@ const ExamList = () => {
                     <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 mt-1">
                       <span className="inline-flex items-center gap-1">
                         <FileText size={12} className="text-amber-500" />
-                        {totalQ} câu • {(exam.sections || []).length} phần
+                        {totalQ} câu • {countSections(exam)} phần
                       </span>
                       {exam.duration_minutes && (
                         <span className="inline-flex items-center gap-1">

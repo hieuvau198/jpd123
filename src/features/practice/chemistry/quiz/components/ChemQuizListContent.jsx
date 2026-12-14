@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Home, Loader2, FlaskConical, Filter } from 'lucide-react';
-import { getChemistryByTag } from '@/features/practice/chemistry/quiz/services/chemistryService'; 
+import { getChemistryCatalogByTag } from '@/features/practice/chemistry/quiz/services/chemistryService'; 
 import PracticeCard from '@/shared/components/practice/PracticeCard';
 import chemTags from '@/shared/data/chem_tags.json'; // Updated tag source
 
@@ -27,7 +27,7 @@ const ChemQuizListContent = () => {
       }
 
       setLoading(true);
-      const res = await getChemistryByTag(selectedTag === 'all' ? null : selectedTag);
+      const res = await getChemistryCatalogByTag(selectedTag === 'all' ? null : selectedTag);
       setData(res || []);
       setLoading(false);
     };

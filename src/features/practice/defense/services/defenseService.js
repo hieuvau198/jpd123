@@ -9,6 +9,7 @@ const service = createCollectionService({
 
 export const clearDefenseCache = service.clearCache;
 export const getAllDefenses = service.getAll;
+export const getDefenseCatalog = service.getCatalog;
 export const getDefenseById = service.getById;
 export const saveDefenseSet = service.save;
 export const updateDefenseSet = service.update;

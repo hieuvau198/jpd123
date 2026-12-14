@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Typography, Card, Spin, Row, Col, Tag, Button } from 'antd';
 import { ArrowLeft, FileText } from 'lucide-react';
-import { getAllDocuments } from '@/features/practice/documents/services/documentService';
+import { getDocumentCatalog } from '@/features/practice/documents/services/documentService';
 
 const { Title, Text } = Typography;
 
@@ -15,7 +15,7 @@ const DocumentList = () => {
   useEffect(() => {
     const fetchDocs = async () => {
       setLoading(true);
-      const data = await getAllDocuments();
+      const data = await getDocumentCatalog();
       setDocuments(data);
       setLoading(false);
     };

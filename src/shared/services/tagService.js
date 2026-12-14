@@ -13,11 +13,13 @@ import {
   clearPersistentCacheByPrefix,
   dedupeInFlight,
   getEffectiveContentTtl,
+  isAdminRoute,
   isCacheFresh,
   readPersistentCache,
   registerCacheClearer,
   writePersistentCache,
 } from '@/shared/utils/cacheManager';
+import { clearCatalogCache, getCatalog } from '@/shared/services/catalogService';
 import { normalizeText } from '@/shared/utils/textUtils';
 
 const COLLECTION_NAME = 'content_tags';
@@ -42,6 +44,7 @@ export const clearTagCache = () => {
   cache.byType = {};
   cache.byTypeAt = {};
   clearPersistentCacheByPrefix(IDB_PREFIX);
+  clearCatalogCache(COLLECTION_NAME);
 };
 
 registerCacheClearer(clearTagCache, { scope: 'content' });
@@ -68,10 +71,30 @@ const sortTags = (list) =>
     );
   });
 
+const fetchAllTagsFromFirestore = async () => {
+  const snapshot = await getDocs(collection(db, COLLECTION_NAME));
+  const items = [];
+  snapshot.forEach((d) => {
+    items.push({ id: d.id, ...d.data() });
+  });
+  return sortTags(items);
+};
+
 export const getAllTags = async (forceRefresh = false) => {
   const ttl = getEffectiveContentTtl(CONTENT_CACHE_TTL_MS);
   if (!forceRefresh && cache.all && isCacheFresh(cache.allAt, ttl)) {
     return cache.all;
+  }
+
+  // On student pages, fetch lightweight tags from CDN catalog (0 Firestore reads)
+  if (!forceRefresh && !isAdminRoute()) {
+    const catalogTags = await getCatalog(COLLECTION_NAME, {
+      fallbackFetch: fetchAllTagsFromFirestore,
+    });
+    const sorted = sortTags(catalogTags);
+    cache.all = sorted;
+    cache.allAt = Date.now();
+    return sorted;
   }
 
   return dedupeInFlight(`${IDB_PREFIX}all:${forceRefresh ? 'force' : 'normal'}`, async () => {
@@ -88,12 +111,7 @@ export const getAllTags = async (forceRefresh = false) => {
     }
 
     try {
-      const snapshot = await getDocs(collection(db, COLLECTION_NAME));
-      const items = [];
-      snapshot.forEach((d) => {
-        items.push({ id: d.id, ...d.data() });
-      });
-      const sorted = sortTags(items);
+      const sorted = await fetchAllTagsFromFirestore();
       cache.all = sorted;
       cache.allAt = Date.now();
       writePersistentCache(`${IDB_PREFIX}all`, sorted);
@@ -114,6 +132,15 @@ export const getTagsByType = async (dataType, forceRefresh = false) => {
     isCacheFresh(cache.byTypeAt[dataType], ttl)
   ) {
     return cache.byType[dataType];
+  }
+
+  // On student pages, derive from CDN-cached content_tags catalog (0 Firestore reads)
+  if (!forceRefresh && !isAdminRoute()) {
+    const allTags = await getAllTags(false);
+    const filtered = sortTags(allTags.filter((t) => t.dataType === dataType));
+    cache.byType[dataType] = filtered;
+    cache.byTypeAt[dataType] = Date.now();
+    return filtered;
   }
 
   const idbKey = `${IDB_PREFIX}type:${dataType}`;

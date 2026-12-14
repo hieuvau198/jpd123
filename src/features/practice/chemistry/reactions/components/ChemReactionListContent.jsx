@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Home, Loader2, Beaker, Filter } from 'lucide-react';
-import { getChemReactionsByTag } from '@/features/practice/chemistry/reactions/services/chemReactionService'; 
+import { getChemReactionCatalogByTag } from '@/features/practice/chemistry/reactions/services/chemReactionService'; 
 import PracticeCard from '@/shared/components/practice/PracticeCard';
 import chemTags from '@/shared/data/chem_tags.json'; 
 
@@ -26,7 +26,7 @@ const ChemReactionListContent = () => {
       }
 
       setLoading(true);
-      const res = await getChemReactionsByTag(selectedTag === 'all' ? null : selectedTag);
+      const res = await getChemReactionCatalogByTag(selectedTag === 'all' ? null : selectedTag);
       setData(res || []);
       setLoading(false);
     };

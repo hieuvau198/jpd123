@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Home, Loader2, Library, Filter } from 'lucide-react';
 
 // Make sure this matches your actual export in otherQuizService.js
-import { getOtherQuizzesByTag } from '@/features/practice/other-quizzes/services/otherQuizService'; 
+import { getOtherQuizCatalogByTag } from '@/features/practice/other-quizzes/services/otherQuizService'; 
 import PracticeCard from '@/shared/components/practice/PracticeCard';
 
 // Import the new tags
@@ -26,8 +26,8 @@ const OtherQuizList = () => {
       }
       
       setLoading(true);
-      // Ensure 'getOtherQuizzesByTag' is correctly exported in your service
-      const res = await getOtherQuizzesByTag(selectedTag);
+      // Ensure 'getOtherQuizCatalogByTag' is correctly exported in your service
+      const res = await getOtherQuizCatalogByTag(selectedTag);
       setData(res);
       setLoading(false);
     };

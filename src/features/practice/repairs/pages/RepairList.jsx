@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Card, Button, Spin, Typography, Row, Col, Tag, Space } from 'antd';
 import { Wrench, ArrowLeft, Filter } from 'lucide-react';
-import { getAllRepairs } from '@/features/practice/repairs/services/repairService';
+import { getRepairCatalog } from '@/features/practice/repairs/services/repairService';
 import availableTags from '@/shared/data/tags.json';
 import RepairModeModal from '@/features/practice/repairs/components/RepairModeModal';
 
@@ -23,7 +23,7 @@ const RepairList = () => {
 
   useEffect(() => {
     const fetchRepairs = async () => {
-      const data = await getAllRepairs();
+      const data = await getRepairCatalog();
       setRepairs(data || []);
       setLoading(false);
     };
@@ -115,7 +115,7 @@ const RepairList = () => {
                   <Card hoverable style={{ height: '100%', borderRadius: 12, borderTop: '4px solid #722ed1' }}>
                     <Title level={4}>{set.title}</Title>
                     <div style={{ marginBottom: 12 }}>
-                      <Tag color="purple">{set.questions?.length || 0} Questions</Tag>
+                      <Tag color="purple">{set.questionCount ?? set.questions?.length ?? 0} Questions</Tag>
                     </div>
                     <div>
                       {set.subject && <Tag color="blue">{set.subject}</Tag>}

@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, Typography, Button, Spin, Empty, Tag } from 'antd';
 import { ArrowLeft, Volume2 } from 'lucide-react';
-import { getAllPhonetics } from '@/features/practice/phonetics/services/phoneticService';
+import { getPhoneticCatalog } from '@/features/practice/phonetics/services/phoneticService';
 
 const { Title, Text } = Typography;
 
@@ -14,7 +14,7 @@ const PhoneticList = () => {
 
   useEffect(() => {
     const fetchSets = async () => {
-      const data = await getAllPhonetics();
+      const data = await getPhoneticCatalog();
       setSets(data);
       setLoading(false);
     };
@@ -39,21 +39,24 @@ const PhoneticList = () => {
         <Empty description="No phonetic sets available." />
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: '20px' }}>
-          {sets.map((set) => (
-            <Card 
-              key={set.id} 
-              hoverable 
-              onClick={() => navigate(`/phonetic/${set.id}`)}
-              style={{ borderRadius: 12, borderTop: '4px solid #fa541c' }}
-            >
-              <Title level={4}>{set.title}</Title>
-              <Text type="secondary" style={{ display: 'block', marginBottom: 10 }}>{set.description}</Text>
-              <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
-                <Tag color="volcano">{set.subject}</Tag>
-                {set.questions && <Tag>{set.questions.length} Questions</Tag>}
-              </div>
-            </Card>
-          ))}
+          {sets.map((set) => {
+            const qCount = set.questionCount ?? set.questions?.length;
+            return (
+              <Card 
+                key={set.id} 
+                hoverable 
+                onClick={() => navigate(`/phonetic/${set.id}`)}
+                style={{ borderRadius: 12, borderTop: '4px solid #fa541c' }}
+              >
+                <Title level={4}>{set.title}</Title>
+                <Text type="secondary" style={{ display: 'block', marginBottom: 10 }}>{set.description}</Text>
+                <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                  <Tag color="volcano">{set.subject}</Tag>
+                  {typeof qCount === 'number' && <Tag>{qCount} Questions</Tag>}
+                </div>
+              </Card>
+            );
+          })}
         </div>
       )}
     </div>

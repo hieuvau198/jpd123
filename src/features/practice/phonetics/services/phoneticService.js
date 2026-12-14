@@ -10,6 +10,7 @@ const service = createCollectionService({
 export const clearPhoneticCache = service.clearCache;
 export const getAllPhonetics = service.getAll;
 export const getPhoneticsByTag = service.getByTag;
+export const getPhoneticCatalog = service.getCatalog;
 export const getPhoneticById = service.getById;
 export const savePhoneticSet = service.save;
 export const updatePhoneticSet = service.update;

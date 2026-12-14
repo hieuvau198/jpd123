@@ -20,6 +20,10 @@ import {
   registerCacheClearer,
   writePersistentCache,
 } from '@/shared/utils/cacheManager';
+import {
+  clearCatalogCache,
+  getCatalog as fetchCollectionCatalog,
+} from '@/shared/services/catalogService';
 
 /**
  * Factory creating a cached Firestore CRUD + tag-filter service for practice collections.
@@ -53,6 +57,7 @@ export const createCollectionService = ({
     cache.byId = {};
     cache.byIdAt = {};
     clearPersistentCacheByPrefix(IDB_PREFIX);
+    clearCatalogCache(collectionName);
   };
 
   registerCacheClearer(clearCache, { scope: 'content' });
@@ -285,9 +290,48 @@ export const createCollectionService = ({
     }
   };
 
+  const getCatalog = async (forceRefresh = false) =>
+    fetchCollectionCatalog(collectionName, {
+      fallbackFetch: (force) => getAll(force),
+      forceRefresh,
+    });
+
+  const getCatalogByTag = async (tag, forceRefresh = false) => {
+    if (allowAllTag && (!tag || tag === 'all')) {
+      return await getCatalog(forceRefresh);
+    }
+    if (!tag) return [];
+
+    const allItems = await getCatalog(forceRefresh);
+    if (Array.isArray(tagsConfig)) {
+      const tagConfig = tagsConfig.find(
+        (t) => normalizeText(t.id) === normalizeText(tag)
+      );
+      const targetValues = new Set(
+        [
+          normalizeText(tag),
+          tagConfig ? normalizeText(tagConfig.name) : null,
+          ...(tagConfig?.values || []).map(normalizeText),
+          ...(tagConfig?.aliases || []).map(normalizeText),
+        ].filter(Boolean)
+      );
+
+      return allItems.filter((item) => {
+        if (!Array.isArray(item.tags)) return false;
+        return item.tags.some((t) => targetValues.has(normalizeText(t)));
+      });
+    }
+
+    return allItems.filter(
+      (item) => Array.isArray(item.tags) && item.tags.includes(tag)
+    );
+  };
+
   return {
     getAll,
     getByTag,
+    getCatalog,
+    getCatalogByTag,
     getById,
     save,
     update,

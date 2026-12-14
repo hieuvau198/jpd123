@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Loader2, Library, Filter, GraduationCap } from 'lucide-react';
-import { getAllQuizzes } from '@/features/practice/quizzes/services/quizService';
+import { getQuizCatalog } from '@/features/practice/quizzes/services/quizService';
 import { getUserHistory } from '@/shared/services/historyService';
 import {
   getTagsByType,
@@ -69,7 +69,7 @@ const QuizList = () => {
 
       setLoading(true);
       try {
-        const allItems = await getAllQuizzes();
+        const allItems = await getQuizCatalog();
         if (cancelled) return;
 
         let filtered = allItems || [];

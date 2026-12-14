@@ -276,6 +276,7 @@ export const importQuizSet = async (rawJson, { overwriteExistingModes = false } 
 
 export const clearQuizCache = service.clearCache;
 export const getAllQuizzes = service.getAll;
+export const getQuizCatalog = service.getCatalog;
 export const getQuizzesByTag = async (tag, forceRefresh = false) => {
   if (!tag || tag === 'all') {
     return await getAllQuizzes(forceRefresh);

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Home, Loader2, Mic, Filter } from 'lucide-react';
 import PracticeCard from '@/shared/components/practice/PracticeCard';
-import { getAllSpeaks } from '@/features/practice/speaking/services/speakService';
+import { getSpeakCatalog } from '@/features/practice/speaking/services/speakService';
 import availableTags from '@/shared/data/tags.json';
 
 const SpeakList = () => {
@@ -13,7 +13,7 @@ const SpeakList = () => {
 
   useEffect(() => {
     const fetch = async () => {
-      const res = await getAllSpeaks();
+      const res = await getSpeakCatalog();
       setData(res);
       setLoading(false);
     };

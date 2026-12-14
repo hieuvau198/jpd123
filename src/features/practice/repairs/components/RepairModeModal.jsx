@@ -22,7 +22,7 @@ const RepairModeModal = ({ isOpen, set, onClose, onSelectMode }) => {
       styles={{ body: { padding: '16px 8px' } }}
     >
       <p className="text-slate-600 mb-4 text-sm">
-        Bộ này có tổng cộng <b>{set?.questions?.length || 0}</b> câu
+        Bộ này có tổng cộng <b>{set?.questionCount ?? set?.questions?.length ?? 0}</b> câu
       </p>
       <div className="flex flex-col gap-3">
         {modes.map((mode) => (

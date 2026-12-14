@@ -1,0 +1,115 @@
+import {
+  clearPersistentCacheByPrefix,
+  dedupeInFlight,
+  isCacheFresh,
+  readPersistentCache,
+  registerCacheClearer,
+  removePersistentCache,
+  writePersistentCache,
+} from '@/shared/utils/cacheManager';
+
+/**
+ * Lightweight catalog client backed by CDN-cached `/api/catalog?type=<collection>`.
+ *
+ * Key invariants:
+ * - Stored under its own `catalog:` namespace (completely separate from `col:` full-doc caches)
+ *   so detail pages calling `get*ById(id)` NEVER receive stripped catalog entries.
+ * - Client caches each catalog for 30 minutes in RAM + IndexedDB; when it refreshes from
+ *   `/api/catalog`, Vercel Edge CDN serves it with 0 Firestore reads (`s-maxage=3600`, SWR 6h).
+ * - If `/api/catalog` is unavailable (e.g. local Vite dev without serverless runtime),
+ *   transparently falls back to the caller-provided Firestore loader.
+ */
+
+export const CATALOG_CLIENT_TTL_MS = 30 * 60 * 1000; // 30 minutes
+const IDB_PREFIX = 'catalog:';
+
+const memoryCache = {};
+const memoryCacheAt = {};
+
+export const clearCatalogCache = (collectionName = null) => {
+  if (collectionName) {
+    delete memoryCache[collectionName];
+    delete memoryCacheAt[collectionName];
+    removePersistentCache(`${IDB_PREFIX}${collectionName}`);
+  } else {
+    Object.keys(memoryCache).forEach((k) => delete memoryCache[k]);
+    Object.keys(memoryCacheAt).forEach((k) => delete memoryCacheAt[k]);
+    clearPersistentCacheByPrefix(IDB_PREFIX);
+  }
+};
+
+registerCacheClearer(() => clearCatalogCache(), { scope: 'content' });
+
+const fetchCatalogFromApi = async (collectionName) => {
+  const res = await fetch(`/api/catalog?type=${encodeURIComponent(collectionName)}`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+  });
+  if (!res.ok) {
+    throw new Error(`catalog API returned HTTP ${res.status}`);
+  }
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error('catalog API returned non-JSON response');
+  }
+  const json = await res.json();
+  if (!json?.ok || !Array.isArray(json.items)) {
+    throw new Error('Invalid catalog payload');
+  }
+  return json.items;
+};
+
+export const getCatalog = async (
+  collectionName,
+  { fallbackFetch = null, forceRefresh = false } = {}
+) => {
+  if (!collectionName) return [];
+
+  if (
+    !forceRefresh &&
+    memoryCache[collectionName] &&
+    isCacheFresh(memoryCacheAt[collectionName], CATALOG_CLIENT_TTL_MS)
+  ) {
+    return memoryCache[collectionName];
+  }
+
+  const idbKey = `${IDB_PREFIX}${collectionName}`;
+
+  return dedupeInFlight(`${idbKey}:${forceRefresh ? 'force' : 'normal'}`, async () => {
+    if (!forceRefresh) {
+      if (
+        memoryCache[collectionName] &&
+        isCacheFresh(memoryCacheAt[collectionName], CATALOG_CLIENT_TTL_MS)
+      ) {
+        return memoryCache[collectionName];
+      }
+      const persisted = await readPersistentCache(idbKey, CATALOG_CLIENT_TTL_MS);
+      if (persisted && Array.isArray(persisted.data)) {
+        memoryCache[collectionName] = persisted.data;
+        memoryCacheAt[collectionName] = persisted.cachedAt;
+        return persisted.data;
+      }
+    }
+
+    try {
+      const items = await fetchCatalogFromApi(collectionName);
+      memoryCache[collectionName] = items;
+      memoryCacheAt[collectionName] = Date.now();
+      writePersistentCache(idbKey, items);
+      return items;
+    } catch (apiErr) {
+      if (typeof fallbackFetch === 'function') {
+        console.warn(
+          `Catalog API unavailable for "${collectionName}", falling back to Firestore:`,
+          apiErr.message
+        );
+        const fallbackItems = (await fallbackFetch(forceRefresh)) || [];
+        memoryCache[collectionName] = fallbackItems;
+        memoryCacheAt[collectionName] = Date.now();
+        return fallbackItems;
+      }
+      console.error(`Failed to load catalog for "${collectionName}":`, apiErr);
+      return [];
+    }
+  });
+};

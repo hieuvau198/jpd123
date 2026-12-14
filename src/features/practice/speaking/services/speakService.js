@@ -8,6 +8,7 @@ const service = createCollectionService({
 
 export const clearSpeakCache = service.clearCache;
 export const getAllSpeaks = service.getAll;
+export const getSpeakCatalog = service.getCatalog;
 export const getSpeakById = service.getById;
 export const saveSpeakSet = service.save;
 export const deleteSpeakSet = service.remove;

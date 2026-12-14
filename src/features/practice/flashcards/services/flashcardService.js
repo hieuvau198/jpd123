@@ -23,6 +23,7 @@ import {
   writePersistentCache,
 } from '@/shared/utils/cacheManager';
 import { itemMatchesDynamicTag } from '@/shared/services/tagService';
+import { clearCatalogCache, getCatalog } from '@/shared/services/catalogService';
 
 const COLLECTION_NAME = 'flashcards';
 const IDB_PREFIX = 'col:flashcards:';
@@ -51,9 +52,16 @@ export const clearFlashcardCache = () => {
   cache.byId = {};
   cache.byIdAt = {};
   clearPersistentCacheByPrefix(IDB_PREFIX);
+  clearCatalogCache(COLLECTION_NAME);
 };
 
 registerCacheClearer(clearFlashcardCache, { scope: 'content' });
+
+export const getFlashcardCatalog = async (forceRefresh = false) =>
+  getCatalog(COLLECTION_NAME, {
+    fallbackFetch: (force) => getAllFlashcards(force),
+    forceRefresh,
+  });
 
 const hydrateFlashcardsIntoMemory = (flashcards, cachedAt) => {
   cache.all = flashcards;

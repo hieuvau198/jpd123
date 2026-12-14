@@ -12,6 +12,7 @@ import {
   writePersistentCache,
 } from '@/shared/utils/cacheManager';
 import { itemMatchesDynamicTag } from '@/shared/services/tagService';
+import { clearCatalogCache, getCatalog } from '@/shared/services/catalogService';
 
 const COLLECTION_NAME = 'exams';
 const IDB_PREFIX = 'col:exams:';
@@ -33,9 +34,16 @@ export const clearExamCache = () => {
   cache.byId = {};
   cache.byIdAt = {};
   clearPersistentCacheByPrefix(IDB_PREFIX);
+  clearCatalogCache(COLLECTION_NAME);
 };
 
 registerCacheClearer(clearExamCache, { scope: 'content' });
+
+export const getExamCatalog = async (forceRefresh = false) =>
+  getCatalog(COLLECTION_NAME, {
+    fallbackFetch: (force) => getAllExams(force),
+    forceRefresh,
+  });
 
 const normalizeText = (text) => String(text || '').trim().toLowerCase();
 
