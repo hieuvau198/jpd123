@@ -44,6 +44,7 @@ export const normalizeAnswer = (
     .replace(/[\u201C\u201D]/g, '"')
     .replace(/\s+/g, ' ')
     .replace(/\s+([.,?!;:])/g, '$1')
+    .replace(/,(?=\S)/g, ', ')
     .trim();
 
   if (!caseSensitive) {
