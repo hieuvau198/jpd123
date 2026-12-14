@@ -4,9 +4,7 @@ import {
   collection,
   getDocs,
   doc,
-  setDoc,
   deleteDoc,
-  getDoc,
   query,
   where,
   addDoc,
@@ -16,12 +14,19 @@ import {
 } from 'firebase/firestore';
 
 import {
-  DEFAULT_CACHE_TTL_MS,
+  CONTENT_CACHE_TTL_MS,
+  DYNAMIC_CACHE_TTL_MS,
+  dedupeInFlight,
+  getEffectiveContentTtl,
   isCacheFresh,
+  readPersistentCache,
   registerCacheClearer,
+  removePersistentCache,
+  writePersistentCache,
 } from '@/shared/utils/cacheManager';
 
 const DEFAULT_SLOTS_COLLECTION = 'default_slots';
+const DEFAULT_SLOTS_IDB_KEY = 'col:default_slots:all';
 const SLOTS_COLLECTION = 'slots';
 const FIRESTORE_BATCH_LIMIT = 450;
 const FIRESTORE_IN_LIMIT = 30;
@@ -36,44 +41,71 @@ const cache = {
   allSlotsAt: 0,
 };
 
-export const clearSlotCache = () => {
-  cache.defaultSlots = null;
-  cache.defaultSlotsAt = 0;
+const clearVolatileSlotCache = () => {
   cache.slotsByStudent = {};
   cache.slotsByStudentAt = {};
   cache.allSlots = null;
   cache.allSlotsAt = 0;
 };
 
-registerCacheClearer(clearSlotCache);
+export const clearSlotCache = () => {
+  cache.defaultSlots = null;
+  cache.defaultSlotsAt = 0;
+  removePersistentCache(DEFAULT_SLOTS_IDB_KEY);
+  clearVolatileSlotCache();
+};
+
+registerCacheClearer(clearVolatileSlotCache, { scope: 'volatile' });
+registerCacheClearer(() => {
+  cache.defaultSlots = null;
+  cache.defaultSlotsAt = 0;
+  removePersistentCache(DEFAULT_SLOTS_IDB_KEY);
+}, { scope: 'content' });
 
 /* =========================================================================
    1. DEFAULT SLOTS (Khung giờ mặc định: dayOfWeek, startTime, endTime)
    ========================================================================= */
 
 export const getAllDefaultSlots = async (forceRefresh = false) => {
+  const ttl = getEffectiveContentTtl(CONTENT_CACHE_TTL_MS);
   if (
     !forceRefresh &&
     cache.defaultSlots &&
-    isCacheFresh(cache.defaultSlotsAt, DEFAULT_CACHE_TTL_MS)
+    isCacheFresh(cache.defaultSlotsAt, ttl)
   ) {
     return cache.defaultSlots;
   }
-  try {
-    const snapshot = await getDocs(collection(db, DEFAULT_SLOTS_COLLECTION));
-    const items = [];
-    snapshot.forEach((d) => {
-      items.push({ id: d.id, ...d.data() });
-    });
-    // Sắp xếp theo giờ bắt đầu trong ngày
-    items.sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
-    cache.defaultSlots = items;
-    cache.defaultSlotsAt = Date.now();
-    return items;
-  } catch (error) {
-    console.error('Lỗi khi lấy default_slots:', error);
-    return [];
-  }
+
+  return dedupeInFlight(`${DEFAULT_SLOTS_IDB_KEY}:${forceRefresh ? 'force' : 'normal'}`, async () => {
+    if (!forceRefresh) {
+      if (cache.defaultSlots && isCacheFresh(cache.defaultSlotsAt, ttl)) {
+        return cache.defaultSlots;
+      }
+      const persisted = await readPersistentCache(DEFAULT_SLOTS_IDB_KEY, CONTENT_CACHE_TTL_MS);
+      if (persisted && Array.isArray(persisted.data)) {
+        cache.defaultSlots = persisted.data;
+        cache.defaultSlotsAt = persisted.cachedAt;
+        return persisted.data;
+      }
+    }
+
+    try {
+      const snapshot = await getDocs(collection(db, DEFAULT_SLOTS_COLLECTION));
+      const items = [];
+      snapshot.forEach((d) => {
+        items.push({ id: d.id, ...d.data() });
+      });
+      // Sắp xếp theo giờ bắt đầu trong ngày
+      items.sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
+      cache.defaultSlots = items;
+      cache.defaultSlotsAt = Date.now();
+      writePersistentCache(DEFAULT_SLOTS_IDB_KEY, items);
+      return items;
+    } catch (error) {
+      console.error('Lỗi khi lấy default_slots:', error);
+      return [];
+    }
+  });
 };
 
 export const saveDefaultSlot = async (data) => {
@@ -145,22 +177,28 @@ export const deleteDefaultSlot = async (id) => {
    ========================================================================= */
 
 export const getAllSlots = async (forceRefresh = false) => {
-  if (!forceRefresh && cache.allSlots && isCacheFresh(cache.allSlotsAt, DEFAULT_CACHE_TTL_MS)) {
+  if (!forceRefresh && cache.allSlots && isCacheFresh(cache.allSlotsAt, DYNAMIC_CACHE_TTL_MS)) {
     return cache.allSlots;
   }
-  try {
-    const snapshot = await getDocs(collection(db, SLOTS_COLLECTION));
-    const items = [];
-    snapshot.forEach((d) => {
-      items.push({ id: d.id, ...d.data() });
-    });
-    cache.allSlots = items;
-    cache.allSlotsAt = Date.now();
-    return items;
-  } catch (error) {
-    console.error('Lỗi khi lấy tất cả slots:', error);
-    return [];
-  }
+
+  return dedupeInFlight(`slots:all:${forceRefresh ? 'force' : 'normal'}`, async () => {
+    if (!forceRefresh && cache.allSlots && isCacheFresh(cache.allSlotsAt, DYNAMIC_CACHE_TTL_MS)) {
+      return cache.allSlots;
+    }
+    try {
+      const snapshot = await getDocs(collection(db, SLOTS_COLLECTION));
+      const items = [];
+      snapshot.forEach((d) => {
+        items.push({ id: d.id, ...d.data() });
+      });
+      cache.allSlots = items;
+      cache.allSlotsAt = Date.now();
+      return items;
+    } catch (error) {
+      console.error('Lỗi khi lấy tất cả slots:', error);
+      return [];
+    }
+  });
 };
 
 export const getSlotsByDateAndDefaultSlotId = async (dateStr, defaultSlotId) => {
@@ -184,29 +222,39 @@ export const getSlotsByStudentId = async (studentId, forceRefresh = false) => {
   if (
     !forceRefresh &&
     cache.slotsByStudent[studentId] &&
-    isCacheFresh(cache.slotsByStudentAt[studentId], DEFAULT_CACHE_TTL_MS)
+    isCacheFresh(cache.slotsByStudentAt[studentId], DYNAMIC_CACHE_TTL_MS)
   ) {
     return cache.slotsByStudent[studentId];
   }
-  try {
-    const q = query(
-      collection(db, SLOTS_COLLECTION),
-      where('studentId', '==', studentId)
-    );
-    const snapshot = await getDocs(q);
-    const items = [];
-    snapshot.forEach((d) => {
-      items.push({ id: d.id, ...d.data() });
-    });
-    // Sắp xếp ngày học tăng dần
-    items.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-    cache.slotsByStudent[studentId] = items;
-    cache.slotsByStudentAt[studentId] = Date.now();
-    return items;
-  } catch (error) {
-    console.error(`Lỗi khi lấy slots của học sinh ${studentId}:`, error);
-    return [];
-  }
+
+  return dedupeInFlight(`slots:student:${studentId}:${forceRefresh ? 'force' : 'normal'}`, async () => {
+    if (
+      !forceRefresh &&
+      cache.slotsByStudent[studentId] &&
+      isCacheFresh(cache.slotsByStudentAt[studentId], DYNAMIC_CACHE_TTL_MS)
+    ) {
+      return cache.slotsByStudent[studentId];
+    }
+    try {
+      const q = query(
+        collection(db, SLOTS_COLLECTION),
+        where('studentId', '==', studentId)
+      );
+      const snapshot = await getDocs(q);
+      const items = [];
+      snapshot.forEach((d) => {
+        items.push({ id: d.id, ...d.data() });
+      });
+      // Sắp xếp ngày học tăng dần
+      items.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+      cache.slotsByStudent[studentId] = items;
+      cache.slotsByStudentAt[studentId] = Date.now();
+      return items;
+    } catch (error) {
+      console.error(`Lỗi khi lấy slots của học sinh ${studentId}:`, error);
+      return [];
+    }
+  });
 };
 
 export const saveStudentSlot = async (data) => {

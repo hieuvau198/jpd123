@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { Card, Typography, List, Avatar, Spin, Button, Tooltip, Tag } from 'antd';
 import { Trophy, ChevronLeft, ChevronRight, Award } from 'lucide-react'; // Removed Flame
-import { getTopUsersByCoins } from '@/shared/services/userService';
+import { getHomeFeed, readCachedHomeFeed } from '@/shared/services/homeFeedService';
 import TitleListModal from '@/shared/components/titles/TitleListModal';
 import titlesData from '@/shared/data/titles.json'; 
 
@@ -25,8 +25,9 @@ const getUserTitle = (level) => {
 };
 
 const HallOfFame = () => {
-  const [leaderboard, setLeaderboard] = useState([]);
-  const [loadingLeaderboard, setLoadingLeaderboard] = useState(true);
+  const initialCached = readCachedHomeFeed();
+  const [leaderboard, setLeaderboard] = useState(() => initialCached?.leaderboard || []);
+  const [loadingLeaderboard, setLoadingLeaderboard] = useState(() => !initialCached);
   const [isTitleModalVisible, setIsTitleModalVisible] = useState(false); 
   
   // Pagination state
@@ -34,14 +35,32 @@ const HallOfFame = () => {
   const itemsPerPage = 5;
 
   useEffect(() => {
+    let active = true;
+    const cached = readCachedHomeFeed();
+    if (cached) {
+      setLeaderboard(cached.leaderboard || []);
+      setLoadingLeaderboard(false);
+      return;
+    }
+
     const fetchLeaderboard = async () => {
       setLoadingLeaderboard(true);
-      const topUsers = await getTopUsersByCoins(15); // Fetch top 15 students
-      setLeaderboard(topUsers);
-      setLoadingLeaderboard(false);
+      try {
+        const feed = await getHomeFeed();
+        if (active) {
+          setLeaderboard(feed?.leaderboard || []);
+        }
+      } catch (err) {
+        console.error('Failed to load Hall of Fame:', err);
+      } finally {
+        if (active) setLoadingLeaderboard(false);
+      }
     };
 
     fetchLeaderboard();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const renderRankBadge = (globalIndex) => {

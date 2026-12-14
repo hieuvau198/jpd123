@@ -1,14 +1,35 @@
 // src/firebase/historyService.js
 import { db } from './firebase-config';
 import { doc, getDoc, setDoc, collection, getDocs } from 'firebase/firestore';
+import {
+  DYNAMIC_CACHE_TTL_MS,
+  dedupeInFlight,
+  isCacheFresh,
+  registerCacheClearer,
+} from '@/shared/utils/cacheManager';
+
+const userHistoryCache = {};
+const userHistoryCacheAt = {};
+
+export const clearHistoryCache = (userId = null) => {
+  if (userId) {
+    delete userHistoryCache[userId];
+    delete userHistoryCacheAt[userId];
+  } else {
+    Object.keys(userHistoryCache).forEach((k) => delete userHistoryCache[k]);
+    Object.keys(userHistoryCacheAt).forEach((k) => delete userHistoryCacheAt[k]);
+  }
+};
+
+registerCacheClearer(() => clearHistoryCache(), { scope: 'volatile' });
 
 // Fetch the history for all users
 export const getAllHistories = async () => {
   try {
     const querySnapshot = await getDocs(collection(db, 'history'));
     const historiesMap = {};
-    querySnapshot.forEach((doc) => {
-      historiesMap[doc.id] = doc.data().practices || {};
+    querySnapshot.forEach((docSnap) => {
+      historiesMap[docSnap.id] = docSnap.data().practices || {};
     });
     return historiesMap;
   } catch (error) {
@@ -17,19 +38,38 @@ export const getAllHistories = async () => {
   }
 };
 
-// Fetch the history for a specific user
-export const getUserHistory = async (userId) => {
-  try {
-    const historyRef = doc(db, 'history', userId);
-    const docSnap = await getDoc(historyRef);
-    if (docSnap.exists()) {
-      return docSnap.data().practices || {};
-    }
-    return {};
-  } catch (error) {
-    console.error("Error getting user history:", error);
-    return {};
+// Fetch the history for a specific user (cached in-memory with 5m TTL + in-flight dedupe)
+export const getUserHistory = async (userId, forceRefresh = false) => {
+  if (!userId) return {};
+  if (
+    !forceRefresh &&
+    userHistoryCache[userId] &&
+    isCacheFresh(userHistoryCacheAt[userId], DYNAMIC_CACHE_TTL_MS)
+  ) {
+    return userHistoryCache[userId];
   }
+
+  return dedupeInFlight(`history:${userId}:${forceRefresh ? 'force' : 'normal'}`, async () => {
+    if (
+      !forceRefresh &&
+      userHistoryCache[userId] &&
+      isCacheFresh(userHistoryCacheAt[userId], DYNAMIC_CACHE_TTL_MS)
+    ) {
+      return userHistoryCache[userId];
+    }
+
+    try {
+      const historyRef = doc(db, 'history', userId);
+      const docSnap = await getDoc(historyRef);
+      const practices = docSnap.exists() ? (docSnap.data().practices || {}) : {};
+      userHistoryCache[userId] = practices;
+      userHistoryCacheAt[userId] = Date.now();
+      return practices;
+    } catch (error) {
+      console.error("Error getting user history:", error);
+      return {};
+    }
+  });
 };
 
 // Update or add a practice to the user's history
@@ -68,6 +108,10 @@ export const updateUserHistory = async (userId, practiceData) => {
 
     // Save back to firestore using merge to avoid overwriting other potential fields
     await setDoc(historyRef, { practices }, { merge: true });
+
+    // Keep local cache immediately up to date without an extra read
+    userHistoryCache[userId] = { ...practices };
+    userHistoryCacheAt[userId] = Date.now();
     
     return { newlyEarnedCoins, totalCoins: newTotalCoins };
   } catch (error) {

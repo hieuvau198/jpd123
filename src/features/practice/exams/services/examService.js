@@ -2,13 +2,19 @@
 import { db } from '@/shared/services/firebase-config';
 import { collection, getDocs, doc, setDoc, deleteDoc, getDoc } from 'firebase/firestore';
 import {
-  DEFAULT_CACHE_TTL_MS,
+  CONTENT_CACHE_TTL_MS,
+  clearPersistentCacheByPrefix,
+  dedupeInFlight,
+  getEffectiveContentTtl,
   isCacheFresh,
+  readPersistentCache,
   registerCacheClearer,
+  writePersistentCache,
 } from '@/shared/utils/cacheManager';
 import { itemMatchesDynamicTag } from '@/shared/services/tagService';
 
 const COLLECTION_NAME = 'exams';
+const IDB_PREFIX = 'col:exams:';
 
 const cache = {
   all: null,
@@ -26,51 +32,76 @@ export const clearExamCache = () => {
   cache.byTagAt = {};
   cache.byId = {};
   cache.byIdAt = {};
+  clearPersistentCacheByPrefix(IDB_PREFIX);
 };
 
-registerCacheClearer(clearExamCache);
+registerCacheClearer(clearExamCache, { scope: 'content' });
 
 const normalizeText = (text) => String(text || '').trim().toLowerCase();
 
+const hydrateExamsIntoMemory = (exams, cachedAt) => {
+  cache.all = exams;
+  cache.allAt = cachedAt;
+  exams.forEach((data) => {
+    if (data?.id) {
+      cache.byId[data.id] = data;
+      cache.byIdAt[data.id] = cachedAt;
+    }
+  });
+};
+
 export const getAllExams = async (forceRefresh = false) => {
-  if (!forceRefresh && cache.all && isCacheFresh(cache.allAt, DEFAULT_CACHE_TTL_MS)) {
+  const ttl = getEffectiveContentTtl(CONTENT_CACHE_TTL_MS);
+  if (!forceRefresh && cache.all && isCacheFresh(cache.allAt, ttl)) {
     return cache.all;
   }
-  try {
-    const querySnapshot = await getDocs(collection(db, COLLECTION_NAME));
-    const exams = [];
-    const backfillPromises = [];
-    const nowIso = new Date().toISOString();
-    const now = Date.now();
 
-    querySnapshot.forEach((d) => {
-      const rawData = d.data();
-      let createdAt = rawData.createdAt || rawData.created_at;
-      if (!createdAt) {
-        createdAt = rawData.updatedAt || nowIso;
-        backfillPromises.push(
-          setDoc(doc(db, COLLECTION_NAME, d.id), { createdAt }, { merge: true }).catch((err) => {
-            console.error(`Failed to backfill createdAt for exam ${d.id}:`, err);
-          })
-        );
+  return dedupeInFlight(`${IDB_PREFIX}all:${forceRefresh ? 'force' : 'normal'}`, async () => {
+    if (!forceRefresh) {
+      if (cache.all && isCacheFresh(cache.allAt, ttl)) {
+        return cache.all;
       }
-      const data = { ...rawData, id: d.id, type: 'exam', createdAt };
-      exams.push(data);
-      cache.byId[d.id] = data;
-      cache.byIdAt[d.id] = now;
-    });
-
-    if (backfillPromises.length > 0) {
-      await Promise.all(backfillPromises);
+      const persisted = await readPersistentCache(`${IDB_PREFIX}all`, CONTENT_CACHE_TTL_MS);
+      if (persisted && Array.isArray(persisted.data)) {
+        hydrateExamsIntoMemory(persisted.data, persisted.cachedAt);
+        return persisted.data;
+      }
     }
 
-    cache.all = exams;
-    cache.allAt = now;
-    return exams;
-  } catch (error) {
-    console.error('Error fetching exams:', error);
-    return [];
-  }
+    try {
+      const querySnapshot = await getDocs(collection(db, COLLECTION_NAME));
+      const exams = [];
+      const backfillPromises = [];
+      const nowIso = new Date().toISOString();
+      const now = Date.now();
+
+      querySnapshot.forEach((d) => {
+        const rawData = d.data();
+        let createdAt = rawData.createdAt || rawData.created_at;
+        if (!createdAt) {
+          createdAt = rawData.updatedAt || nowIso;
+          backfillPromises.push(
+            setDoc(doc(db, COLLECTION_NAME, d.id), { createdAt }, { merge: true }).catch((err) => {
+              console.error(`Failed to backfill createdAt for exam ${d.id}:`, err);
+            })
+          );
+        }
+        const data = { ...rawData, id: d.id, type: 'exam', createdAt };
+        exams.push(data);
+      });
+
+      if (backfillPromises.length > 0) {
+        await Promise.all(backfillPromises);
+      }
+
+      hydrateExamsIntoMemory(exams, now);
+      writePersistentCache(`${IDB_PREFIX}all`, exams);
+      return exams;
+    } catch (error) {
+      console.error('Error fetching exams:', error);
+      return [];
+    }
+  });
 };
 
 export const getExamsByTag = async (tagOrId, forceRefresh = false) => {
@@ -82,10 +113,11 @@ export const getExamsByTag = async (tagOrId, forceRefresh = false) => {
       ? normalizeText(tagOrId)
       : normalizeText(tagOrId.id || tagOrId.tagKey || tagOrId.name);
 
+  const ttl = getEffectiveContentTtl(CONTENT_CACHE_TTL_MS);
   if (
     !forceRefresh &&
     cache.byTag[cacheKey] &&
-    isCacheFresh(cache.byTagAt[cacheKey], DEFAULT_CACHE_TTL_MS)
+    isCacheFresh(cache.byTagAt[cacheKey], ttl)
   ) {
     return cache.byTag[cacheKey];
   }
@@ -104,27 +136,50 @@ export const getExamsByTag = async (tagOrId, forceRefresh = false) => {
 };
 
 export const getExamById = async (id, forceRefresh = false) => {
+  const ttl = getEffectiveContentTtl(CONTENT_CACHE_TTL_MS);
   if (
     !forceRefresh &&
     cache.byId[id] &&
-    isCacheFresh(cache.byIdAt[id], DEFAULT_CACHE_TTL_MS)
+    isCacheFresh(cache.byIdAt[id], ttl)
   ) {
     return cache.byId[id];
   }
-  try {
-    const docRef = doc(db, COLLECTION_NAME, id);
-    const docSnap = await getDoc(docRef);
-    if (docSnap.exists()) {
-      const data = { ...docSnap.data(), id: docSnap.id, type: 'exam' };
-      cache.byId[id] = data;
-      cache.byIdAt[id] = Date.now();
-      return data;
+
+  const idbKey = `${IDB_PREFIX}id:${id}`;
+  return dedupeInFlight(`${idbKey}:${forceRefresh ? 'force' : 'normal'}`, async () => {
+    if (!forceRefresh) {
+      if (cache.byId[id] && isCacheFresh(cache.byIdAt[id], ttl)) {
+        return cache.byId[id];
+      }
+      const persistedItem = await readPersistentCache(idbKey, CONTENT_CACHE_TTL_MS);
+      if (persistedItem?.data) {
+        cache.byId[id] = persistedItem.data;
+        cache.byIdAt[id] = persistedItem.cachedAt;
+        return persistedItem.data;
+      }
+      const persistedAll = await readPersistentCache(`${IDB_PREFIX}all`, CONTENT_CACHE_TTL_MS);
+      if (persistedAll && Array.isArray(persistedAll.data)) {
+        hydrateExamsIntoMemory(persistedAll.data, persistedAll.cachedAt);
+        if (cache.byId[id]) return cache.byId[id];
+      }
     }
-    return null;
-  } catch (error) {
-    console.error('Error getting exam:', error);
-    return null;
-  }
+
+    try {
+      const docRef = doc(db, COLLECTION_NAME, id);
+      const docSnap = await getDoc(docRef);
+      if (docSnap.exists()) {
+        const data = { ...docSnap.data(), id: docSnap.id, type: 'exam' };
+        cache.byId[id] = data;
+        cache.byIdAt[id] = Date.now();
+        writePersistentCache(idbKey, data);
+        return data;
+      }
+      return null;
+    } catch (error) {
+      console.error('Error getting exam:', error);
+      return null;
+    }
+  });
 };
 
 export const saveExamSet = async (data, { overwrite = false } = {}) => {

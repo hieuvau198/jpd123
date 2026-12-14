@@ -3,8 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, Typography, Spin, Button, Empty, Tooltip } from 'antd';
 import { History, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
-import { getAllHistories } from '@/shared/services/historyService';
-import { getAllUsers } from '@/shared/services/userService';
+import { getHomeFeed, readCachedHomeFeed } from '@/shared/services/homeFeedService';
 import { getRatingInfo } from '@/features/practice/flashcards/components/wordConstants';
 import { getPracticeRoute } from '@/shared/utils/practiceRouteUtils';
 
@@ -33,62 +32,43 @@ const formatStudentName = (fullName) => {
 
 const RecentPracticeRecords = () => {
   const navigate = useNavigate();
-  const [records, setRecords] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const PAGE_SIZE = 10;
+  const MAX_PAGES = 10;
+
+  const initialCached = readCachedHomeFeed();
+  const [records, setRecords] = useState(
+    () => (initialCached?.recentRecords || []).slice(0, PAGE_SIZE * MAX_PAGES)
+  );
+  const [loading, setLoading] = useState(() => !initialCached);
   const [currentPage, setCurrentPage] = useState(1);
 
-  const PAGE_SIZE = 10;
-  const MAX_PAGES = 10; // Tối đa 4 trang
-
   useEffect(() => {
+    let active = true;
+    const cached = readCachedHomeFeed();
+    if (cached) {
+      setRecords((cached.recentRecords || []).slice(0, PAGE_SIZE * MAX_PAGES));
+      setLoading(false);
+      return;
+    }
+
     const fetchData = async () => {
       setLoading(true);
       try {
-        const [historiesMap, usersList] = await Promise.all([
-          getAllHistories(),
-          getAllUsers(),
-        ]);
-
-        const userMap = {};
-        (usersList || []).forEach((u) => {
-          const displayName = u.name || u.username;
-          if (u.id) userMap[u.id] = displayName;
-          if (u.username) userMap[u.username] = displayName;
-        });
-
-        const allRecords = [];
-        Object.entries(historiesMap || {}).forEach(([userId, practices]) => {
-          const studentName = userMap[userId] || userId || 'Học sinh';
-
-          Object.values(practices || {}).forEach((item) => {
-            if (item && item.lastAccessed) {
-              allRecords.push({
-                key: `${userId}-${item.id}-${item.lastAccessed}`,
-                userId,
-                practiceId: item.id,
-                practiceType: item.type,
-                studentName,
-                practiceName: item.name || item.id || 'Bài luyện tập',
-                score: typeof item.completion === 'number' ? item.completion : 0,
-                lastAccessed: item.lastAccessed,
-              });
-            }
-          });
-        });
-
-        // Sắp xếp bài mới làm nhất lên đầu và lấy tối đa 40 record (4 trang)
-        allRecords.sort(
-          (a, b) => new Date(b.lastAccessed) - new Date(a.lastAccessed)
-        );
-        setRecords(allRecords.slice(0, PAGE_SIZE * MAX_PAGES));
+        const feed = await getHomeFeed();
+        if (active) {
+          setRecords((feed?.recentRecords || []).slice(0, PAGE_SIZE * MAX_PAGES));
+        }
       } catch (err) {
         console.error('Lỗi khi tải lịch sử làm bài gần đây:', err);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
     fetchData();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const totalPages = Math.min(

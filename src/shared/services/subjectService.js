@@ -10,18 +10,63 @@ import {
   serverTimestamp,
 } from 'firebase/firestore';
 
-const SUBJECTS_COLLECTION = 'subjects';
+import {
+  CONTENT_CACHE_TTL_MS,
+  dedupeInFlight,
+  getEffectiveContentTtl,
+  isCacheFresh,
+  readPersistentCache,
+  registerCacheClearer,
+  removePersistentCache,
+  writePersistentCache,
+} from '@/shared/utils/cacheManager';
 
-export const getAllSubjects = async () => {
-  try {
-    const snapshot = await getDocs(collection(db, SUBJECTS_COLLECTION));
-    const items = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-    items.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'vi', { sensitivity: 'base' }));
-    return items;
-  } catch (error) {
-    console.error('Lỗi khi lấy danh sách môn học:', error);
-    return [];
+const SUBJECTS_COLLECTION = 'subjects';
+const IDB_KEY = 'col:subjects:all';
+
+let subjectsCache = null;
+let subjectsCacheAt = 0;
+
+export const clearSubjectCache = () => {
+  subjectsCache = null;
+  subjectsCacheAt = 0;
+  removePersistentCache(IDB_KEY);
+};
+
+registerCacheClearer(clearSubjectCache, { scope: 'content' });
+
+export const getAllSubjects = async (forceRefresh = false) => {
+  const ttl = getEffectiveContentTtl(CONTENT_CACHE_TTL_MS);
+  if (!forceRefresh && subjectsCache && isCacheFresh(subjectsCacheAt, ttl)) {
+    return subjectsCache;
   }
+
+  return dedupeInFlight(`${IDB_KEY}:${forceRefresh ? 'force' : 'normal'}`, async () => {
+    if (!forceRefresh) {
+      if (subjectsCache && isCacheFresh(subjectsCacheAt, ttl)) {
+        return subjectsCache;
+      }
+      const persisted = await readPersistentCache(IDB_KEY, CONTENT_CACHE_TTL_MS);
+      if (persisted && Array.isArray(persisted.data)) {
+        subjectsCache = persisted.data;
+        subjectsCacheAt = persisted.cachedAt;
+        return persisted.data;
+      }
+    }
+
+    try {
+      const snapshot = await getDocs(collection(db, SUBJECTS_COLLECTION));
+      const items = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+      items.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'vi', { sensitivity: 'base' }));
+      subjectsCache = items;
+      subjectsCacheAt = Date.now();
+      writePersistentCache(IDB_KEY, items);
+      return items;
+    } catch (error) {
+      console.error('Lỗi khi lấy danh sách môn học:', error);
+      return [];
+    }
+  });
 };
 
 export const saveSubject = async (data) => {
@@ -34,10 +79,12 @@ export const saveSubject = async (data) => {
 
     if (data.id) {
       await updateDoc(doc(db, SUBJECTS_COLLECTION, data.id), payload);
+      clearSubjectCache();
       return { success: true, id: data.id };
     } else {
       payload.createdAt = serverTimestamp();
       const docRef = await addDoc(collection(db, SUBJECTS_COLLECTION), payload);
+      clearSubjectCache();
       return { success: true, id: docRef.id };
     }
   } catch (error) {
@@ -49,6 +96,7 @@ export const saveSubject = async (data) => {
 export const deleteSubject = async (id) => {
   try {
     await deleteDoc(doc(db, SUBJECTS_COLLECTION, id));
+    clearSubjectCache();
     return { success: true };
   } catch (error) {
     console.error('Lỗi khi xóa môn học:', error);

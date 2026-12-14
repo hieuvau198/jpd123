@@ -2,10 +2,18 @@
 import { db } from './firebase-config';
 import { 
   collection, getDocs, getDoc, doc, addDoc, updateDoc, deleteDoc, 
-  serverTimestamp, query, where, orderBy, limit, setDoc, 
-  writeBatch, arrayUnion, arrayRemove 
+  serverTimestamp, query, where, orderBy, limit,
+  writeBatch, arrayUnion, arrayRemove, getCountFromServer
 } from 'firebase/firestore'; 
 import titlesData from '@/shared/data/titles.json';
+import {
+  CONTENT_CACHE_TTL_MS,
+  DYNAMIC_CACHE_TTL_MS,
+  dedupeInFlight,
+  getEffectiveContentTtl,
+  isCacheFresh,
+  registerCacheClearer,
+} from '@/shared/utils/cacheManager';
 import { clearSlotCache } from './slotService';
 import { clearMissionCache } from './missionService';
 
@@ -17,6 +25,31 @@ const MISSIONS_COLLECTION = 'missions';
 const SLOTS_COLLECTION = 'slots';
 const FIRESTORE_BATCH_LIMIT = 450;
 const FIRESTORE_IN_LIMIT = 30;
+
+const userCache = {
+  teachers: null,
+  teachersAt: 0,
+  admins: null,
+  adminsAt: 0,
+  rankByKey: {},
+  rankByKeyAt: {},
+};
+
+export const clearUserCache = () => {
+  userCache.teachers = null;
+  userCache.teachersAt = 0;
+  userCache.admins = null;
+  userCache.adminsAt = 0;
+  userCache.rankByKey = {};
+  userCache.rankByKeyAt = {};
+};
+
+registerCacheClearer(() => {
+  userCache.rankByKey = {};
+  userCache.rankByKeyAt = {};
+}, { scope: 'volatile' });
+
+registerCacheClearer(clearUserCache, { scope: 'content' });
 
 export const getAllGroups = async () => {
   try {
@@ -42,23 +75,115 @@ export const getAllUsers = async () => {
   }
 };
 
-export const getAllTeachers = async () => {
-  try {
-    const q = query(collection(db, COLLECTION_NAME), where('role', '==', 'Teacher'));
-    const querySnapshot = await getDocs(q);
-    const teachers = querySnapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-    teachers.sort((a, b) =>
-      String(a.name || a.username || '').localeCompare(
-        String(b.name || b.username || ''),
-        'vi',
-        { sensitivity: 'base' }
-      )
-    );
-    return teachers;
-  } catch (error) {
-    console.error("Error fetching teachers:", error);
-    return [];
+export const getAllTeachers = async (forceRefresh = false) => {
+  const ttl = getEffectiveContentTtl(CONTENT_CACHE_TTL_MS);
+  if (!forceRefresh && userCache.teachers && isCacheFresh(userCache.teachersAt, ttl)) {
+    return userCache.teachers;
   }
+
+  return dedupeInFlight(`users:teachers:${forceRefresh ? 'force' : 'normal'}`, async () => {
+    if (!forceRefresh && userCache.teachers && isCacheFresh(userCache.teachersAt, ttl)) {
+      return userCache.teachers;
+    }
+    try {
+      const q = query(collection(db, COLLECTION_NAME), where('role', '==', 'Teacher'));
+      const querySnapshot = await getDocs(q);
+      const teachers = querySnapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+      teachers.sort((a, b) =>
+        String(a.name || a.username || '').localeCompare(
+          String(b.name || b.username || ''),
+          'vi',
+          { sensitivity: 'base' }
+        )
+      );
+      userCache.teachers = teachers;
+      userCache.teachersAt = Date.now();
+      return teachers;
+    } catch (error) {
+      console.error("Error fetching teachers:", error);
+      return [];
+    }
+  });
+};
+
+const getAdminUsers = async () => {
+  const ttl = getEffectiveContentTtl(CONTENT_CACHE_TTL_MS);
+  if (userCache.admins && isCacheFresh(userCache.adminsAt, ttl)) {
+    return userCache.admins;
+  }
+  return dedupeInFlight('users:admins', async () => {
+    if (userCache.admins && isCacheFresh(userCache.adminsAt, ttl)) {
+      return userCache.admins;
+    }
+    const q = query(collection(db, COLLECTION_NAME), where('role', '==', 'Admin'));
+    const snap = await getDocs(q);
+    const admins = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    userCache.admins = admins;
+    userCache.adminsAt = Date.now();
+    return admins;
+  });
+};
+
+/**
+ * Computes a student's coin rank without downloading the entire users collection.
+ * Uses Firestore server-side count aggregations (2 aggregation reads + cached admin list).
+ */
+export const getUserRankByCoins = async (user, forceRefresh = false) => {
+  if (!user?.id && !user?.username) {
+    return { rank: null, totalStudents: 0 };
+  }
+
+  const coins = Number(user.personal_coins) || 0;
+  const userId = user.id || user.username;
+  const cacheKey = `${userId}:${coins}:${user.role || ''}`;
+
+  if (
+    !forceRefresh &&
+    userCache.rankByKey[cacheKey] &&
+    isCacheFresh(userCache.rankByKeyAt[cacheKey], DYNAMIC_CACHE_TTL_MS)
+  ) {
+    return userCache.rankByKey[cacheKey];
+  }
+
+  return dedupeInFlight(`users:rank:${cacheKey}`, async () => {
+    if (
+      !forceRefresh &&
+      userCache.rankByKey[cacheKey] &&
+      isCacheFresh(userCache.rankByKeyAt[cacheKey], DYNAMIC_CACHE_TTL_MS)
+    ) {
+      return userCache.rankByKey[cacheKey];
+    }
+
+    try {
+      const [totalCountSnap, higherCountSnap, admins] = await Promise.all([
+        getCountFromServer(collection(db, COLLECTION_NAME)),
+        getCountFromServer(
+          query(collection(db, COLLECTION_NAME), where('personal_coins', '>', coins))
+        ),
+        getAdminUsers(),
+      ]);
+
+      const totalUsers = totalCountSnap.data().count || 0;
+      const totalStudents = Math.max(0, totalUsers - admins.length);
+
+      let rank = null;
+      if (user.role !== 'Admin') {
+        const adminsAbove = admins.filter(
+          (a) => (Number(a.personal_coins) || 0) > coins
+        ).length;
+        const studentsAbove = Math.max(0, (higherCountSnap.data().count || 0) - adminsAbove);
+        rank = studentsAbove + 1;
+      }
+
+      const result = { rank, totalStudents };
+      userCache.rankByKey[cacheKey] = result;
+      userCache.rankByKeyAt[cacheKey] = Date.now();
+      return result;
+    } catch (error) {
+      console.error('Error computing user rank with count aggregation:', error);
+      return { rank: null, totalStudents: 0 };
+    }
+  });
 };
 
 export const getUserById = async (userId) => {
@@ -187,6 +312,7 @@ export const createUser = async (userData) => {
     }
 
     await batch.commit();
+    clearUserCache();
     return { success: true, id: userId, username: finalUsername, password: finalPassword };
   } catch (error) {
     console.error("Error creating user:", error);
@@ -255,6 +381,7 @@ export const updateUser = async (id, userData) => {
     }
 
     await batch.commit();
+    clearUserCache();
     return { success: true };
   } catch (error) {
     console.error("Error updating user:", error);
@@ -341,6 +468,7 @@ export const deleteUsers = async (ids) => {
 
     uniqueIds.forEach((id) => clearMissionCache(id));
     clearSlotCache();
+    clearUserCache();
 
     return { success: true, deletedCount: uniqueIds.length };
   } catch (error) {
@@ -355,26 +483,79 @@ export const deleteUser = async (id) => {
 
 export const loginUser = async (username, password, role) => {
   try {
-    const q = query(
-      collection(db, COLLECTION_NAME), 
-      where("role", "==", role)
+    const trimmedUsername = String(username || '').trim();
+    const lowerInputUsername = trimmedUsername.toLowerCase();
+    if (!trimmedUsername) {
+      return { success: false, message: "Invalid credentials or role" };
+    }
+
+    const candidates = [];
+    const seenIds = new Set();
+    const collectDocs = (docs) => {
+      docs.forEach((d) => {
+        if (d && d.exists && d.exists() && !seenIds.has(d.id)) {
+          seenIds.add(d.id);
+          candidates.push({ id: d.id, ...d.data() });
+        }
+      });
+    };
+
+    // 1. Direct exact-match query on username (1 read for almost all logins)
+    const exactSnap = await getDocs(
+      query(collection(db, COLLECTION_NAME), where("username", "==", trimmedUsername), limit(5))
     );
-    const querySnapshot = await getDocs(q);
-    const lowerInputUsername = username.toLowerCase().trim();
-    
-    const userDoc = querySnapshot.docs.find((doc) => {
-      const data = doc.data();
+    collectDocs(exactSnap.docs);
+
+    // 2. Lowercase username query if input contained uppercase letters
+    if (candidates.length === 0 && lowerInputUsername !== trimmedUsername) {
+      const lowerSnap = await getDocs(
+        query(collection(db, COLLECTION_NAME), where("username", "==", lowerInputUsername), limit(5))
+      );
+      collectDocs(lowerSnap.docs);
+    }
+
+    // 3. Direct doc ID lookup as fallback (1 read)
+    if (candidates.length === 0) {
+      const directSnap = await getDoc(doc(db, COLLECTION_NAME, lowerInputUsername));
+      if (directSnap.exists()) {
+        collectDocs([directSnap]);
+      }
+    }
+
+    const matchedCandidate = candidates.find(
+      (u) =>
+        u.role === role &&
+        u.username?.toLowerCase() === lowerInputUsername &&
+        u.password === password
+    );
+    if (matchedCandidate) {
+      return { success: true, user: matchedCandidate };
+    }
+
+    // If we already found a user with this username + role, password was wrong — avoid full role scan
+    const usernameMatchedInRole = candidates.some(
+      (u) => u.role === role && u.username?.toLowerCase() === lowerInputUsername
+    );
+    if (usernameMatchedInRole) {
+      return { success: false, message: "Invalid credentials or role" };
+    }
+
+    // 4. Last-resort fallback for legacy mixed-case usernames stored in DB
+    const fallbackSnap = await getDocs(
+      query(collection(db, COLLECTION_NAME), where("role", "==", role))
+    );
+    const fallbackDoc = fallbackSnap.docs.find((d) => {
+      const data = d.data();
       return (
-        data.username?.toLowerCase() === lowerInputUsername && 
+        data.username?.toLowerCase() === lowerInputUsername &&
         data.password === password
       );
     });
 
-    if (userDoc) {
-      return { success: true, user: { id: userDoc.id, ...userDoc.data() } };
-    } else {
-      return { success: false, message: "Invalid credentials or role" };
+    if (fallbackDoc) {
+      return { success: true, user: { id: fallbackDoc.id, ...fallbackDoc.data() } };
     }
+    return { success: false, message: "Invalid credentials or role" };
   } catch (error) {
     console.error("Login error:", error);
     throw error;

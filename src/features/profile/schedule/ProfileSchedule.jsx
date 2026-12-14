@@ -10,7 +10,7 @@ import {
 } from '@/shared/services/slotService';
 import { getAllClasses } from '@/shared/services/classService';
 import { getAllSubjects } from '@/shared/services/subjectService';
-import { getAllUsers } from '@/shared/services/userService';
+import { getAllTeachers } from '@/shared/services/userService';
 import {
   getSlotRequestsByStudent,
   createSlotRequest,
@@ -29,8 +29,10 @@ const ProfileSchedule = ({ user }) => {
   const [defaultSlots, setDefaultSlots] = useState([]);
   const [classes, setClasses] = useState([]);
   const [subjects, setSubjects] = useState([]);
-  const [users, setUsers] = useState([]);
+  const [teachers, setTeachers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [centerLoading, setCenterLoading] = useState(false);
+  const [centerLoaded, setCenterLoaded] = useState(false);
   const [requestActionKey, setRequestActionKey] = useState(null);
   const [selectedWeekDate, setSelectedWeekDate] = useState(() => dayjs());
 
@@ -49,10 +51,11 @@ const ProfileSchedule = ({ user }) => {
 
   const currentStudentId = user?.id || user?.username;
 
+  // 1. Chỉ tải dữ liệu cần thiết cho tab "Lịch học của tôi" khi mới mở trang
   useEffect(() => {
     let active = true;
 
-    const fetchSchedule = async () => {
+    const fetchMySchedule = async () => {
       if (!currentStudentId) {
         setLoading(false);
         return;
@@ -60,32 +63,16 @@ const ProfileSchedule = ({ user }) => {
 
       setLoading(true);
       try {
-        const [
-          studentSlots,
-          defaultSlotsList,
-          classesList,
-          allSlotsList,
-          subjectsList,
-          usersList,
-          requestsList,
-        ] = await Promise.all([
-          getSlotsByStudentId(currentStudentId, true),
+        const [studentSlots, defaultSlotsList, classesList] = await Promise.all([
+          getSlotsByStudentId(currentStudentId),
           getAllDefaultSlots(),
           getAllClasses(),
-          getAllSlots(),
-          getAllSubjects(),
-          getAllUsers(),
-          getSlotRequestsByStudent(currentStudentId),
         ]);
 
         if (!active) return;
 
         setDefaultSlots(defaultSlotsList || []);
         setClasses(classesList || []);
-        setAllSlots(allSlotsList || []);
-        setSubjects(subjectsList || []);
-        setUsers(usersList || []);
-        setMyRequests(requestsList || []);
 
         const dsMap = Object.fromEntries((defaultSlotsList || []).map((s) => [s.id, s]));
         const clsMap = Object.fromEntries((classesList || []).map((c) => [c.id, c]));
@@ -110,11 +97,47 @@ const ProfileSchedule = ({ user }) => {
       }
     };
 
-    fetchSchedule();
+    setCenterLoaded(false);
+    fetchMySchedule();
     return () => {
       active = false;
     };
   }, [currentStudentId]);
+
+  // 2. Lazy-load dữ liệu cho tab "Lịch học trung tâm" khi người dùng bấm vào
+  useEffect(() => {
+    if (activeTab !== 'center' || centerLoaded || !currentStudentId) return;
+    let active = true;
+
+    const fetchCenterSchedule = async () => {
+      setCenterLoading(true);
+      try {
+        const [allSlotsList, subjectsList, teachersList, requestsList] = await Promise.all([
+          getAllSlots(),
+          getAllSubjects(),
+          getAllTeachers(),
+          getSlotRequestsByStudent(currentStudentId),
+        ]);
+
+        if (!active) return;
+
+        setAllSlots(allSlotsList || []);
+        setSubjects(subjectsList || []);
+        setTeachers(teachersList || []);
+        setMyRequests(requestsList || []);
+        setCenterLoaded(true);
+      } catch (err) {
+        console.error('Lỗi khi tải lịch học trung tâm:', err);
+      } finally {
+        if (active) setCenterLoading(false);
+      }
+    };
+
+    fetchCenterSchedule();
+    return () => {
+      active = false;
+    };
+  }, [activeTab, centerLoaded, currentStudentId]);
 
   const defaultSlotsMap = useMemo(
     () => Object.fromEntries(defaultSlots.map((ds) => [ds.id, ds])),
@@ -130,14 +153,12 @@ const ProfileSchedule = ({ user }) => {
   );
   const usersMap = useMemo(() => {
     const map = {};
-    users.forEach((u) => {
+    teachers.forEach((u) => {
       if (u.id) map[u.id] = u;
       if (u.username && !map[u.username]) map[u.username] = u;
     });
     return map;
-  }, [users]);
-
-  const teachers = useMemo(() => users.filter((u) => u.role === 'Teacher'), [users]);
+  }, [teachers]);
 
   const myEnrolledClasses = useMemo(
     () =>
@@ -428,7 +449,7 @@ const ProfileSchedule = ({ user }) => {
           onChangeSubject={setFilterSubjectId}
           filterTeacherId={filterTeacherId}
           onChangeTeacher={setFilterTeacherId}
-          loading={loading}
+          loading={loading || centerLoading}
           selectedPublicDay={selectedPublicDay}
           todayStr={todayStr}
           currentStudentId={currentStudentId}

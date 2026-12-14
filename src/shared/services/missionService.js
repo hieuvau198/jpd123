@@ -1,7 +1,8 @@
 import { db } from './firebase-config';
 import { collection, getDocs, doc, addDoc, updateDoc, deleteDoc, query, where, serverTimestamp } from 'firebase/firestore';
 import {
-  DEFAULT_CACHE_TTL_MS,
+  DYNAMIC_CACHE_TTL_MS,
+  dedupeInFlight,
   isCacheFresh,
   registerCacheClearer,
 } from '@/shared/utils/cacheManager';
@@ -22,37 +23,47 @@ export const clearMissionCache = (userId = null) => {
   }
 };
 
-registerCacheClearer(() => clearMissionCache());
+registerCacheClearer(() => clearMissionCache(), { scope: 'volatile' });
 
 export const getUserMissions = async (userId, forceRefresh = false) => {
   // 1. Return cached result if available, fresh, and we aren't forcing a refresh
   if (
     !forceRefresh &&
     missionCache[userId] &&
-    isCacheFresh(missionCacheAt[userId], DEFAULT_CACHE_TTL_MS)
+    isCacheFresh(missionCacheAt[userId], DYNAMIC_CACHE_TTL_MS)
   ) {
     return missionCache[userId];
   }
 
-  try {
-    const q = query(collection(db, COLLECTION_NAME), where("userId", "==", userId));
-    const querySnapshot = await getDocs(q);
-    const missions = [];
-    querySnapshot.forEach((doc) => {
-      missions.push({ id: doc.id, ...doc.data() });
-    });
-    
-    const sortedMissions = missions.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
-    
-    // 2. Save fetched data to cache
-    missionCache[userId] = sortedMissions;
-    missionCacheAt[userId] = Date.now();
-    
-    return sortedMissions;
-  } catch (error) {
-    console.error("Error fetching missions:", error);
-    return [];
-  }
+  return dedupeInFlight(`missions:${userId}:${forceRefresh ? 'force' : 'normal'}`, async () => {
+    if (
+      !forceRefresh &&
+      missionCache[userId] &&
+      isCacheFresh(missionCacheAt[userId], DYNAMIC_CACHE_TTL_MS)
+    ) {
+      return missionCache[userId];
+    }
+
+    try {
+      const q = query(collection(db, COLLECTION_NAME), where("userId", "==", userId));
+      const querySnapshot = await getDocs(q);
+      const missions = [];
+      querySnapshot.forEach((docSnap) => {
+        missions.push({ id: docSnap.id, ...docSnap.data() });
+      });
+      
+      const sortedMissions = missions.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      
+      // 2. Save fetched data to cache
+      missionCache[userId] = sortedMissions;
+      missionCacheAt[userId] = Date.now();
+      
+      return sortedMissions;
+    } catch (error) {
+      console.error("Error fetching missions:", error);
+      return [];
+    }
+  });
 };
 
 export const createMission = async (missionData) => {

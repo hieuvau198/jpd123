@@ -10,18 +10,63 @@ import {
   serverTimestamp,
 } from 'firebase/firestore';
 
-const CLASSES_COLLECTION = 'classes';
+import {
+  CONTENT_CACHE_TTL_MS,
+  dedupeInFlight,
+  getEffectiveContentTtl,
+  isCacheFresh,
+  readPersistentCache,
+  registerCacheClearer,
+  removePersistentCache,
+  writePersistentCache,
+} from '@/shared/utils/cacheManager';
 
-export const getAllClasses = async () => {
-  try {
-    const snapshot = await getDocs(collection(db, CLASSES_COLLECTION));
-    const items = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-    items.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'vi', { sensitivity: 'base' }));
-    return items;
-  } catch (error) {
-    console.error('Lỗi khi lấy danh sách lớp học:', error);
-    return [];
+const CLASSES_COLLECTION = 'classes';
+const IDB_KEY = 'col:classes:all';
+
+let classesCache = null;
+let classesCacheAt = 0;
+
+export const clearClassCache = () => {
+  classesCache = null;
+  classesCacheAt = 0;
+  removePersistentCache(IDB_KEY);
+};
+
+registerCacheClearer(clearClassCache, { scope: 'content' });
+
+export const getAllClasses = async (forceRefresh = false) => {
+  const ttl = getEffectiveContentTtl(CONTENT_CACHE_TTL_MS);
+  if (!forceRefresh && classesCache && isCacheFresh(classesCacheAt, ttl)) {
+    return classesCache;
   }
+
+  return dedupeInFlight(`${IDB_KEY}:${forceRefresh ? 'force' : 'normal'}`, async () => {
+    if (!forceRefresh) {
+      if (classesCache && isCacheFresh(classesCacheAt, ttl)) {
+        return classesCache;
+      }
+      const persisted = await readPersistentCache(IDB_KEY, CONTENT_CACHE_TTL_MS);
+      if (persisted && Array.isArray(persisted.data)) {
+        classesCache = persisted.data;
+        classesCacheAt = persisted.cachedAt;
+        return persisted.data;
+      }
+    }
+
+    try {
+      const snapshot = await getDocs(collection(db, CLASSES_COLLECTION));
+      const items = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+      items.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'vi', { sensitivity: 'base' }));
+      classesCache = items;
+      classesCacheAt = Date.now();
+      writePersistentCache(IDB_KEY, items);
+      return items;
+    } catch (error) {
+      console.error('Lỗi khi lấy danh sách lớp học:', error);
+      return [];
+    }
+  });
 };
 
 export const saveClass = async (data) => {
@@ -47,11 +92,13 @@ export const saveClass = async (data) => {
 
     if (data.id) {
       await updateDoc(doc(db, CLASSES_COLLECTION, data.id), payload);
+      clearClassCache();
       return { success: true, id: data.id };
     } else {
       payload.tuitionRecords = data.tuitionRecords || {};
       payload.createdAt = serverTimestamp();
       const docRef = await addDoc(collection(db, CLASSES_COLLECTION), payload);
+      clearClassCache();
       return { success: true, id: docRef.id };
     }
   } catch (error) {
@@ -81,6 +128,7 @@ export const saveClassTuition = async (classId, tuitionRecords) => {
       tuitionRecords: normalizedRecords,
       updatedAt: serverTimestamp(),
     });
+    clearClassCache();
     return { success: true };
   } catch (error) {
     console.error('Lỗi khi lưu học phí lớp học:', error);
@@ -91,6 +139,7 @@ export const saveClassTuition = async (classId, tuitionRecords) => {
 export const deleteClass = async (id) => {
   try {
     await deleteDoc(doc(db, CLASSES_COLLECTION, id));
+    clearClassCache();
     return { success: true };
   } catch (error) {
     console.error('Lỗi khi xóa lớp học:', error);

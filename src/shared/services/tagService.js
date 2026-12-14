@@ -9,13 +9,19 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase-config';
 import {
-  DEFAULT_CACHE_TTL_MS,
+  CONTENT_CACHE_TTL_MS,
+  clearPersistentCacheByPrefix,
+  dedupeInFlight,
+  getEffectiveContentTtl,
   isCacheFresh,
+  readPersistentCache,
   registerCacheClearer,
+  writePersistentCache,
 } from '@/shared/utils/cacheManager';
 import { normalizeText } from '@/shared/utils/textUtils';
 
 const COLLECTION_NAME = 'content_tags';
+const IDB_PREFIX = 'col:content_tags:';
 
 export const TAG_DATA_TYPES = [
   { value: 'flashcard', label: 'Từ vựng' },
@@ -35,9 +41,10 @@ export const clearTagCache = () => {
   cache.allAt = 0;
   cache.byType = {};
   cache.byTypeAt = {};
+  clearPersistentCacheByPrefix(IDB_PREFIX);
 };
 
-registerCacheClearer(clearTagCache);
+registerCacheClearer(clearTagCache, { scope: 'content' });
 
 export const slugifyTagId = (name = '') =>
   String(name)
@@ -62,49 +69,90 @@ const sortTags = (list) =>
   });
 
 export const getAllTags = async (forceRefresh = false) => {
-  if (!forceRefresh && cache.all && isCacheFresh(cache.allAt, DEFAULT_CACHE_TTL_MS)) {
+  const ttl = getEffectiveContentTtl(CONTENT_CACHE_TTL_MS);
+  if (!forceRefresh && cache.all && isCacheFresh(cache.allAt, ttl)) {
     return cache.all;
   }
-  try {
-    const snapshot = await getDocs(collection(db, COLLECTION_NAME));
-    const items = [];
-    snapshot.forEach((d) => {
-      items.push({ id: d.id, ...d.data() });
-    });
-    const sorted = sortTags(items);
-    cache.all = sorted;
-    cache.allAt = Date.now();
-    return sorted;
-  } catch (error) {
-    console.error('Error fetching content tags:', error);
-    return [];
-  }
+
+  return dedupeInFlight(`${IDB_PREFIX}all:${forceRefresh ? 'force' : 'normal'}`, async () => {
+    if (!forceRefresh) {
+      if (cache.all && isCacheFresh(cache.allAt, ttl)) {
+        return cache.all;
+      }
+      const persisted = await readPersistentCache(`${IDB_PREFIX}all`, CONTENT_CACHE_TTL_MS);
+      if (persisted && Array.isArray(persisted.data)) {
+        cache.all = persisted.data;
+        cache.allAt = persisted.cachedAt;
+        return persisted.data;
+      }
+    }
+
+    try {
+      const snapshot = await getDocs(collection(db, COLLECTION_NAME));
+      const items = [];
+      snapshot.forEach((d) => {
+        items.push({ id: d.id, ...d.data() });
+      });
+      const sorted = sortTags(items);
+      cache.all = sorted;
+      cache.allAt = Date.now();
+      writePersistentCache(`${IDB_PREFIX}all`, sorted);
+      return sorted;
+    } catch (error) {
+      console.error('Error fetching content tags:', error);
+      return [];
+    }
+  });
 };
 
 export const getTagsByType = async (dataType, forceRefresh = false) => {
   if (!dataType) return [];
+  const ttl = getEffectiveContentTtl(CONTENT_CACHE_TTL_MS);
   if (
     !forceRefresh &&
     cache.byType[dataType] &&
-    isCacheFresh(cache.byTypeAt[dataType], DEFAULT_CACHE_TTL_MS)
+    isCacheFresh(cache.byTypeAt[dataType], ttl)
   ) {
     return cache.byType[dataType];
   }
-  try {
-    const q = query(collection(db, COLLECTION_NAME), where('dataType', '==', dataType));
-    const snapshot = await getDocs(q);
-    const items = [];
-    snapshot.forEach((d) => {
-      items.push({ id: d.id, ...d.data() });
-    });
-    const sorted = sortTags(items);
-    cache.byType[dataType] = sorted;
-    cache.byTypeAt[dataType] = Date.now();
-    return sorted;
-  } catch (error) {
-    console.error(`Error fetching tags for ${dataType}:`, error);
-    return [];
-  }
+
+  const idbKey = `${IDB_PREFIX}type:${dataType}`;
+  return dedupeInFlight(`${idbKey}:${forceRefresh ? 'force' : 'normal'}`, async () => {
+    if (!forceRefresh) {
+      if (cache.byType[dataType] && isCacheFresh(cache.byTypeAt[dataType], ttl)) {
+        return cache.byType[dataType];
+      }
+      if (cache.all && isCacheFresh(cache.allAt, ttl)) {
+        const filtered = sortTags(cache.all.filter((t) => t.dataType === dataType));
+        cache.byType[dataType] = filtered;
+        cache.byTypeAt[dataType] = cache.allAt;
+        return filtered;
+      }
+      const persisted = await readPersistentCache(idbKey, CONTENT_CACHE_TTL_MS);
+      if (persisted && Array.isArray(persisted.data)) {
+        cache.byType[dataType] = persisted.data;
+        cache.byTypeAt[dataType] = persisted.cachedAt;
+        return persisted.data;
+      }
+    }
+
+    try {
+      const q = query(collection(db, COLLECTION_NAME), where('dataType', '==', dataType));
+      const snapshot = await getDocs(q);
+      const items = [];
+      snapshot.forEach((d) => {
+        items.push({ id: d.id, ...d.data() });
+      });
+      const sorted = sortTags(items);
+      cache.byType[dataType] = sorted;
+      cache.byTypeAt[dataType] = Date.now();
+      writePersistentCache(idbKey, sorted);
+      return sorted;
+    } catch (error) {
+      console.error(`Error fetching tags for ${dataType}:`, error);
+      return [];
+    }
+  });
 };
 
 export const saveTag = async ({ id, name, dataType, grade = '', order = 0 }) => {

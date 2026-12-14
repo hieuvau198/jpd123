@@ -11,9 +11,14 @@ import {
 import { db } from './firebase-config';
 import { normalizeText } from '@/shared/utils/textUtils';
 import {
-  DEFAULT_CACHE_TTL_MS,
+  CONTENT_CACHE_TTL_MS,
+  clearPersistentCacheByPrefix,
+  dedupeInFlight,
+  getEffectiveContentTtl,
   isCacheFresh,
+  readPersistentCache,
   registerCacheClearer,
+  writePersistentCache,
 } from '@/shared/utils/cacheManager';
 
 /**
@@ -29,6 +34,8 @@ export const createCollectionService = ({
   allowAllTag = true,
   label = collectionName,
 }) => {
+  const IDB_PREFIX = `col:${collectionName}:`;
+
   const cache = {
     all: null,
     allAt: 0,
@@ -45,9 +52,10 @@ export const createCollectionService = ({
     cache.byTagAt = {};
     cache.byId = {};
     cache.byIdAt = {};
+    clearPersistentCacheByPrefix(IDB_PREFIX);
   };
 
-  registerCacheClearer(clearCache);
+  registerCacheClearer(clearCache, { scope: 'content' });
 
   const buildTypePatch = (data) => {
     if (!type) return {};
@@ -66,27 +74,50 @@ export const createCollectionService = ({
     };
   };
 
+  const hydrateAllIntoMemory = (items, cachedAt) => {
+    cache.all = items;
+    cache.allAt = cachedAt;
+    items.forEach((data) => {
+      if (data?.id) {
+        cache.byId[data.id] = data;
+        cache.byIdAt[data.id] = cachedAt;
+      }
+    });
+  };
+
   const getAll = async (forceRefresh = false) => {
-    if (!forceRefresh && cache.all && isCacheFresh(cache.allAt, DEFAULT_CACHE_TTL_MS)) {
+    const ttl = getEffectiveContentTtl(CONTENT_CACHE_TTL_MS);
+    if (!forceRefresh && cache.all && isCacheFresh(cache.allAt, ttl)) {
       return cache.all;
     }
-    try {
-      const querySnapshot = await getDocs(collection(db, collectionName));
-      const now = Date.now();
-      const items = [];
-      querySnapshot.forEach((d) => {
-        const data = mapDoc(d);
-        items.push(data);
-        cache.byId[d.id] = data;
-        cache.byIdAt[d.id] = now;
-      });
-      cache.all = items;
-      cache.allAt = now;
-      return items;
-    } catch (error) {
-      console.error(`Error fetching ${label}:`, error);
-      return [];
-    }
+
+    return dedupeInFlight(`${IDB_PREFIX}all:${forceRefresh ? 'force' : 'normal'}`, async () => {
+      if (!forceRefresh) {
+        if (cache.all && isCacheFresh(cache.allAt, ttl)) {
+          return cache.all;
+        }
+        const persisted = await readPersistentCache(`${IDB_PREFIX}all`, CONTENT_CACHE_TTL_MS);
+        if (persisted && Array.isArray(persisted.data)) {
+          hydrateAllIntoMemory(persisted.data, persisted.cachedAt);
+          return persisted.data;
+        }
+      }
+
+      try {
+        const querySnapshot = await getDocs(collection(db, collectionName));
+        const now = Date.now();
+        const items = [];
+        querySnapshot.forEach((d) => {
+          items.push(mapDoc(d));
+        });
+        hydrateAllIntoMemory(items, now);
+        writePersistentCache(`${IDB_PREFIX}all`, items);
+        return items;
+      } catch (error) {
+        console.error(`Error fetching ${label}:`, error);
+        return [];
+      }
+    });
   };
 
   const getByTag = async (tag, forceRefresh = false) => {
@@ -94,10 +125,11 @@ export const createCollectionService = ({
       return await getAll(forceRefresh);
     }
     if (!tag) return [];
+    const ttl = getEffectiveContentTtl(CONTENT_CACHE_TTL_MS);
     if (
       !forceRefresh &&
       cache.byTag[tag] &&
-      isCacheFresh(cache.byTagAt[tag], DEFAULT_CACHE_TTL_MS)
+      isCacheFresh(cache.byTagAt[tag], ttl)
     ) {
       return cache.byTag[tag];
     }
@@ -126,19 +158,38 @@ export const createCollectionService = ({
         return matched;
       }
 
-      const q = query(collection(db, collectionName), where('tags', 'array-contains', tag));
-      const querySnapshot = await getDocs(q);
-      const now = Date.now();
-      const items = [];
-      querySnapshot.forEach((d) => {
-        const data = mapDoc(d);
-        items.push(data);
-        cache.byId[d.id] = data;
-        cache.byIdAt[d.id] = now;
+      const idbKey = `${IDB_PREFIX}tag:${tag}`;
+      return await dedupeInFlight(`${idbKey}:${forceRefresh ? 'force' : 'normal'}`, async () => {
+        if (!forceRefresh) {
+          const persisted = await readPersistentCache(idbKey, CONTENT_CACHE_TTL_MS);
+          if (persisted && Array.isArray(persisted.data)) {
+            cache.byTag[tag] = persisted.data;
+            cache.byTagAt[tag] = persisted.cachedAt;
+            persisted.data.forEach((data) => {
+              if (data?.id) {
+                cache.byId[data.id] = data;
+                cache.byIdAt[data.id] = persisted.cachedAt;
+              }
+            });
+            return persisted.data;
+          }
+        }
+
+        const q = query(collection(db, collectionName), where('tags', 'array-contains', tag));
+        const querySnapshot = await getDocs(q);
+        const now = Date.now();
+        const items = [];
+        querySnapshot.forEach((d) => {
+          const data = mapDoc(d);
+          items.push(data);
+          cache.byId[d.id] = data;
+          cache.byIdAt[d.id] = now;
+        });
+        cache.byTag[tag] = items;
+        cache.byTagAt[tag] = now;
+        writePersistentCache(idbKey, items);
+        return items;
       });
-      cache.byTag[tag] = items;
-      cache.byTagAt[tag] = now;
-      return items;
     } catch (error) {
       console.error(`Error fetching ${label} for tag ${tag}:`, error);
       return [];
@@ -146,27 +197,50 @@ export const createCollectionService = ({
   };
 
   const getById = async (id, forceRefresh = false) => {
+    const ttl = getEffectiveContentTtl(CONTENT_CACHE_TTL_MS);
     if (
       !forceRefresh &&
       cache.byId[id] &&
-      isCacheFresh(cache.byIdAt[id], DEFAULT_CACHE_TTL_MS)
+      isCacheFresh(cache.byIdAt[id], ttl)
     ) {
       return cache.byId[id];
     }
-    try {
-      const docRef = doc(db, collectionName, id);
-      const docSnap = await getDoc(docRef);
-      if (docSnap.exists()) {
-        const data = mapDoc(docSnap);
-        cache.byId[id] = data;
-        cache.byIdAt[id] = Date.now();
-        return data;
+
+    const idbKey = `${IDB_PREFIX}id:${id}`;
+    return dedupeInFlight(`${idbKey}:${forceRefresh ? 'force' : 'normal'}`, async () => {
+      if (!forceRefresh) {
+        if (cache.byId[id] && isCacheFresh(cache.byIdAt[id], ttl)) {
+          return cache.byId[id];
+        }
+        const persistedItem = await readPersistentCache(idbKey, CONTENT_CACHE_TTL_MS);
+        if (persistedItem?.data) {
+          cache.byId[id] = persistedItem.data;
+          cache.byIdAt[id] = persistedItem.cachedAt;
+          return persistedItem.data;
+        }
+        const persistedAll = await readPersistentCache(`${IDB_PREFIX}all`, CONTENT_CACHE_TTL_MS);
+        if (persistedAll && Array.isArray(persistedAll.data)) {
+          hydrateAllIntoMemory(persistedAll.data, persistedAll.cachedAt);
+          if (cache.byId[id]) return cache.byId[id];
+        }
       }
-      return null;
-    } catch (error) {
-      console.error(`Error getting ${label}:`, error);
-      return null;
-    }
+
+      try {
+        const docRef = doc(db, collectionName, id);
+        const docSnap = await getDoc(docRef);
+        if (docSnap.exists()) {
+          const data = mapDoc(docSnap);
+          cache.byId[id] = data;
+          cache.byIdAt[id] = Date.now();
+          writePersistentCache(idbKey, data);
+          return data;
+        }
+        return null;
+      } catch (error) {
+        console.error(`Error getting ${label}:`, error);
+        return null;
+      }
+    });
   };
 
   const save = async (data) => {

@@ -13,13 +13,19 @@ import {
   startAfter
 } from 'firebase/firestore';
 import {
-  DEFAULT_CACHE_TTL_MS,
+  CONTENT_CACHE_TTL_MS,
+  clearPersistentCacheByPrefix,
+  dedupeInFlight,
+  getEffectiveContentTtl,
   isCacheFresh,
+  readPersistentCache,
   registerCacheClearer,
+  writePersistentCache,
 } from '@/shared/utils/cacheManager';
 import { itemMatchesDynamicTag } from '@/shared/services/tagService';
 
 const COLLECTION_NAME = 'flashcards';
+const IDB_PREFIX = 'col:flashcards:';
 
 // --- IN-MEMORY CACHE ---
 // This stores fetched data temporarily while the app is open
@@ -44,9 +50,21 @@ export const clearFlashcardCache = () => {
   cache.byTagPaginatedAt = {};
   cache.byId = {};
   cache.byIdAt = {};
+  clearPersistentCacheByPrefix(IDB_PREFIX);
 };
 
-registerCacheClearer(clearFlashcardCache);
+registerCacheClearer(clearFlashcardCache, { scope: 'content' });
+
+const hydrateFlashcardsIntoMemory = (flashcards, cachedAt) => {
+  cache.all = flashcards;
+  cache.allAt = cachedAt;
+  flashcards.forEach((data) => {
+    if (data?.id) {
+      cache.byId[data.id] = data;
+      cache.byIdAt[data.id] = cachedAt;
+    }
+  });
+};
 
 /**
  * Resolves a tag ID or tag object into accepted tag values (without hardcoded JSON files).
@@ -77,28 +95,40 @@ const buildTagWhereConstraint = (tagValues) => {
 };
 
 export const getAllFlashcards = async (forceRefresh = false) => {
-  if (!forceRefresh && cache.all && isCacheFresh(cache.allAt, DEFAULT_CACHE_TTL_MS)) {
+  const ttl = getEffectiveContentTtl(CONTENT_CACHE_TTL_MS);
+  if (!forceRefresh && cache.all && isCacheFresh(cache.allAt, ttl)) {
     return cache.all; // Return cached data if still fresh
   }
 
-  try {
-    const querySnapshot = await getDocs(collection(db, COLLECTION_NAME));
-    const now = Date.now();
-    const flashcards = [];
-    querySnapshot.forEach((d) => {
-      const data = { type: 'flashcard', ...d.data(), id: d.id };
-      flashcards.push(data);
-      cache.byId[d.id] = data; // Also cache individual items for quick lookup
-      cache.byIdAt[d.id] = now;
-    });
+  return dedupeInFlight(`${IDB_PREFIX}all:${forceRefresh ? 'force' : 'normal'}`, async () => {
+    if (!forceRefresh) {
+      if (cache.all && isCacheFresh(cache.allAt, ttl)) {
+        return cache.all;
+      }
+      const persisted = await readPersistentCache(`${IDB_PREFIX}all`, CONTENT_CACHE_TTL_MS);
+      if (persisted && Array.isArray(persisted.data)) {
+        hydrateFlashcardsIntoMemory(persisted.data, persisted.cachedAt);
+        return persisted.data;
+      }
+    }
 
-    cache.all = flashcards; // Save to cache
-    cache.allAt = now;
-    return flashcards;
-  } catch (error) {
-    console.error("Error fetching flashcards:", error);
-    return [];
-  }
+    try {
+      const querySnapshot = await getDocs(collection(db, COLLECTION_NAME));
+      const now = Date.now();
+      const flashcards = [];
+      querySnapshot.forEach((d) => {
+        const data = { type: 'flashcard', ...d.data(), id: d.id };
+        flashcards.push(data);
+      });
+
+      hydrateFlashcardsIntoMemory(flashcards, now);
+      writePersistentCache(`${IDB_PREFIX}all`, flashcards);
+      return flashcards;
+    } catch (error) {
+      console.error("Error fetching flashcards:", error);
+      return [];
+    }
+  });
 };
 
 export const getFlashcardsByTag = async (tag, forceRefresh = false) => {
@@ -107,10 +137,11 @@ export const getFlashcardsByTag = async (tag, forceRefresh = false) => {
   }
 
   const cacheKey = getCanonicalTagKey(tag);
+  const ttl = getEffectiveContentTtl(CONTENT_CACHE_TTL_MS);
   if (
     !forceRefresh &&
     cache.byTag[cacheKey] &&
-    isCacheFresh(cache.byTagAt[cacheKey], DEFAULT_CACHE_TTL_MS)
+    isCacheFresh(cache.byTagAt[cacheKey], ttl)
   ) {
     return cache.byTag[cacheKey];
   }
@@ -136,10 +167,11 @@ export const getFlashcardsByTagPaginated = async (tag, initialLimit = 10, forceR
   if (tagValues.length === 0) return { items: [], hasMore: false };
 
   const cacheKey = getCanonicalTagKey(tag);
+  const ttl = getEffectiveContentTtl(CONTENT_CACHE_TTL_MS);
   if (
     !forceRefresh &&
     cache.byTagPaginated[cacheKey] &&
-    isCacheFresh(cache.byTagPaginatedAt[cacheKey], DEFAULT_CACHE_TTL_MS)
+    isCacheFresh(cache.byTagPaginatedAt[cacheKey], ttl)
   ) {
     const cached = cache.byTagPaginated[cacheKey];
     return { items: cached.items, hasMore: cached.hasMore };
@@ -261,28 +293,50 @@ export const loadMoreFlashcardsByTag = async (tag, batchSize = 20) => {
 };
 
 export const getFlashcardById = async (id, forceRefresh = false) => {
+  const ttl = getEffectiveContentTtl(CONTENT_CACHE_TTL_MS);
   if (
     !forceRefresh &&
     cache.byId[id] &&
-    isCacheFresh(cache.byIdAt[id], DEFAULT_CACHE_TTL_MS)
+    isCacheFresh(cache.byIdAt[id], ttl)
   ) {
     return cache.byId[id]; // Instant load if we fetched this from the list view
   }
 
-  try {
-    const docRef = doc(db, COLLECTION_NAME, id);
-    const docSnap = await getDoc(docRef);
-    if (docSnap.exists()) {
-      const data = { type: 'flashcard', ...docSnap.data(), id: docSnap.id };
-      cache.byId[id] = data; // Save to cache
-      cache.byIdAt[id] = Date.now();
-      return data;
+  const idbKey = `${IDB_PREFIX}id:${id}`;
+  return dedupeInFlight(`${idbKey}:${forceRefresh ? 'force' : 'normal'}`, async () => {
+    if (!forceRefresh) {
+      if (cache.byId[id] && isCacheFresh(cache.byIdAt[id], ttl)) {
+        return cache.byId[id];
+      }
+      const persistedItem = await readPersistentCache(idbKey, CONTENT_CACHE_TTL_MS);
+      if (persistedItem?.data) {
+        cache.byId[id] = persistedItem.data;
+        cache.byIdAt[id] = persistedItem.cachedAt;
+        return persistedItem.data;
+      }
+      const persistedAll = await readPersistentCache(`${IDB_PREFIX}all`, CONTENT_CACHE_TTL_MS);
+      if (persistedAll && Array.isArray(persistedAll.data)) {
+        hydrateFlashcardsIntoMemory(persistedAll.data, persistedAll.cachedAt);
+        if (cache.byId[id]) return cache.byId[id];
+      }
     }
-    return null;
-  } catch (error) {
-    console.error("Error getting flashcard:", error);
-    return null;
-  }
+
+    try {
+      const docRef = doc(db, COLLECTION_NAME, id);
+      const docSnap = await getDoc(docRef);
+      if (docSnap.exists()) {
+        const data = { type: 'flashcard', ...docSnap.data(), id: docSnap.id };
+        cache.byId[id] = data; // Save to cache
+        cache.byIdAt[id] = Date.now();
+        writePersistentCache(idbKey, data);
+        return data;
+      }
+      return null;
+    } catch (error) {
+      console.error("Error getting flashcard:", error);
+      return null;
+    }
+  });
 };
 
 export const saveFlashcardSet = async (data, { overwrite = false } = {}) => {

@@ -5,7 +5,7 @@ import { User, Trophy, Award, LogOut, Medal } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import TitleListModal from '@/shared/components/titles/TitleListModal';
 import titlesData from '@/shared/data/titles.json';
-import { getAllUsers } from '@/shared/services/userService';
+import { getUserRankByCoins } from '@/shared/services/userService';
 
 const { Title, Text } = Typography;
 
@@ -21,33 +21,31 @@ const ProfileInfo = ({ user }) => {
   const userTitleObj = titlesData.find(t => userLevel >= t.minLevel && userLevel <= t.maxLevel);
   const userTitle = userTitleObj ? userTitleObj.title : "Unknown Scholar";
 
-  // Lấy thứ hạng của học sinh trong hệ thống điểm (Coins)
+  // Lấy thứ hạng của học sinh trong hệ thống điểm (Coins) bằng count aggregation
+  const userId = user?.id;
+  const userUsername = user?.username;
+  const userCoins = user?.personal_coins;
+  const userRole = user?.role;
+
   useEffect(() => {
     let isMounted = true;
     const calculateRank = async () => {
-      if (!user?.id && !user?.username) {
+      if (!userId && !userUsername) {
         setLoadingRank(false);
         return;
       }
 
       setLoadingRank(true);
       try {
-        const users = await getAllUsers();
-        // Lọc các tài khoản học sinh (role !== 'Admin')
-        const students = (users || []).filter(u => u.role !== 'Admin');
-        
-        // Sắp xếp theo personal_coins giảm dần
-        students.sort((a, b) => (b.personal_coins || 0) - (a.personal_coins || 0));
-
-        // Tìm vị trí của học sinh hiện tại (1-based index)
-        const currentUserId = user.id || user.username;
-        const rankIndex = students.findIndex(
-          u => u.id === currentUserId || u.username === currentUserId
-        );
-
+        const { rank, totalStudents: total } = await getUserRankByCoins({
+          id: userId,
+          username: userUsername,
+          personal_coins: userCoins,
+          role: userRole,
+        });
         if (isMounted) {
-          setUserRank(rankIndex !== -1 ? rankIndex + 1 : null);
-          setTotalStudents(students.length);
+          setUserRank(rank);
+          setTotalStudents(total);
         }
       } catch (error) {
         console.error("Lỗi khi tính thứ hạng học sinh:", error);
@@ -60,7 +58,7 @@ const ProfileInfo = ({ user }) => {
     return () => {
       isMounted = false;
     };
-  }, [user?.id, user?.username, user?.personal_coins]);
+  }, [userId, userUsername, userCoins, userRole]);
 
   const handleLogout = () => {
     localStorage.removeItem('userSession');
