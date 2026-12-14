@@ -266,14 +266,14 @@ const ScheduleSlotModal = ({
     >
       {slotContext && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <div className="flex flex-wrap items-center gap-2.5">
             <Text strong style={{ whiteSpace: 'nowrap' }}>
               Lớp học:
             </Text>
             <Select
               value={modalClassId}
               onChange={handleClassChange}
-              style={{ flex: 1, minWidth: 220 }}
+              className="w-full sm:flex-1 sm:min-w-[220px]"
               options={[
                 { value: '', label: 'Chưa rõ (Không gắn lớp)' },
                 ...classes.map((c) => ({ value: c.id, label: c.name })),
@@ -322,13 +322,8 @@ const ScheduleSlotModal = ({
                 {draftAttendees.map((att) => (
                   <div
                     key={att.id}
+                    className="flex flex-wrap justify-between items-center gap-2 px-3 py-2 border border-[#f0f0f0] rounded-lg"
                     style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      padding: '8px 12px',
-                      border: '1px solid #f0f0f0',
-                      borderRadius: 8,
                       background: att.isNew ? '#f6ffed' : '#fff',
                     }}
                   >
@@ -413,19 +408,22 @@ const ScheduleSlotModal = ({
               <Text type="secondary" style={{ fontSize: 12 }}>
                 Áp dụng thêm cho các ngày khác với cùng slot này:
               </Text>
-              <Radio.Group
-                value={repeatMode}
-                onChange={(e) => setRepeatMode(e.target.value)}
-                optionType="button"
-                buttonStyle="solid"
-                size="small"
-              >
-                <Radio.Button value="single">
-                  Chỉ ngày {dayjs(slotContext.dateStr).format('DD/MM')}
-                </Radio.Button>
-                <Radio.Button value="week">Theo tuần</Radio.Button>
-                <Radio.Button value="month">Theo tuần đến hết tháng</Radio.Button>
-              </Radio.Group>
+              <div className="max-w-full overflow-x-auto">
+                <Radio.Group
+                  value={repeatMode}
+                  onChange={(e) => setRepeatMode(e.target.value)}
+                  optionType="button"
+                  buttonStyle="solid"
+                  size="small"
+                  className="flex flex-wrap gap-1"
+                >
+                  <Radio.Button value="single">
+                    Chỉ ngày {dayjs(slotContext.dateStr).format('DD/MM')}
+                  </Radio.Button>
+                  <Radio.Button value="week">Theo tuần</Radio.Button>
+                  <Radio.Button value="month">Theo tuần đến hết tháng</Radio.Button>
+                </Radio.Group>
+              </div>
 
               {repeatMode !== 'single' && modalWeekStart && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 4 }}>

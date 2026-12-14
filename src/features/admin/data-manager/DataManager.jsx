@@ -371,23 +371,14 @@ const DataManager = () => {
   };
 
   return (
-    <div style={{ width: '100%', padding: '20px 24px', background: '#fff', minHeight: '100vh' }}>
+    <div className="w-full min-h-screen bg-white px-3 pb-6 pt-14 sm:px-6 md:pt-5">
       {/* Header */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          marginBottom: 16,
-          marginLeft: 108,
-          gap: 12,
-          flexWrap: 'wrap',
-        }}
-      >
+      <div className="flex flex-wrap items-center mb-4 gap-3 md:ml-[108px]">
         <Button icon={<ArrowLeft size={16} />} onClick={() => navigate('/admin')}>
           Admin
         </Button>
-        <Title level={3} style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Database size={22} color="#1890ff" /> Quản lý Dữ liệu
+        <Title level={3} style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8, fontSize: 'clamp(18px, 4.5vw, 24px)' }}>
+          <Database size={22} color="#1890ff" className="shrink-0" /> Quản lý Dữ liệu
         </Title>
       </div>
 
@@ -401,29 +392,9 @@ const DataManager = () => {
 
       {/* Shared Filter Bar (hidden on Tag & Cleanup management tab) */}
       {!isManagementTab && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 12,
-            flexWrap: 'wrap',
-            padding: '10px 14px',
-            marginBottom: 16,
-            background: '#fafafa',
-            border: '1px solid #f0f0f0',
-            borderRadius: 8,
-          }}
-        >
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 p-2.5 sm:px-3.5 mb-4 bg-[#fafafa] border border-[#f0f0f0] rounded-lg">
           {isDynamicTab && (
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                flex: '1 1 200px',
-                maxWidth: 260,
-              }}
-            >
+            <div className="flex items-center gap-2 w-full sm:w-auto sm:flex-[1_1_200px] sm:max-w-[260px]">
               <GraduationCap size={16} style={{ color: '#1890ff', flexShrink: 0 }} />
               <Select
                 value={selectedGrade}
@@ -438,15 +409,7 @@ const DataManager = () => {
             </div>
           )}
 
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              flex: '1 1 220px',
-              maxWidth: 300,
-            }}
-          >
+          <div className="flex items-center gap-2 w-full sm:w-auto sm:flex-[1_1_220px] sm:max-w-[300px]">
             <Filter size={15} style={{ color: '#595959', flexShrink: 0 }} />
             <Select
               value={isDynamicTab || currentTabConfig.tags ? selectedTag : 'all'}
@@ -458,15 +421,7 @@ const DataManager = () => {
             />
           </div>
 
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              flex: '1 1 200px',
-              maxWidth: 260,
-            }}
-          >
+          <div className="flex items-center gap-2 w-full sm:w-auto sm:flex-[1_1_200px] sm:max-w-[260px]">
             <ArrowUpDown size={15} style={{ color: '#595959', flexShrink: 0 }} />
             <Select
               value={sortBy}

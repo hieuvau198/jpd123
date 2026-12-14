@@ -238,20 +238,8 @@ const ScheduleRequestsTab = ({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* Top Filter & Week Navigation Bar */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: 10,
-          padding: '10px 14px',
-          background: '#fafafa',
-          border: '1px solid #f0f0f0',
-          borderRadius: 8,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+      <div className="flex flex-wrap justify-between items-center gap-2.5 p-2.5 sm:px-3.5 bg-[#fafafa] border border-[#f0f0f0] rounded-lg">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <Button
             icon={<ChevronLeft size={15} />}
             onClick={() => {
@@ -269,7 +257,7 @@ const ScheduleRequestsTab = ({
               }
             }}
             allowClear={false}
-            style={{ width: 150 }}
+            className="w-[135px] sm:w-[150px]"
           />
           <Button
             icon={<ChevronRight size={15} />}
@@ -286,12 +274,12 @@ const ScheduleRequestsTab = ({
           >
             Tuần này
           </Button>
-          <Text strong style={{ color: '#595959', fontSize: 13, marginLeft: 4 }}>
+          <Text strong style={{ color: '#595959', fontSize: 13 }}>
             {weekRangeText}
           </Text>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <Select
             allowClear
             showSearch
@@ -300,19 +288,21 @@ const ScheduleRequestsTab = ({
             onChange={setFilterClassId}
             optionFilterProp="label"
             options={classes.map((c) => ({ value: c.id, label: c.name }))}
-            style={{ minWidth: 180 }}
+            className="w-full sm:w-auto sm:min-w-[180px]"
           />
 
-          <Segmented
-            value={statusFilter}
-            onChange={setStatusFilter}
-            options={[
-              { value: 'pending', label: `Chờ duyệt (${weekStatusCounts.pending})` },
-              { value: 'approved', label: `Đã duyệt (${weekStatusCounts.approved})` },
-              { value: 'rejected', label: `Từ chối (${weekStatusCounts.rejected})` },
-              { value: 'all', label: `Tất cả (${weekStatusCounts.all})` },
-            ]}
-          />
+          <div className="max-w-full overflow-x-auto">
+            <Segmented
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={[
+                { value: 'pending', label: `Chờ duyệt (${weekStatusCounts.pending})` },
+                { value: 'approved', label: `Đã duyệt (${weekStatusCounts.approved})` },
+                { value: 'rejected', label: `Từ chối (${weekStatusCounts.rejected})` },
+                { value: 'all', label: `Tất cả (${weekStatusCounts.all})` },
+              ]}
+            />
+          </div>
 
           {pendingInView.length > 0 && (
             <Button

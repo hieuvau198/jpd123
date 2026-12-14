@@ -34,7 +34,7 @@ const QuickCreateStudentModal = ({ open, form, loading, onOk, onCancel }) => (
       >
         <Select showSearch options={gradesData.map((g) => ({ value: g, label: g }))} />
       </Form.Item>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
         <Form.Item name="phone" label="SĐT cá nhân">
           <Input placeholder="Chưa rõ" />
         </Form.Item>
@@ -42,7 +42,7 @@ const QuickCreateStudentModal = ({ open, form, loading, onOk, onCancel }) => (
           <Input placeholder="Chưa rõ" />
         </Form.Item>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
         <Form.Item name="school" label="Trường đang học">
           <Input placeholder="Chưa rõ" />
         </Form.Item>

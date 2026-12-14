@@ -29,18 +29,7 @@ const TuitionFilterBar = ({
   onSortOrderChange,
   onReset,
 }) => (
-  <div
-    style={{
-      display: 'flex',
-      flexWrap: 'wrap',
-      alignItems: 'center',
-      gap: 10,
-      padding: '12px 14px',
-      background: '#fafafa',
-      border: '1px solid #f0f0f0',
-      borderRadius: 8,
-    }}
-  >
+  <div className="flex flex-wrap items-center gap-2.5 p-2.5 sm:px-3.5 bg-[#fafafa] border border-[#f0f0f0] rounded-lg">
     <DatePicker
       picker="month"
       value={filterMonth}
@@ -48,7 +37,7 @@ const TuitionFilterBar = ({
       format="MM/YYYY"
       placeholder="Tất cả tháng"
       allowClear
-      style={{ width: 135 }}
+      className="w-full sm:w-[135px]"
     />
 
     <Select
@@ -59,7 +48,7 @@ const TuitionFilterBar = ({
       onChange={onClassChange}
       optionFilterProp="label"
       options={availableClasses.map((c) => ({ value: c.id, label: c.name }))}
-      style={{ minWidth: 180 }}
+      className="w-full sm:w-auto sm:min-w-[180px]"
     />
 
     <Select
@@ -68,7 +57,7 @@ const TuitionFilterBar = ({
       value={filterStatus}
       onChange={onStatusChange}
       options={TUITION_STATUS_OPTIONS}
-      style={{ minWidth: 145 }}
+      className="w-full sm:w-auto sm:min-w-[145px]"
     />
 
     <Select
@@ -79,7 +68,7 @@ const TuitionFilterBar = ({
       onChange={onSubjectChange}
       optionFilterProp="label"
       options={subjects.map((s) => ({ value: s.id, label: s.name }))}
-      style={{ minWidth: 150 }}
+      className="w-full sm:w-auto sm:min-w-[150px]"
     />
 
     <Select
@@ -90,7 +79,7 @@ const TuitionFilterBar = ({
       onChange={onTeacherChange}
       optionFilterProp="label"
       options={teachers.map((t) => ({ value: t.id, label: t.name || t.username }))}
-      style={{ minWidth: 160 }}
+      className="w-full sm:w-auto sm:min-w-[160px]"
     />
 
     <Select
@@ -104,7 +93,7 @@ const TuitionFilterBar = ({
         value: r.id,
         label: `${r.name || r.username} (${r.role === 'Admin' ? 'Admin' : 'GV'})`,
       }))}
-      style={{ minWidth: 160 }}
+      className="w-full sm:w-auto sm:min-w-[160px]"
     />
 
     <Select
@@ -115,7 +104,7 @@ const TuitionFilterBar = ({
       onChange={onPaymentMethodChange}
       optionFilterProp="label"
       options={paymentMethods.map((m) => ({ value: m.id, label: m.name }))}
-      style={{ minWidth: 170 }}
+      className="w-full sm:w-auto sm:min-w-[170px]"
     />
 
     <Input
@@ -124,7 +113,7 @@ const TuitionFilterBar = ({
       placeholder="Tìm tên học sinh..."
       value={searchText}
       onChange={(e) => onSearchChange(e.target.value)}
-      style={{ width: 185 }}
+      className="w-full sm:w-[185px]"
     />
 
     <Select
@@ -148,7 +137,7 @@ const TuitionFilterBar = ({
           ),
         },
       ]}
-      style={{ width: 135 }}
+      className="w-full sm:w-[135px]"
     />
 
     <Button

@@ -242,8 +242,8 @@ const ImportGradeTagModal = ({
         </div>
 
         {dataType === 'exam' && (
-          <Row gutter={12}>
-            <Col span={12}>
+          <Row gutter={[12, 12]}>
+            <Col xs={24} sm={12}>
               <Text strong style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
                 <FolderKanban size={15} color="#722ed1" />
                 Mã nhóm đề (groupId, tùy chọn)
@@ -255,7 +255,7 @@ const ImportGradeTagModal = ({
                 allowClear
               />
             </Col>
-            <Col span={12}>
+            <Col xs={24} sm={12}>
               <Text strong style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
                 <FolderKanban size={15} color="#722ed1" />
                 Tên nhóm hiển thị (groupTitle, tùy chọn)

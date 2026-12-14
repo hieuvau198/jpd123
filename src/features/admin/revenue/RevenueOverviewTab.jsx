@@ -476,13 +476,7 @@ const RevenueOverviewTab = ({ tuitionEntries = [], loading = false }) => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* KPI Cards */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: 14,
-        }}
-      >
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         {kpiCards.map((kpi) => {
           const IconComp = kpi.icon;
           return (
@@ -524,8 +518,8 @@ const RevenueOverviewTab = ({ tuitionEntries = [], loading = false }) => {
         loading={loading}
         style={{ borderRadius: 10 }}
         title={
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <div className="flex flex-wrap items-center justify-between gap-2.5 py-1">
+            <div className="flex flex-wrap items-center gap-2">
               <Title level={5} style={{ margin: 0 }}>
                 Biểu đồ doanh thu
               </Title>
@@ -534,22 +528,24 @@ const RevenueOverviewTab = ({ tuitionEntries = [], loading = false }) => {
               </Tag>
             </div>
 
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-              <Segmented
-                size="small"
-                value={granularity}
-                onChange={(val) => {
-                  setGranularity(val);
-                  setHoveredBarIdx(null);
-                }}
-                options={[
-                  { value: 'day', label: 'Ngày' },
-                  { value: 'week', label: 'Tuần' },
-                  { value: 'month', label: 'Tháng' },
-                ]}
-              />
+            <div className="flex flex-wrap items-center gap-2 max-w-full">
+              <div className="max-w-full overflow-x-auto">
+                <Segmented
+                  size="small"
+                  value={granularity}
+                  onChange={(val) => {
+                    setGranularity(val);
+                    setHoveredBarIdx(null);
+                  }}
+                  options={[
+                    { value: 'day', label: 'Ngày' },
+                    { value: 'week', label: 'Tuần' },
+                    { value: 'month', label: 'Tháng' },
+                  ]}
+                />
+              </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              <div className="flex flex-wrap items-center gap-1">
                 <Button size="small" icon={<ChevronLeft size={14} />} onClick={() => handleStepDate(-1)} />
                 <DatePicker
                   size="small"
@@ -665,19 +661,7 @@ const RevenueOverviewTab = ({ tuitionEntries = [], loading = false }) => {
           </svg>
 
           {/* Interactive Hover Banner */}
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginTop: 6,
-              padding: '6px 10px',
-              background: '#fafafa',
-              borderRadius: 6,
-              fontSize: 12,
-              minHeight: 30,
-            }}
-          >
+          <div className="flex flex-wrap justify-between items-center gap-1.5 mt-1.5 px-2.5 py-1.5 bg-[#fafafa] rounded-md text-xs min-h-[30px]">
             {hoveredBarIdx !== null && chartData[hoveredBarIdx] ? (
               <>
                 <Text strong>{chartData[hoveredBarIdx].fullLabel}</Text>
@@ -699,13 +683,7 @@ const RevenueOverviewTab = ({ tuitionEntries = [], loading = false }) => {
       </Card>
 
       {/* Breakdown Row: Status Donut + Subject & Teacher Breakdown */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-          gap: 14,
-        }}
-      >
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
         {/* Status Donut Chart */}
         <Card title="Tỷ lệ trạng thái học phí" size="small" style={{ borderRadius: 10 }}>
           {totalTuitionCount === 0 ? (

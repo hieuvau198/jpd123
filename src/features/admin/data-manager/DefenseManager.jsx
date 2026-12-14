@@ -217,11 +217,11 @@ const DefenseManager = ({ icon, color, uploadText, uploadColor, externalSort }) 
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 }}>
+      <div className="flex flex-wrap justify-between items-center gap-2.5 mb-4">
         <Button type="primary" icon={<Plus size={16} />} onClick={openDefenseModal}>
           Create
         </Button>
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div className="flex flex-wrap gap-2.5">
           {selectedRowKeys.length > 0 && (
             <Popconfirm title={`Delete ${selectedRowKeys.length} items?`} onConfirm={handleBulkDelete} okText="Yes" cancelText="No">
                <Button danger type="primary" icon={<Trash2 size={16}/>}>
@@ -235,7 +235,7 @@ const DefenseManager = ({ icon, color, uploadText, uploadColor, externalSort }) 
         </div>
       </div>
       
-      <div style={{ marginBottom: 20, padding: 20, border: '1px dashed #d9d9d9', borderRadius: 8, background: '#fafafa' }}>
+      <div style={{ marginBottom: 20, padding: 16, border: '1px dashed #d9d9d9', borderRadius: 8, background: '#fafafa' }}>
         <Upload.Dragger accept=".json" multiple={true} showUploadList={false} beforeUpload={handleImport}>
           <p className="ant-upload-drag-icon"><UploadCloud size={32} color={uploadColor} /></p>
           <p className="ant-upload-text">{uploadText}</p>
@@ -249,8 +249,9 @@ const DefenseManager = ({ icon, color, uploadText, uploadColor, externalSort }) 
         dataSource={sortedData} 
         rowKey="id"
         loading={loading}
-        pagination={{ pageSize: 10 }}
+        pagination={{ pageSize: 10, size: 'small' }}
         size="small"
+        scroll={{ x: 'max-content' }}
       />
 
       <Modal
@@ -285,7 +286,7 @@ const DefenseManager = ({ icon, color, uploadText, uploadColor, externalSort }) 
             />
           </Form.Item>
 
-          <div style={{ display: 'flex', gap: 16 }}>
+          <div className="flex flex-col sm:flex-row gap-3">
             <Form.Item name="enemyCount" label="Total Enemies" style={{ flex: 1 }} rules={[{ required: true }]}>
               <InputNumber min={5} max={100} style={{ width: '100%' }} />
             </Form.Item>

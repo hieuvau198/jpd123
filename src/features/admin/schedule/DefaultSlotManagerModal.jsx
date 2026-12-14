@@ -101,12 +101,12 @@ const DefaultSlotManagerModal = ({ visible, onClose, onUpdated }) => {
       width={650}
       centered
     >
-      <Form form={form} layout="inline" onFinish={handleCreate} className="mb-4">
-        <Form.Item name="timeRange" rules={[{ required: true, message: 'Chọn giờ' }]}>
-          <TimePicker.RangePicker format="HH:mm" minuteStep={5} />
+      <Form form={form} onFinish={handleCreate} className="mb-4 flex flex-col sm:flex-row sm:flex-wrap gap-2 items-stretch sm:items-start">
+        <Form.Item name="timeRange" rules={[{ required: true, message: 'Chọn giờ' }]} style={{ marginBottom: 0 }}>
+          <TimePicker.RangePicker format="HH:mm" minuteStep={5} className="w-full sm:w-auto" />
         </Form.Item>
-        <Form.Item>
-          <Button type="primary" htmlType="submit" icon={<Plus size={16} />}>
+        <Form.Item style={{ marginBottom: 0 }}>
+          <Button type="primary" htmlType="submit" icon={<Plus size={16} />} className="w-full sm:w-auto">
             Thêm
           </Button>
         </Form.Item>
@@ -119,6 +119,7 @@ const DefaultSlotManagerModal = ({ visible, onClose, onUpdated }) => {
         loading={loading}
         pagination={false}
         size="small"
+        scroll={{ x: 'max-content' }}
       />
     </Modal>
   );

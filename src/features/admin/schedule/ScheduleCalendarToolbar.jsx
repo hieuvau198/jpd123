@@ -30,21 +30,8 @@ const ScheduleCalendarToolbar = ({
   filterSubjectId,
   onChangeSubject,
 }) => (
-  <div
-    style={{
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      flexWrap: 'wrap',
-      gap: 12,
-      padding: '10px 14px',
-      marginBottom: 16,
-      background: '#fafafa',
-      border: '1px solid #f0f0f0',
-      borderRadius: 8,
-    }}
-  >
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+  <div className="flex flex-wrap justify-between items-center gap-3 p-2.5 sm:px-3.5 mb-4 bg-[#fafafa] border border-[#f0f0f0] rounded-lg">
+    <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
       <Segmented
         value={viewMode}
         onChange={onChangeViewMode}
@@ -55,7 +42,7 @@ const ScheduleCalendarToolbar = ({
         ]}
       />
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+      <div className="flex flex-wrap items-center gap-1.5">
         <Button icon={<ChevronLeft size={15} />} onClick={() => onStep(-1)} />
         <DatePicker
           picker={viewMode === 'day' ? 'date' : viewMode}
@@ -63,13 +50,14 @@ const ScheduleCalendarToolbar = ({
           onChange={(val) => val && onChangeDate(val)}
           allowClear={false}
           format={viewMode === 'month' ? 'MM/YYYY' : viewMode === 'day' ? 'DD/MM/YYYY' : undefined}
+          style={{ width: 130 }}
         />
         <Button icon={<ChevronRight size={15} />} onClick={() => onStep(1)} />
         <Button onClick={() => onChangeDate(dayjs())}>Hôm nay</Button>
       </div>
     </div>
 
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+    <div className="flex flex-wrap items-center gap-2.5">
       <span style={{ fontWeight: 600, color: '#595959', fontSize: 13 }}>{rangeLabel}</span>
       <Button icon={<RefreshCw size={15} />} onClick={onRefresh} loading={loading}>
         Làm mới
@@ -88,18 +76,8 @@ const ScheduleCalendarToolbar = ({
       </Popconfirm>
     </div>
 
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 10,
-        flexWrap: 'wrap',
-        width: '100%',
-        paddingTop: 8,
-        borderTop: '1px solid #f0f0f0',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '1 1 220px', maxWidth: 280 }}>
+    <div className="flex flex-wrap items-center gap-2.5 w-full pt-2 border-t border-[#f0f0f0]">
+      <div className="flex items-center gap-1.5 w-full sm:w-auto sm:flex-[1_1_220px] sm:max-w-[280px]">
         <User size={15} style={{ color: '#595959', flexShrink: 0 }} />
         <Select
           allowClear
@@ -118,7 +96,7 @@ const ScheduleCalendarToolbar = ({
         />
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '1 1 220px', maxWidth: 280 }}>
+      <div className="flex items-center gap-1.5 w-full sm:w-auto sm:flex-[1_1_220px] sm:max-w-[280px]">
         <BookOpen size={15} style={{ color: '#595959', flexShrink: 0 }} />
         <Select
           allowClear

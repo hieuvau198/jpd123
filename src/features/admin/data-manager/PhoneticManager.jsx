@@ -182,14 +182,18 @@ const PhoneticManager = ({ icon, color, uploadText, uploadColor, externalTag, ex
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: externalTag !== undefined ? 'flex-end' : 'space-between', alignItems: 'center', marginBottom: 15 }}>
+      <div
+        className={`flex flex-wrap items-center gap-2.5 mb-4 ${
+          externalTag !== undefined ? 'justify-end' : 'justify-between'
+        }`}
+      >
         {externalTag === undefined && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Filter size={16} color="#888" />
+          <div className="flex items-center gap-2.5 w-full sm:w-auto">
+            <Filter size={16} color="#888" className="shrink-0" />
             <Select 
               value={internalTag} 
               onChange={setInternalTag} 
-              style={{ width: 200 }}
+              className="w-full sm:w-[200px]"
             >
               <Option value="none">None</Option>
               <Option value="all">All</Option>
@@ -200,7 +204,7 @@ const PhoneticManager = ({ icon, color, uploadText, uploadColor, externalTag, ex
           </div>
         )}
 
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div className="flex flex-wrap gap-2.5">
           {selectedRowKeys.length > 0 && (
             <Popconfirm title={`Delete ${selectedRowKeys.length} items?`} onConfirm={handleBulkDelete} okText="Yes" cancelText="No">
                <Button danger type="primary" icon={<Trash2 size={16}/>}>
@@ -214,7 +218,7 @@ const PhoneticManager = ({ icon, color, uploadText, uploadColor, externalTag, ex
         </div>
       </div>
       
-      <div style={{ marginBottom: 20, padding: 20, border: '1px dashed #d9d9d9', borderRadius: 8, background: '#fafafa' }}>
+      <div style={{ marginBottom: 20, padding: 16, border: '1px dashed #d9d9d9', borderRadius: 8, background: '#fafafa' }}>
         <Upload.Dragger accept=".json" multiple={true} showUploadList={false} beforeUpload={handleImport}>
           <p className="ant-upload-drag-icon"><UploadCloud size={32} color={uploadColor} /></p>
           <p className="ant-upload-text">{uploadText}</p>
@@ -228,8 +232,9 @@ const PhoneticManager = ({ icon, color, uploadText, uploadColor, externalTag, ex
         dataSource={sortedData} 
         rowKey="id"
         loading={loading}
-        pagination={{ pageSize: 10 }}
+        pagination={{ pageSize: 10, size: 'small' }}
         size="small"
+        scroll={{ x: 'max-content' }}
       />
 
       {/* EDIT MODAL */}

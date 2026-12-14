@@ -38,21 +38,9 @@ const UserFilter = ({
   );
 
   return (
-    <div
-      style={{
-        marginBottom: 16,
-        padding: '10px 14px',
-        background: '#fafafa',
-        border: '1px solid #f0f0f0',
-        borderRadius: 8,
-        display: 'flex',
-        alignItems: 'center',
-        gap: 12,
-        flexWrap: 'wrap',
-      }}
-    >
+    <div className="mb-4 p-2.5 sm:px-3.5 bg-[#fafafa] border border-[#f0f0f0] rounded-lg flex flex-wrap items-center gap-2.5 sm:gap-3">
       {/* Sort */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '1 1 240px', minWidth: 220 }}>
+      <div className="flex items-center gap-1.5 w-full sm:w-auto sm:flex-[1_1_220px]">
         <ArrowUpDown size={15} style={{ color: '#595959', flexShrink: 0 }} />
         <Select
           allowClear
@@ -66,7 +54,7 @@ const UserFilter = ({
       </div>
 
       {/* Grade multi-select */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '1.5 1 240px', minWidth: 200 }}>
+      <div className="flex items-center gap-1.5 w-full sm:w-auto sm:flex-[1.5_1_220px]">
         <GraduationCap size={16} style={{ color: '#595959', flexShrink: 0 }} />
         <Select
           mode="multiple"
@@ -82,7 +70,7 @@ const UserFilter = ({
       </div>
 
       {/* Role */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '0 1 160px', minWidth: 140 }}>
+      <div className="flex items-center gap-1.5 w-full sm:w-auto sm:flex-[0_1_160px] sm:min-w-[140px]">
         <Shield size={15} style={{ color: '#595959', flexShrink: 0 }} />
         <Select
           allowClear
@@ -96,7 +84,7 @@ const UserFilter = ({
       </div>
 
       {/* Status */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '0 1 190px', minWidth: 165 }}>
+      <div className="flex items-center gap-1.5 w-full sm:w-auto sm:flex-[0_1_190px] sm:min-w-[165px]">
         <Select
           allowClear
           placeholder="Trạng thái"

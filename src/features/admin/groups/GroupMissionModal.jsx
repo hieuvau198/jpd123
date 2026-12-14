@@ -117,7 +117,7 @@ export default function GroupMissionModal({ visible, onCancel, onSave, loading }
     });
   };
 
-  const FlexRow = ({ children }) => <div style={{ display: 'flex', gap: 10 }}>{children}</div>;
+  const FlexRow = ({ children }) => <div className="flex flex-col sm:flex-row gap-2.5">{children}</div>;
 
   return (
     <Modal title="Assign Mission to Group" open={visible} onCancel={onCancel} footer={null}>

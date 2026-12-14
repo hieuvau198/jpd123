@@ -53,18 +53,8 @@ const AdminDashboard = () => {
   const navigate = useNavigate();
 
   return (
-    <div style={{ maxWidth: 1000, margin: '48px auto 24px', padding: 20 }}>
-      <div style={{ marginBottom: 28 }}>
-        
-      </div>
-
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-          gap: 20,
-        }}
-      >
+    <div className="max-w-[1000px] mx-auto px-4 pt-16 pb-6 sm:px-5 sm:pt-14">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
         {ADMIN_SECTIONS.map((section) => {
           const IconComponent = section.icon;
           return (
@@ -74,20 +64,20 @@ const AdminDashboard = () => {
               onClick={() => navigate(section.path)}
               styles={{
                 body: {
-                  padding: '32px 24px',
+                  padding: '24px 20px',
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: 16,
+                  gap: 14,
                 },
               }}
               style={{ borderRadius: 12 }}
             >
               <div
                 style={{
-                  width: 60,
-                  height: 60,
+                  width: 56,
+                  height: 56,
                   borderRadius: 16,
                   background: section.bgTint,
                   display: 'flex',
@@ -95,10 +85,10 @@ const AdminDashboard = () => {
                   justifyContent: 'center',
                 }}
               >
-                <IconComponent size={30} color={section.accentColor} />
+                <IconComponent size={28} color={section.accentColor} />
               </div>
 
-              <Title level={3} style={{ margin: 0, fontSize: 24 }}>
+              <Title level={3} style={{ margin: 0, fontSize: 'clamp(19px, 4.5vw, 24px)' }}>
                 {section.title}
               </Title>
             </Card>

@@ -88,6 +88,7 @@ const TeachersTab = ({ teachers, classes, subjects, subjectsMap, loading, onRefr
         rowKey="id"
         loading={loading || saving}
         pagination={{ pageSize: 10, size: 'small' }}
+        scroll={{ x: 'max-content' }}
       />
 
       <Modal
@@ -134,7 +135,7 @@ const TeachersTab = ({ teachers, classes, subjects, subjectsMap, loading, onRefr
               options={subjects.map((s) => ({ value: s.id, label: s.name }))}
             />
           </Form.Item>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
             <Form.Item name="phone" label="SĐT">
               <Input placeholder="Chưa rõ" />
             </Form.Item>

@@ -131,7 +131,7 @@ export default function MissionFormModal({ visible, onCancel, onSave, editingRec
   };
 
   // Reusable flex wrapper
-  const FlexRow = ({ children }) => <div style={{ display: 'flex', gap: 10 }}>{children}</div>;
+  const FlexRow = ({ children }) => <div className="flex flex-col sm:flex-row gap-2.5">{children}</div>;
 
   return (
     <Modal title={editingRecord ? "Edit Mission" : "Assign Mission"} open={visible} onCancel={onCancel} footer={null}>

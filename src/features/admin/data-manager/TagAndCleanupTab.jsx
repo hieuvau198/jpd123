@@ -384,46 +384,40 @@ const TagAndCleanupTab = ({ onTagsChanged }) => {
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
       {/* SECTION 1: TAG CRUD BY DATA TYPE */}
       <Card
+        styles={{ header: { padding: '12px 16px' }, body: { padding: '12px 16px' } }}
         title={
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            <Tags size={18} color="#1890ff" />
-            <span>Quản lý Tag theo loại dữ liệu</span>
-          </span>
-        }
-        extra={
-          <Space>
-            <Button icon={<RefreshCw size={15} />} onClick={() => loadTags(true)} loading={loadingTags}>
-              Làm mới
-            </Button>
-            <Button type="primary" icon={<Plus size={16} />} onClick={openCreateModal}>
-              Thêm Tag mới
-            </Button>
-          </Space>
+          <div className="flex flex-wrap items-center justify-between gap-2 py-1">
+            <span className="inline-flex items-center gap-2">
+              <Tags size={18} color="#1890ff" className="shrink-0" />
+              <span className="whitespace-normal">Quản lý Tag theo loại dữ liệu</span>
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="small" icon={<RefreshCw size={14} />} onClick={() => loadTags(true)} loading={loadingTags}>
+                Làm mới
+              </Button>
+              <Button size="small" type="primary" icon={<Plus size={15} />} onClick={openCreateModal}>
+                Thêm Tag mới
+              </Button>
+            </div>
+          </div>
         }
       >
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: 12,
-            marginBottom: 16,
-          }}
-        >
-          <Segmented
-            value={selectedType}
-            onChange={(val) => {
-              setSelectedType(val);
-              setGradeFilter('all');
-            }}
-            options={TAG_DATA_TYPES}
-          />
+        <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
+          <div className="max-w-full overflow-x-auto">
+            <Segmented
+              value={selectedType}
+              onChange={(val) => {
+                setSelectedType(val);
+                setGradeFilter('all');
+              }}
+              options={TAG_DATA_TYPES}
+            />
+          </div>
 
           <Select
             value={gradeFilter}
             onChange={setGradeFilter}
-            style={{ width: 220 }}
+            className="w-full sm:w-[220px]"
             options={[
               { value: 'all', label: 'Tất cả khối' },
               { value: '__common__', label: 'Tag dùng chung mọi khối' },
@@ -437,8 +431,9 @@ const TagAndCleanupTab = ({ onTagsChanged }) => {
           dataSource={filteredTags}
           rowKey="id"
           loading={loadingTags}
-          pagination={{ pageSize: 10 }}
+          pagination={{ pageSize: 10, size: 'small' }}
           size="small"
+          scroll={{ x: 'max-content' }}
           locale={{
             emptyText: 'Chưa có tag nào cho mục này. Nhấn "Thêm Tag mới" để tạo.',
           }}

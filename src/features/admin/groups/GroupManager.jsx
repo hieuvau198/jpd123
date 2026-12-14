@@ -277,25 +277,27 @@ const GroupManager = () => {
   ];
 
   return (
-    <div style={{ maxWidth: 1200, margin: '40px auto', padding: 20 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-          <Button icon={<ArrowLeft size={16} />} onClick={() => navigate('/admin/users')}></Button>
-          <Title level={3} style={{ margin: 0 }}>Group Management</Title>
+    <div className="max-w-[1200px] mx-auto px-3 pt-14 pb-6 sm:px-6 md:pt-12">
+      <div className="flex flex-wrap justify-between items-center gap-3 mb-5">
+        <div className="flex items-center gap-3">
+          <Button icon={<ArrowLeft size={16} />} onClick={() => navigate('/admin/users')} />
+          <Title level={3} style={{ margin: 0, fontSize: 'clamp(18px, 4.5vw, 24px)' }}>
+            Group Management
+          </Title>
         </div>
-        
+
         <Button type="primary" icon={<Plus size={16} />} onClick={() => handleShowModal()}>
           New Group
         </Button>
       </div>
 
-      <Card>
-        <Table 
-          columns={columns} 
-          dataSource={groups} 
-          rowKey="id" 
-          loading={loading} 
-          scroll={{ x: true }} 
+      <Card styles={{ body: { padding: 12 } }}>
+        <Table
+          columns={columns}
+          dataSource={groups}
+          rowKey="id"
+          loading={loading}
+          scroll={{ x: 'max-content' }}
         />
       </Card>
 

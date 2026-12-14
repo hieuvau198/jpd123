@@ -132,20 +132,22 @@ const UserHistoryPage = () => {
   ];
 
   return (
-    <div style={{ maxWidth: 1200, margin: '40px auto', padding: 20 }}>
-      <div style={{ display: 'flex', alignItems: 'center', marginBottom: 20, gap: '15px' }}>
-        <Button icon={<ArrowLeft size={16} />} onClick={() => navigate('/admin/users')}></Button>
-        <Title level={3} style={{ margin: 0 }}>All Users Practice History</Title>
+    <div className="max-w-[1200px] mx-auto px-3 pt-14 pb-6 sm:px-6 md:pt-12">
+      <div className="flex flex-wrap items-center mb-5 gap-3">
+        <Button icon={<ArrowLeft size={16} />} onClick={() => navigate('/admin/users')} />
+        <Title level={3} style={{ margin: 0, fontSize: 'clamp(18px, 4.5vw, 24px)' }}>
+          All Users Practice History
+        </Title>
       </div>
 
-      <Card>
-        <Table 
-          columns={userColumns} 
-          dataSource={users} 
-          rowKey="id" 
-          loading={loading} 
-          pagination={{ pageSize: 10 }}
-          scroll={{ x: true }}
+      <Card styles={{ body: { padding: 12 } }}>
+        <Table
+          columns={userColumns}
+          dataSource={users}
+          rowKey="id"
+          loading={loading}
+          pagination={{ pageSize: 10, size: 'small' }}
+          scroll={{ x: 'max-content' }}
         />
       </Card>
 
@@ -156,12 +158,12 @@ const UserHistoryPage = () => {
         footer={null}
         width={800}
       >
-        <Table 
-          dataSource={selectedUser?.practices || []} 
-          columns={historyColumns} 
-          rowKey="id" 
-          pagination={{ pageSize: 5 }}
-          scroll={{ x: true }}
+        <Table
+          dataSource={selectedUser?.practices || []}
+          columns={historyColumns}
+          rowKey="id"
+          pagination={{ pageSize: 5, size: 'small' }}
+          scroll={{ x: 'max-content' }}
         />
       </Modal>
     </div>

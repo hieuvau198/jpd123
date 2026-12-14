@@ -243,6 +243,7 @@ const ClassStudentsPanel = ({
           loading={actionLoading}
           pagination={{ pageSize: 8, size: 'small' }}
           size="small"
+          scroll={{ x: 'max-content' }}
           onRow={(record) => ({
             onClick: () => openStudentDetail(record),
             style: { cursor: 'pointer' },
@@ -264,7 +265,7 @@ const ClassStudentsPanel = ({
         destroyOnHidden
       >
         <Form form={studentEditForm} layout="vertical">
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
             <Form.Item
               name="name"
               label="Họ và tên"
@@ -280,7 +281,7 @@ const ClassStudentsPanel = ({
             </Form.Item>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
             <Form.Item name="username" label="Tên đăng nhập">
               <Input disabled />
             </Form.Item>
@@ -293,7 +294,7 @@ const ClassStudentsPanel = ({
             </Form.Item>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
             <Form.Item name="phone" label="SĐT cá nhân">
               <Input placeholder="Chưa rõ" />
             </Form.Item>
@@ -302,7 +303,7 @@ const ClassStudentsPanel = ({
             </Form.Item>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
             <Form.Item name="school" label="Trường đang học">
               <Input placeholder="Chưa rõ" />
             </Form.Item>

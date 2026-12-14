@@ -449,8 +449,9 @@ const ExamManager = ({
         dataSource={sortedData}
         rowKey="id"
         loading={loading}
-        pagination={{ pageSize: 10 }}
+        pagination={{ pageSize: 10, size: 'small' }}
         size="small"
+        scroll={{ x: 'max-content' }}
       />
 
       <Modal

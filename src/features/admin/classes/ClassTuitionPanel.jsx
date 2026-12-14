@@ -437,7 +437,7 @@ const ClassTuitionPanel = ({
           gap: 10,
         }}
       >
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
             <Text strong style={{ display: 'block', fontSize: 12, marginBottom: 4 }}>
               Trạng thái
@@ -468,7 +468,7 @@ const ClassTuitionPanel = ({
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
             <Text strong style={{ display: 'block', fontSize: 12, marginBottom: 4 }}>
               Người nhận
@@ -516,7 +516,7 @@ const ClassTuitionPanel = ({
           />
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 2 }}>
+        <div className="flex flex-wrap justify-between items-center gap-2 mt-0.5">
           <Text type="secondary" style={{ fontSize: 12 }}>
             {rec.paidAt && (rec.status === 'paid' || rec.status === 'discounted')
               ? `Thời gian ghi nhận: ${dayjs(rec.paidAt).format('DD/MM/YYYY HH:mm')}`
@@ -619,6 +619,7 @@ const ClassTuitionPanel = ({
         loading={saving}
         pagination={{ pageSize: 8, size: 'small' }}
         size="small"
+        scroll={{ x: 'max-content' }}
         expandable={{
           expandedRowKeys,
           showExpandColumn: false,

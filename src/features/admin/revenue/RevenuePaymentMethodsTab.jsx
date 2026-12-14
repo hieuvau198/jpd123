@@ -228,7 +228,7 @@ const RevenuePaymentMethodsTab = ({
           loading={loading || saving}
           pagination={{ pageSize: 10, size: 'small' }}
           size="small"
-          scroll={{ x: true }}
+          scroll={{ x: 'max-content' }}
         />
       )}
 
@@ -248,7 +248,7 @@ const RevenuePaymentMethodsTab = ({
         destroyOnHidden
       >
         <Form form={form} layout="vertical" style={{ marginTop: 12 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
             <Form.Item
               name="name"
               label="Tên hình thức"
@@ -273,7 +273,7 @@ const RevenuePaymentMethodsTab = ({
 
           {watchedType !== 'cash' && (
             <>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
                 <Form.Item name="bankName" label="Ngân hàng / Ví / Nhà cung cấp">
                   <Input placeholder="VD: Vietcombank, MB, MoMo..." />
                 </Form.Item>

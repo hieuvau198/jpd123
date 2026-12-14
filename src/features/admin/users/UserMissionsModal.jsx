@@ -69,17 +69,24 @@ const UserMissionsModal = ({
       width={900}
       footer={null}
     >
-      <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', gap: '8px' }}>
+      <div className="mb-4 flex flex-wrap justify-between gap-2">
+        <div className="flex flex-wrap gap-2">
           {/* Add the Recalculate button here */}
-          <RecalculateCoinsButton 
-            missions={missions} 
-            onRefresh={onRefresh} 
+          <RecalculateCoinsButton
+            missions={missions}
+            onRefresh={onRefresh}
           />
           <Button type="primary" onClick={onAssignNew}>New</Button>
         </div>
       </div>
-      <Table columns={columns} dataSource={missions} rowKey="id" loading={loading} size="small" />
+      <Table
+        columns={columns}
+        dataSource={missions}
+        rowKey="id"
+        loading={loading}
+        size="small"
+        scroll={{ x: 'max-content' }}
+      />
     </Modal>
   );
 };

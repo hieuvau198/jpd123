@@ -676,6 +676,7 @@ const ClassSessionsPanel = ({
           loading={actionLoading}
           pagination={{ pageSize: 8, size: 'small' }}
           size="small"
+          scroll={{ x: 'max-content' }}
         />
       )}
 
@@ -695,7 +696,7 @@ const ClassSessionsPanel = ({
         destroyOnHidden
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <Text strong style={{ display: 'block', marginBottom: 6 }}>
                 Ngày bắt đầu
@@ -734,19 +735,22 @@ const ClassSessionsPanel = ({
             <Text strong style={{ display: 'block', marginBottom: 6 }}>
               Tùy chọn lặp lại
             </Text>
-            <Radio.Group
-              value={addRepeatMode}
-              onChange={(e) => setAddRepeatMode(e.target.value)}
-              optionType="button"
-              buttonStyle="solid"
-              size="small"
-            >
-              <Radio.Button value="single">
-                Chỉ ngày {addDate ? addDate.format('DD/MM') : ''}
-              </Radio.Button>
-              <Radio.Button value="week">Theo tuần</Radio.Button>
-              <Radio.Button value="month">Từ ngày chọn đến hết tháng</Radio.Button>
-            </Radio.Group>
+            <div className="max-w-full overflow-x-auto">
+              <Radio.Group
+                value={addRepeatMode}
+                onChange={(e) => setAddRepeatMode(e.target.value)}
+                optionType="button"
+                buttonStyle="solid"
+                size="small"
+                className="flex flex-wrap gap-1"
+              >
+                <Radio.Button value="single">
+                  Chỉ ngày {addDate ? addDate.format('DD/MM') : ''}
+                </Radio.Button>
+                <Radio.Button value="week">Theo tuần</Radio.Button>
+                <Radio.Button value="month">Từ ngày chọn đến hết tháng</Radio.Button>
+              </Radio.Group>
+            </div>
 
             {addRepeatMode !== 'single' && addWeekStart && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10 }}>
@@ -772,7 +776,7 @@ const ClassSessionsPanel = ({
           </div>
 
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <div className="flex flex-wrap justify-between items-center gap-2 mb-1.5">
               <Text strong>
                 Học sinh tham gia ({addStudentIds.length}/{classStudents.length} trong lớp)
               </Text>
@@ -840,17 +844,7 @@ const ClassSessionsPanel = ({
       >
         {editingSession && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                gap: 12,
-                padding: 12,
-                background: '#fafafa',
-                borderRadius: 8,
-                border: '1px solid #f0f0f0',
-              }}
-            >
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-[#fafafa] rounded-lg border border-[#f0f0f0]">
               <div>
                 <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 13 }}>
                   Ngày học
@@ -885,7 +879,7 @@ const ClassSessionsPanel = ({
               </div>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div className="flex flex-wrap justify-between items-center gap-2">
               <Text strong>Danh sách học sinh ({draftAttendees.length})</Text>
               {draftAttendees.length > 0 && (
                 <Button
@@ -905,13 +899,8 @@ const ClassSessionsPanel = ({
                 {draftAttendees.map((att) => (
                   <div
                     key={att.id}
+                    className="flex flex-wrap justify-between items-center gap-2 px-3 py-2 border border-[#f0f0f0] rounded-lg"
                     style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      padding: '8px 12px',
-                      border: '1px solid #f0f0f0',
-                      borderRadius: 8,
                       background: att.isNew ? '#f6ffed' : '#fff',
                     }}
                   >
@@ -941,16 +930,7 @@ const ClassSessionsPanel = ({
             )}
 
             {/* Thêm học sinh vào buổi học */}
-            <div
-              style={{
-                display: 'flex',
-                gap: 8,
-                padding: 10,
-                background: '#fafafa',
-                borderRadius: 8,
-                border: '1px solid #f0f0f0',
-              }}
-            >
+            <div className="flex flex-col sm:flex-row gap-2 p-2.5 bg-[#fafafa] rounded-lg border border-[#f0f0f0]">
               <Select
                 mode="multiple"
                 allowClear

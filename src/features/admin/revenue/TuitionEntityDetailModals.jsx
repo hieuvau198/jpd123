@@ -47,7 +47,7 @@ const TuitionEntityDetailModals = ({
           <Descriptions
             bordered
             size="small"
-            column={2}
+            column={{ xs: 1, sm: 2 }}
             items={[
               {
                 key: 'name',
@@ -82,7 +82,7 @@ const TuitionEntityDetailModals = ({
               {
                 key: 'address',
                 label: 'Địa chỉ',
-                span: 2,
+                span: { xs: 1, sm: 2 },
                 children: selectedStudent.address || 'Chưa rõ',
               },
             ]}
@@ -97,6 +97,7 @@ const TuitionEntityDetailModals = ({
               rowKey="key"
               size="small"
               pagination={false}
+              scroll={{ x: 'max-content' }}
               columns={[
                 {
                   title: 'Lớp học',
@@ -178,7 +179,7 @@ const TuitionEntityDetailModals = ({
           <Descriptions
             bordered
             size="small"
-            column={2}
+            column={{ xs: 1, sm: 2 }}
             items={[
               {
                 key: 'name',
@@ -207,7 +208,7 @@ const TuitionEntityDetailModals = ({
               {
                 key: 'school',
                 label: 'Trường đang dạy',
-                span: 2,
+                span: { xs: 1, sm: 2 },
                 children: selectedTeacher.school || 'Chưa rõ',
               },
             ]}

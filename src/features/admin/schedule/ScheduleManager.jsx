@@ -125,23 +125,14 @@ const ScheduleManager = () => {
   };
 
   return (
-    <div style={{ width: '100%', padding: '20px 24px', background: '#fff', minHeight: '100vh' }}>
+    <div className="w-full min-h-screen bg-white px-3 pb-6 pt-14 sm:px-6 md:pt-5">
       {/* Header */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          marginBottom: 16,
-          marginLeft: 108,
-          gap: 12,
-          flexWrap: 'wrap',
-        }}
-      >
+      <div className="flex flex-wrap items-center mb-4 gap-3 md:ml-[108px]">
         <Button icon={<ArrowLeft size={16} />} onClick={() => navigate('/admin')}>
           Admin
         </Button>
-        <Title level={3} style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Calendar size={22} color="#722ed1" /> Lịch học
+        <Title level={3} style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8, fontSize: 'clamp(18px, 4.5vw, 24px)' }}>
+          <Calendar size={22} color="#722ed1" className="shrink-0" /> Lịch học
         </Title>
       </div>
 

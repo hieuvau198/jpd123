@@ -369,24 +369,14 @@ const UserManager = () => {
   }, [isMobile, subjects]);
 
   return (
-    <div style={{ width: '100%', padding: '20px 24px', background: '#fff', minHeight: '100vh' }}>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: 16,
-          marginLeft: 108,
-          gap: 12,
-          flexWrap: 'wrap',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+    <div className="w-full min-h-screen bg-white px-3 pb-6 pt-14 sm:px-6 md:pt-5">
+      <div className="flex flex-wrap justify-between items-center gap-3 mb-4 md:ml-[108px] md:mr-[90px]">
+        <div className="flex items-center gap-2.5 min-w-0">
           <Button icon={<ArrowLeft size={16} />} onClick={() => navigate('/admin')}>
             Admin
           </Button>
           <Title level={3} style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8, fontSize: 'clamp(18px, 4vw, 24px)' }}>
-            <Users size={22} color="#1890ff" /> User Management
+            <Users size={22} color="#1890ff" className="shrink-0" /> User Management
           </Title>
         </div>
         <Button type="primary" icon={<UserPlus size={16} />} onClick={() => handleOpenUserModal()}>
@@ -470,6 +460,7 @@ const UserManager = () => {
               : undefined
           }
           pagination={{ pageSize: 8, size: 'small' }}
+          scroll={{ x: 'max-content' }}
         />
 
       {/* User Create / Edit Modal */}

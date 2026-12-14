@@ -162,25 +162,15 @@ const RevenueManager = () => {
   ];
 
   return (
-    <div style={{ width: '100%', padding: '20px 24px', background: '#fff', minHeight: '100vh' }}>
+    <div className="w-full min-h-screen bg-white px-3 pb-6 pt-14 sm:px-6 md:pt-5">
       {/* Header */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: 16,
-          marginLeft: 108,
-          gap: 12,
-          flexWrap: 'wrap',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div className="flex flex-wrap items-center justify-between mb-4 gap-3 md:ml-[108px] md:mr-[90px]">
+        <div className="flex items-center gap-2.5 min-w-0">
           <Button icon={<ArrowLeft size={16} />} onClick={() => navigate('/admin')}>
             Admin
           </Button>
-          <Title level={3} style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <TrendingUp size={22} color="#13c2c2" /> Doanh thu
+          <Title level={3} style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8, fontSize: 'clamp(18px, 4.5vw, 24px)' }}>
+            <TrendingUp size={22} color="#13c2c2" className="shrink-0" /> Doanh thu
           </Title>
         </div>
 

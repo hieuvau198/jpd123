@@ -134,11 +134,15 @@ const ChemistryManager = ({ icon, color, uploadText, uploadColor, fetchFn, fetch
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: externalTag !== undefined ? 'flex-end' : 'space-between', alignItems: 'center', marginBottom: 15 }}>
+      <div
+        className={`flex flex-wrap items-center gap-2.5 mb-4 ${
+          externalTag !== undefined ? 'justify-end' : 'justify-between'
+        }`}
+      >
         {externalTag === undefined && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Filter size={16} color="#888" />
-            <Select value={internalTag} onChange={setInternalTag} style={{ width: 200 }}>
+          <div className="flex items-center gap-2.5 w-full sm:w-auto">
+            <Filter size={16} color="#888" className="shrink-0" />
+            <Select value={internalTag} onChange={setInternalTag} className="w-full sm:w-[200px]">
               <Option value="none">None</Option>
               <Option value="all">All</Option>
               {tagsData.map(tag => <Option key={tag.id} value={tag.id}>{tag.name}</Option>)}
@@ -150,7 +154,7 @@ const ChemistryManager = ({ icon, color, uploadText, uploadColor, fetchFn, fetch
         </Button>
       </div>
       
-      <div style={{ marginBottom: 20, padding: 20, border: '1px dashed #d9d9d9', borderRadius: 8, background: '#fafafa' }}>
+      <div style={{ marginBottom: 20, padding: 16, border: '1px dashed #d9d9d9', borderRadius: 8, background: '#fafafa' }}>
         <Upload.Dragger accept=".json,.txt" multiple={true} showUploadList={false} beforeUpload={handleImport}>
           <p className="ant-upload-drag-icon"><UploadCloud size={32} color={uploadColor} /></p>
           <p className="ant-upload-text">{uploadText}</p>
@@ -158,7 +162,7 @@ const ChemistryManager = ({ icon, color, uploadText, uploadColor, fetchFn, fetch
         </Upload.Dragger>
       </div>
 
-      <Table columns={columns} dataSource={sortedData} rowKey="id" loading={loading} pagination={{ pageSize: 10 }} size="small" />
+      <Table columns={columns} dataSource={sortedData} rowKey="id" loading={loading} pagination={{ pageSize: 10, size: 'small' }} size="small" scroll={{ x: 'max-content' }} />
 
       <Modal
         title={`Preview: ${previewData?.title}`} open={previewVisible} onCancel={() => setPreviewVisible(false)}

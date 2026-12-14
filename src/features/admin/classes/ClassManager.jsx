@@ -319,22 +319,13 @@ const ClassManager = () => {
   ];
 
   return (
-    <div style={{ width: '100%', padding: '20px 24px', background: '#fff', minHeight: '100vh' }}>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          marginBottom: 16,
-          marginLeft: 108,
-          gap: 12,
-          flexWrap: 'wrap',
-        }}
-      >
+    <div className="w-full min-h-screen bg-white px-3 pb-6 pt-14 sm:px-6 md:pt-5">
+      <div className="flex flex-wrap items-center mb-4 gap-3 md:ml-[108px]">
         <Button icon={<ArrowLeft size={16} />} onClick={() => navigate('/admin')}>
           Admin
         </Button>
-        <Title level={3} style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-          <BookOpen size={22} color="#fa8c16" /> Lớp học
+        <Title level={3} style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8, fontSize: 'clamp(18px, 4.5vw, 24px)' }}>
+          <BookOpen size={22} color="#fa8c16" className="shrink-0" /> Lớp học
         </Title>
       </div>
 
@@ -357,19 +348,7 @@ const ClassManager = () => {
             </Button>
           </div>
 
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              gap: 10,
-              padding: '10px 14px',
-              marginBottom: 14,
-              background: '#fafafa',
-              border: '1px solid #f0f0f0',
-              borderRadius: 8,
-            }}
-          >
+          <div className="flex flex-wrap items-center gap-2.5 p-2.5 sm:px-3.5 mb-3.5 bg-[#fafafa] border border-[#f0f0f0] rounded-lg">
             <DatePicker
               picker="month"
               value={filterMonth}
@@ -377,7 +356,7 @@ const ClassManager = () => {
               format="MM/YYYY"
               placeholder="Tất cả tháng"
               allowClear
-              style={{ width: 140 }}
+              className="w-full sm:w-[140px]"
             />
             <Select
               allowClear
@@ -387,7 +366,7 @@ const ClassManager = () => {
               onChange={setFilterTeacherId}
               optionFilterProp="label"
               options={teachers.map((t) => ({ value: t.id, label: t.name || t.username }))}
-              style={{ minWidth: 160 }}
+              className="w-full sm:w-auto sm:min-w-[160px]"
             />
             <Select
               allowClear
@@ -397,7 +376,7 @@ const ClassManager = () => {
               onChange={setFilterSubjectId}
               optionFilterProp="label"
               options={subjects.map((s) => ({ value: s.id, label: s.name }))}
-              style={{ minWidth: 150 }}
+              className="w-full sm:w-auto sm:min-w-[150px]"
             />
             <Select
               allowClear
@@ -405,7 +384,7 @@ const ClassManager = () => {
               value={filterGrade}
               onChange={setFilterGrade}
               options={CLASS_GRADE_OPTIONS.map((g) => ({ value: g, label: g }))}
-              style={{ minWidth: 120 }}
+              className="w-full sm:w-auto sm:min-w-[120px]"
             />
             <Select
               allowClear
@@ -413,7 +392,7 @@ const ClassManager = () => {
               value={filterStatus}
               onChange={setFilterStatus}
               options={CLASS_STATUS_OPTIONS}
-              style={{ minWidth: 135 }}
+              className="w-full sm:w-auto sm:min-w-[135px]"
             />
             <Button
               type="link"
@@ -427,50 +406,50 @@ const ClassManager = () => {
           </div>
 
           <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: selectedClass
-                ? 'repeat(auto-fit, minmax(360px, 1fr))'
-                : '1fr',
-              gap: 16,
-              alignItems: 'start',
-            }}
+            className={`grid gap-4 items-start ${
+              selectedClass ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1'
+            }`}
           >
-            <Table
-              dataSource={filteredClasses}
-              columns={classColumns}
-              rowKey="id"
-              loading={loading}
-              pagination={{ pageSize: 10, size: 'small' }}
-              onRow={(record) => ({
-                onClick: () => setSelectedClass(record),
-                style: {
-                  cursor: 'pointer',
-                  background: selectedClass?.id === record.id ? '#e6f4ff' : undefined,
-                },
-              })}
-            />
+            <div className="min-w-0">
+              <Table
+                dataSource={filteredClasses}
+                columns={classColumns}
+                rowKey="id"
+                loading={loading}
+                pagination={{ pageSize: 10, size: 'small' }}
+                scroll={{ x: 'max-content' }}
+                onRow={(record) => ({
+                  onClick: () => setSelectedClass(record),
+                  style: {
+                    cursor: 'pointer',
+                    background: selectedClass?.id === record.id ? '#e6f4ff' : undefined,
+                  },
+                })}
+              />
+            </div>
 
-            <ClassDetailPanel
-              selectedClass={selectedClass}
-              detailTab={detailTab}
-              onDetailTabChange={setDetailTab}
-              detailForm={detailForm}
-              subjects={subjects}
-              teachers={teachers}
-              students={students}
-              receivers={receivers}
-              defaultSlots={defaultSlots}
-              allSlots={allSlots}
-              paymentMethods={paymentMethods}
-              slotRequests={slotRequests}
-              loading={loading}
-              onSave={handleSaveDetailClass}
-              onDelete={handleDeleteSelectedClass}
-              onClose={() => setSelectedClass(null)}
-              onRefresh={fetchData}
-              onQuickCreateStudent={() => openQuickStudentModal('detail')}
-            />
+            <div className="min-w-0">
+              <ClassDetailPanel
+                selectedClass={selectedClass}
+                detailTab={detailTab}
+                onDetailTabChange={setDetailTab}
+                detailForm={detailForm}
+                subjects={subjects}
+                teachers={teachers}
+                students={students}
+                receivers={receivers}
+                defaultSlots={defaultSlots}
+                allSlots={allSlots}
+                paymentMethods={paymentMethods}
+                slotRequests={slotRequests}
+                loading={loading}
+                onSave={handleSaveDetailClass}
+                onDelete={handleDeleteSelectedClass}
+                onClose={() => setSelectedClass(null)}
+                onRefresh={fetchData}
+                onQuickCreateStudent={() => openQuickStudentModal('detail')}
+              />
+            </div>
           </div>
         </div>
       )}

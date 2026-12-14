@@ -79,7 +79,7 @@ const EditTuitionModal = ({
           </Text>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 13 }}>
               Trạng thái
@@ -112,7 +112,7 @@ const EditTuitionModal = ({
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 13 }}>
               Người nhận

@@ -268,13 +268,13 @@ const StudentScheduleModal = ({ visible, onClose, student }) => {
         width={760}
         centered
         footer={
-          <div className="flex justify-between items-center py-1">
+          <div className="flex flex-wrap justify-between items-center gap-2 py-1">
             <div className="flex items-center gap-2">
               {hasChanges && (
                 <Badge status="processing" text={<span className="text-xs text-amber-600 font-medium">Có thay đổi chưa lưu</span>} />
               )}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {hasChanges && (
                 <Button
                   icon={<RotateCcw size={14} />}
@@ -302,17 +302,18 @@ const StudentScheduleModal = ({ visible, onClose, student }) => {
         }
       >
         {/* Thanh thêm buổi học nhanh (chỉ thêm vào bộ nhớ tạm) */}
-        <div className="flex flex-wrap gap-2 items-center mb-4 p-3 bg-slate-50 rounded-xl border border-slate-100">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 items-stretch sm:items-center mb-4 p-3 bg-slate-50 rounded-xl border border-slate-100">
           <DatePicker
             placeholder="Date"
             value={selectedDate}
             onChange={(d) => setSelectedDate(d)}
             format="YYYY-MM-DD"
+            className="w-full sm:w-auto"
           />
           <Select
             placeholder="Slot"
             allowClear
-            style={{ minWidth: 200 }}
+            className="w-full sm:w-auto sm:min-w-[200px]"
             value={selectedDefaultSlotId}
             onChange={(v) => setSelectedDefaultSlotId(v)}
             options={defaultSlots.map((ds) => ({
@@ -322,7 +323,7 @@ const StudentScheduleModal = ({ visible, onClose, student }) => {
                 : `${ds.startTime} - ${ds.endTime}`,
             }))}
           />
-          <Button type="primary" icon={<Plus size={16} />} onClick={handleAddSlot}>
+          <Button type="primary" icon={<Plus size={16} />} onClick={handleAddSlot} className="w-full sm:w-auto">
             Add
           </Button>
         </div>
@@ -332,8 +333,9 @@ const StudentScheduleModal = ({ visible, onClose, student }) => {
           columns={columns}
           rowKey="id"
           loading={loading}
-          pagination={{ pageSize: 6 }}
-          size="middle"
+          pagination={{ pageSize: 6, size: 'small' }}
+          size="small"
+          scroll={{ x: 'max-content' }}
         />
       </Modal>
 

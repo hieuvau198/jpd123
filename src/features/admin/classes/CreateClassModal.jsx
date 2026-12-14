@@ -43,7 +43,7 @@ const CreateClassModal = ({
       destroyOnHidden
     >
       <Form form={form} layout="vertical">
-        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 12 }}>
+        <div className="grid grid-cols-1 sm:grid-cols-[2fr_1fr] gap-x-3">
           <Form.Item
             name="name"
             label="Tên lớp học"
@@ -56,7 +56,7 @@ const CreateClassModal = ({
           </Form.Item>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
           <Form.Item name="status" label="Trạng thái lớp">
             <Select options={CLASS_STATUS_OPTIONS} />
           </Form.Item>
@@ -71,7 +71,7 @@ const CreateClassModal = ({
           </Form.Item>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
           <Form.Item name="subjectId" label="Môn học">
             <Select
               allowClear
@@ -101,14 +101,7 @@ const CreateClassModal = ({
           <Switch checkedChildren="Công khai" unCheckedChildren="Riêng tư" />
         </Form.Item>
 
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: 6,
-          }}
-        >
+        <div className="flex flex-wrap justify-between items-center gap-2 mb-1.5">
           <Text strong style={{ fontSize: 14 }}>
             Ngày bắt đầu & Ngày kết thúc
           </Text>
@@ -120,14 +113,7 @@ const CreateClassModal = ({
           <DatePicker.RangePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
         </Form.Item>
 
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: 6,
-          }}
-        >
+        <div className="flex flex-wrap justify-between items-center gap-2 mb-1.5">
           <Text strong style={{ fontSize: 14 }}>
             Học sinh của lớp{' '}
             {createGrade && createGrade !== 'Tự do' ? (

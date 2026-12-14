@@ -572,6 +572,7 @@ const QuickAttendanceModal = ({
                     onChange={(e) => setAttendanceStatus(e.target.value)}
                     optionType="button"
                     buttonStyle="solid"
+                    className="flex flex-wrap gap-1"
                   >
                     <Radio.Button value="present">Có mặt</Radio.Button>
                     <Radio.Button value="absent">Vắng</Radio.Button>
@@ -579,7 +580,7 @@ const QuickAttendanceModal = ({
                   </Radio.Group>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                <div className="flex flex-wrap justify-end gap-2">
                   <Button onClick={resetStudentSelection} disabled={submitting}>
                     Chọn HS khác
                   </Button>
@@ -632,6 +633,7 @@ const QuickAttendanceModal = ({
                     onChange={(e) => setAttendanceStatus(e.target.value)}
                     optionType="button"
                     buttonStyle="solid"
+                    className="flex flex-wrap gap-1"
                   >
                     <Radio.Button value="present">Có mặt</Radio.Button>
                     <Radio.Button value="absent">Vắng</Radio.Button>
@@ -639,7 +641,7 @@ const QuickAttendanceModal = ({
                   </Radio.Group>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                <div className="flex flex-wrap justify-end gap-2">
                   <Button onClick={resetStudentSelection} disabled={submitting}>
                     Không thêm
                   </Button>

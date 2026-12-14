@@ -185,18 +185,15 @@ const GenericManager = ({
   return (
     <div>
       <div
-        style={{
-          display: 'flex',
-          justifyContent: externalTag !== undefined ? 'flex-end' : 'space-between',
-          alignItems: 'center',
-          marginBottom: 15,
-        }}
+        className={`flex flex-wrap items-center gap-2.5 mb-4 ${
+          externalTag !== undefined ? 'justify-end' : 'justify-between'
+        }`}
       >
         {externalTag === undefined &&
           (fetchByTagFn ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <Filter size={16} color="#888" />
-              <Select value={internalTag} onChange={setInternalTag} style={{ width: 200 }}>
+            <div className="flex items-center gap-2.5 w-full sm:w-auto">
+              <Filter size={16} color="#888" className="shrink-0" />
+              <Select value={internalTag} onChange={setInternalTag} className="w-full sm:w-[200px]">
                 <Option value="none">None</Option>
                 <Option value="all">All</Option>
                 {tagsData.map((tag) => (
@@ -210,7 +207,7 @@ const GenericManager = ({
             <div />
           ))}
 
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div className="flex flex-wrap gap-2.5">
           {selectedRowKeys.length > 0 && (
             <Popconfirm
               title={`Delete ${selectedRowKeys.length} items?`}
@@ -237,7 +234,7 @@ const GenericManager = ({
       <div
         style={{
           marginBottom: 20,
-          padding: 20,
+          padding: 16,
           border: '1px dashed #d9d9d9',
           borderRadius: 8,
           background: '#fafafa',
@@ -263,8 +260,9 @@ const GenericManager = ({
         dataSource={sortedData}
         rowKey="id"
         loading={loading}
-        pagination={{ pageSize: 10 }}
+        pagination={{ pageSize: 10, size: 'small' }}
         size="small"
+        scroll={{ x: 'max-content' }}
       />
 
       <DataPreviewModal

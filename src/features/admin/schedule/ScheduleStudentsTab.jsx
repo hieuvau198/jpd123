@@ -506,164 +506,157 @@ const ScheduleStudentsTab = ({
 
       {/* Main Content: Student List + Detail Card */}
       <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: selectedStudent ? 'repeat(auto-fit, minmax(360px, 1fr))' : '1fr',
-          gap: 16,
-          alignItems: 'start',
-        }}
+        className={`grid gap-4 items-start ${
+          selectedStudent ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1'
+        }`}
       >
-        <Table
-          dataSource={filteredStudents}
-          columns={columns}
-          rowKey="id"
-          loading={loading}
-          pagination={{ pageSize: 10, size: 'small' }}
-          onRow={(record) => ({
-            onClick: () => setSelectedStudent(record),
-            style: {
-              cursor: 'pointer',
-              background: selectedStudent?.id === record.id ? '#e6f4ff' : undefined,
-            },
-          })}
-        />
+        <div className="min-w-0">
+          <Table
+            dataSource={filteredStudents}
+            columns={columns}
+            rowKey="id"
+            loading={loading}
+            pagination={{ pageSize: 10, size: 'small' }}
+            scroll={{ x: 'max-content' }}
+            onRow={(record) => ({
+              onClick: () => setSelectedStudent(record),
+              style: {
+                cursor: 'pointer',
+                background: selectedStudent?.id === record.id ? '#e6f4ff' : undefined,
+              },
+            })}
+          />
+        </div>
 
         {selectedStudent && (
-          <Card
-            title={
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <Calendar size={18} color="#722ed1" />
-                <span>{selectedStudent.name || selectedStudent.username}</span>
-                <Tag color="purple">{selectedStudent.grade || 'N/A'}</Tag>
-              </div>
-            }
-            extra={
-              <Space size="small">
-                <Button
-                  type="default"
-                  size="small"
-                  icon={<Plus size={14} />}
-                  onClick={openAddModal}
-                >
-                  Thêm buổi học
-                </Button>
-                <Button
-                  type="text"
-                  icon={<X size={16} />}
-                  onClick={() => setSelectedStudent(null)}
-                />
-              </Space>
-            }
-            styles={{ body: { padding: 16 } }}
-          >
-            {/* Day / Week / Month Filter + Quick Mark All Present */}
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: 8,
-                marginBottom: 14,
-                padding: '8px 10px',
-                background: '#fafafa',
-                borderRadius: 8,
-                border: '1px solid #f0f0f0',
-              }}
-            >
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-                <Segmented
-                  size="small"
-                  value={filterMode}
-                  onChange={setFilterMode}
-                  options={[
-                    { value: 'day', label: 'Ngày' },
-                    { value: 'week', label: 'Tuần' },
-                    { value: 'month', label: 'Tháng' },
-                  ]}
-                />
-                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                  <Button size="small" icon={<ChevronLeft size={14} />} onClick={() => handleStep(-1)} />
-                  <DatePicker
-                    size="small"
-                    picker={filterMode === 'day' ? 'date' : filterMode}
-                    value={filterDate}
-                    onChange={(val) => val && setFilterDate(val)}
-                    allowClear={false}
-                    format={
-                      filterMode === 'month'
-                        ? 'MM/YYYY'
-                        : filterMode === 'day'
-                        ? 'DD/MM/YYYY'
-                        : undefined
-                    }
-                  />
-                  <Button size="small" icon={<ChevronRight size={14} />} onClick={() => handleStep(1)} />
-                  <Button size="small" onClick={() => setFilterDate(dayjs())}>
-                    Hôm nay
-                  </Button>
+          <div className="min-w-0">
+            <Card
+              title={
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <Calendar size={18} color="#722ed1" />
+                  <span>{selectedStudent.name || selectedStudent.username}</span>
+                  <Tag color="purple">{selectedStudent.grade || 'N/A'}</Tag>
                 </div>
+              }
+              extra={
+                <Space size="small" wrap>
+                  <Button
+                    type="default"
+                    size="small"
+                    icon={<Plus size={14} />}
+                    onClick={openAddModal}
+                  >
+                    Thêm buổi học
+                  </Button>
+                  <Button
+                    type="text"
+                    icon={<X size={16} />}
+                    onClick={() => setSelectedStudent(null)}
+                  />
+                </Space>
+              }
+              styles={{ body: { padding: 14 } }}
+            >
+              {/* Day / Week / Month Filter + Quick Mark All Present */}
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 8,
+                  marginBottom: 14,
+                  padding: '8px 10px',
+                  background: '#fafafa',
+                  borderRadius: 8,
+                  border: '1px solid #f0f0f0',
+                }}
+              >
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                  <Segmented
+                    size="small"
+                    value={filterMode}
+                    onChange={setFilterMode}
+                    options={[
+                      { value: 'day', label: 'Ngày' },
+                      { value: 'week', label: 'Tuần' },
+                      { value: 'month', label: 'Tháng' },
+                    ]}
+                  />
+                  <div className="flex flex-wrap items-center gap-1">
+                    <Button size="small" icon={<ChevronLeft size={14} />} onClick={() => handleStep(-1)} />
+                    <DatePicker
+                      size="small"
+                      picker={filterMode === 'day' ? 'date' : filterMode}
+                      value={filterDate}
+                      onChange={(val) => val && setFilterDate(val)}
+                      allowClear={false}
+                      format={
+                        filterMode === 'month'
+                          ? 'MM/YYYY'
+                          : filterMode === 'day'
+                          ? 'DD/MM/YYYY'
+                          : undefined
+                      }
+                    />
+                    <Button size="small" icon={<ChevronRight size={14} />} onClick={() => handleStep(1)} />
+                    <Button size="small" onClick={() => setFilterDate(dayjs())}>
+                      Hôm nay
+                    </Button>
+                  </div>
+                </div>
+
+                {studentSessions.length > 0 && (
+                  <Button
+                    size="small"
+                    icon={<CheckCheck size={14} color="#52c41a" />}
+                    onClick={handleMarkAllVisiblePresent}
+                  >
+                    Có mặt tất cả ({studentSessions.length})
+                  </Button>
+                )}
               </div>
 
-              {studentSessions.length > 0 && (
-                <Button
-                  size="small"
-                  icon={<CheckCheck size={14} color="#52c41a" />}
-                  onClick={handleMarkAllVisiblePresent}
-                >
-                  Có mặt tất cả ({studentSessions.length})
-                </Button>
-              )}
-            </div>
-
-            {studentSessions.length === 0 ? (
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="Không có buổi học nào trong khoảng thời gian này."
-              />
-            ) : (
-              <Table
-                dataSource={studentSessions}
-                columns={sessionColumns}
-                rowKey="id"
-                loading={saving}
-                pagination={{ pageSize: 8, size: 'small' }}
-                size="small"
-              />
-            )}
-
-            {/* Save / Revert Draft Footer */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'flex-end',
-                alignItems: 'center',
-                gap: 8,
-                marginTop: 14,
-                paddingTop: 12,
-                borderTop: '1px solid #f0f0f0',
-              }}
-            >
-              <Button
-                icon={<RotateCcw size={14} />}
-                onClick={() => resetDraftFromServer(selectedStudent, allSlots)}
-                disabled={!hasDraftChanges || saving}
-              >
-                Hoàn tác
-              </Button>
-              <Badge dot={hasDraftChanges} offset={[-4, 4]}>
-                <Button
-                  type="primary"
-                  icon={<Save size={15} />}
-                  onClick={handleSaveAllChanges}
+              {studentSessions.length === 0 ? (
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description="Không có buổi học nào trong khoảng thời gian này."
+                />
+              ) : (
+                <Table
+                  dataSource={studentSessions}
+                  columns={sessionColumns}
+                  rowKey="id"
                   loading={saving}
-                  disabled={!hasDraftChanges}
+                  pagination={{ pageSize: 8, size: 'small' }}
+                  size="small"
+                  scroll={{ x: 'max-content' }}
+                />
+              )}
+
+              {/* Save / Revert Draft Footer */}
+              <div className="flex flex-wrap justify-end items-center gap-2 mt-3.5 pt-3 border-t border-[#f0f0f0]">
+                <Button
+                  icon={<RotateCcw size={14} />}
+                  onClick={() => resetDraftFromServer(selectedStudent, allSlots)}
+                  disabled={!hasDraftChanges || saving}
                 >
-                  Lưu thay đổi
+                  Hoàn tác
                 </Button>
-              </Badge>
-            </div>
-          </Card>
+                <Badge dot={hasDraftChanges} offset={[-4, 4]}>
+                  <Button
+                    type="primary"
+                    icon={<Save size={15} />}
+                    onClick={handleSaveAllChanges}
+                    loading={saving}
+                    disabled={!hasDraftChanges}
+                  >
+                    Lưu thay đổi
+                  </Button>
+                </Badge>
+              </div>
+            </Card>
+          </div>
         )}
       </div>
 
@@ -728,19 +721,22 @@ const ScheduleStudentsTab = ({
             <Text strong style={{ display: 'block', marginBottom: 6 }}>
               Tùy chọn lặp lại
             </Text>
-            <Radio.Group
-              value={addRepeatMode}
-              onChange={(e) => setAddRepeatMode(e.target.value)}
-              optionType="button"
-              buttonStyle="solid"
-              size="small"
-            >
-              <Radio.Button value="single">
-                Chỉ ngày {addDate ? addDate.format('DD/MM') : ''}
-              </Radio.Button>
-              <Radio.Button value="week">Theo tuần</Radio.Button>
-              <Radio.Button value="month">Từ hôm nay đến hết tháng</Radio.Button>
-            </Radio.Group>
+            <div className="max-w-full overflow-x-auto">
+              <Radio.Group
+                value={addRepeatMode}
+                onChange={(e) => setAddRepeatMode(e.target.value)}
+                optionType="button"
+                buttonStyle="solid"
+                size="small"
+                className="flex flex-wrap gap-1"
+              >
+                <Radio.Button value="single">
+                  Chỉ ngày {addDate ? addDate.format('DD/MM') : ''}
+                </Radio.Button>
+                <Radio.Button value="week">Theo tuần</Radio.Button>
+                <Radio.Button value="month">Từ hôm nay đến hết tháng</Radio.Button>
+              </Radio.Group>
+            </div>
 
             {addRepeatMode !== 'single' && addWeekStart && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10 }}>

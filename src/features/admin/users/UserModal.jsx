@@ -105,7 +105,7 @@ const UserModal = ({ open, onCancel, onSubmit, user = null, groups = [], subject
           />
         </Form.Item>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
           <Form.Item
             name="role"
             label="Role"
@@ -142,7 +142,7 @@ const UserModal = ({ open, onCancel, onSubmit, user = null, groups = [], subject
           </Form.Item>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 12 }}>
+        <div className="grid grid-cols-1 gap-x-3">
           {selectedRole === 'Teacher' ? (
             <Form.Item
               name="subjectId"
@@ -176,7 +176,7 @@ const UserModal = ({ open, onCancel, onSubmit, user = null, groups = [], subject
 
         {(selectedRole || 'Student') === 'Student' && (
           <>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
               <Form.Item name="phone" label="SĐT cá nhân">
                 <Input placeholder="Chưa rõ" />
               </Form.Item>
@@ -184,7 +184,7 @@ const UserModal = ({ open, onCancel, onSubmit, user = null, groups = [], subject
                 <Input placeholder="Chưa rõ" />
               </Form.Item>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
               <Form.Item name="school" label="Trường đang học">
                 <Input placeholder="Chưa rõ" />
               </Form.Item>
@@ -196,7 +196,7 @@ const UserModal = ({ open, onCancel, onSubmit, user = null, groups = [], subject
         )}
 
         {selectedRole === 'Teacher' && (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
             <Form.Item name="phone" label="SĐT">
               <Input placeholder="Chưa rõ" />
             </Form.Item>

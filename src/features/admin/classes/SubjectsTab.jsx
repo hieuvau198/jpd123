@@ -118,6 +118,7 @@ const SubjectsTab = ({ subjects, teachers, loading, onRefresh }) => {
         rowKey="id"
         loading={loading || saving}
         pagination={{ pageSize: 10, size: 'small' }}
+        scroll={{ x: 'max-content' }}
       />
 
       <Modal

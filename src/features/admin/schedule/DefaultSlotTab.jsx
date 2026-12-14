@@ -136,32 +136,29 @@ const DefaultSlotTab = ({ defaultSlots = [], loading = false, onUpdated }) => {
   return (
     <div>
       {/* Create Form */}
-      <div
-        style={{
-          padding: '12px 14px',
-          marginBottom: 14,
-          background: '#fafafa',
-          border: '1px solid #f0f0f0',
-          borderRadius: 8,
-        }}
-      >
+      <div className="p-3 mb-3.5 bg-[#fafafa] border border-[#f0f0f0] rounded-lg">
         <Form
           form={createForm}
-          layout="inline"
           onFinish={handleCreate}
-          style={{ gap: 8, flexWrap: 'wrap' }}
+          className="flex flex-col sm:flex-row sm:flex-wrap gap-2 items-stretch sm:items-start"
         >
           <Form.Item
             name="timeRange"
             rules={[{ required: true, message: 'Vui lòng chọn khung giờ' }]}
+            style={{ marginBottom: 0 }}
           >
-            <TimePicker.RangePicker format="HH:mm" minuteStep={5} placeholder={['Bắt đầu', 'Kết thúc']} />
+            <TimePicker.RangePicker
+              format="HH:mm"
+              minuteStep={5}
+              placeholder={['Bắt đầu', 'Kết thúc']}
+              className="w-full sm:w-auto"
+            />
           </Form.Item>
-          <Form.Item name="title">
-            <Input placeholder="Tên ca (tùy chọn)" style={{ width: 200 }} />
+          <Form.Item name="title" style={{ marginBottom: 0 }}>
+            <Input placeholder="Tên ca (tùy chọn)" className="w-full sm:w-[200px]" />
           </Form.Item>
-          <Form.Item>
-            <Button type="primary" htmlType="submit" icon={<Plus size={15} />} loading={submitting}>
+          <Form.Item style={{ marginBottom: 0 }}>
+            <Button type="primary" htmlType="submit" icon={<Plus size={15} />} loading={submitting} className="w-full sm:w-auto">
               Thêm slot
             </Button>
           </Form.Item>
@@ -222,6 +219,7 @@ const DefaultSlotTab = ({ defaultSlots = [], loading = false, onUpdated }) => {
         }
         pagination={false}
         size="middle"
+        scroll={{ x: 'max-content' }}
       />
 
       {/* Edit Slot Modal */}
