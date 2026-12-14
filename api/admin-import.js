@@ -122,6 +122,110 @@ export default async function handler(req, res) {
     });
   }
 
+  const action = typeof body?.action === 'string' && body.action.trim()
+    ? body.action.trim().toLowerCase()
+    : 'import';
+
+  if (!['import', 'list', 'delete'].includes(action)) {
+    return res.status(400).json({
+      ok: false,
+      error: `Unsupported action "${action}"`,
+    });
+  }
+
+  let db;
+  try {
+    db = getDb();
+  } catch (err) {
+    console.error('Firebase Admin init failed:', err);
+    return res.status(500).json({ ok: false, error: 'Failed to initialize Firebase Admin' });
+  }
+
+  if (action === 'list') {
+    const requestedFields = Array.isArray(body?.fields) && body.fields.length > 0
+      ? body.fields.filter((f) => typeof f === 'string' && f.trim())
+      : ['id', 'title', 'name', 'grade', 'subject', 'groupId', 'groupTitle', 'tags', 'type', 'createdAt', 'updatedAt'];
+
+    const snapshot = await db.collection(collectionName).get();
+    const listItems = [];
+    snapshot.forEach((docSnap) => {
+      const data = docSnap.data() || {};
+      const entry = { id: docSnap.id };
+      for (const field of requestedFields) {
+        if (field !== 'id' && data[field] !== undefined) {
+          entry[field] = data[field];
+        }
+      }
+      listItems.push(entry);
+    });
+
+    return res.status(200).json({
+      ok: true,
+      action: 'list',
+      collection: collectionName,
+      total: listItems.length,
+      items: listItems,
+    });
+  }
+
+  if (action === 'delete') {
+    const ids = Array.isArray(body?.ids) ? body.ids : null;
+    if (!ids || ids.length === 0) {
+      return res.status(400).json({
+        ok: false,
+        error: '"ids" must be a non-empty array',
+      });
+    }
+    if (ids.length > MAX_ITEMS_PER_REQUEST) {
+      return res.status(400).json({
+        ok: false,
+        error: `Maximum ${MAX_ITEMS_PER_REQUEST} ids per request`,
+      });
+    }
+
+    const summary = {
+      total: ids.length,
+      deleted: 0,
+      notFound: 0,
+      errors: 0,
+    };
+    const results = [];
+
+    for (let i = 0; i < ids.length; i += 1) {
+      const rawId = ids[i];
+      const docId = typeof rawId === 'string' ? rawId.trim() : '';
+      if (!docId || docId.includes('/')) {
+        summary.errors += 1;
+        results.push({ index: i, id: rawId ?? null, status: 'error', message: 'Invalid or missing "id"' });
+        continue;
+      }
+
+      try {
+        const docRef = db.collection(collectionName).doc(docId);
+        const existingSnap = await docRef.get();
+        if (!existingSnap.exists) {
+          summary.notFound += 1;
+          results.push({ index: i, id: docId, status: 'not_found' });
+          continue;
+        }
+        await docRef.delete();
+        summary.deleted += 1;
+        results.push({ index: i, id: docId, status: 'deleted' });
+      } catch (err) {
+        summary.errors += 1;
+        results.push({ index: i, id: docId, status: 'error', message: err.message });
+      }
+    }
+
+    return res.status(200).json({
+      ok: true,
+      action: 'delete',
+      collection: collectionName,
+      summary,
+      results,
+    });
+  }
+
   const overwrite = Boolean(body?.overwrite);
   const items = Array.isArray(body?.items) ? body.items : null;
 
@@ -137,14 +241,6 @@ export default async function handler(req, res) {
       ok: false,
       error: `Maximum ${MAX_ITEMS_PER_REQUEST} items per request`,
     });
-  }
-
-  let db;
-  try {
-    db = getDb();
-  } catch (err) {
-    console.error('Firebase Admin init failed:', err);
-    return res.status(500).json({ ok: false, error: 'Failed to initialize Firebase Admin' });
   }
 
   const summary = {
