@@ -78,6 +78,8 @@ export const saveCourse = async (data) => {
       defaultTuition: Number(data.defaultTuition) || 0,
       subjectId: data.subjectId || '',
       teacherId: data.teacherId || '',
+      startDate: data.startDate || '',
+      endDate: data.endDate || '',
       isPublicSchedule: data.isPublicSchedule !== false,
       updatedAt: serverTimestamp(),
     };

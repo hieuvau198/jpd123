@@ -10,11 +10,13 @@ import {
   InputNumber,
   Select,
   Switch,
+  DatePicker,
   Popconfirm,
   Tooltip,
   Empty,
   Space,
 } from 'antd';
+import dayjs from 'dayjs';
 import {
   ArrowLeft,
   Layers,
@@ -92,6 +94,10 @@ const CourseDetailView = ({
         subjectId: course.subjectId || undefined,
         teacherId: course.teacherId || undefined,
         isPublicSchedule: course.isPublicSchedule !== false,
+        dateRange:
+          course.startDate && course.endDate
+            ? [dayjs(course.startDate), dayjs(course.endDate)]
+            : undefined,
       });
     }
   }, [course, courseForm]);
@@ -608,6 +614,35 @@ const CourseDetailView = ({
                 />
               </Form.Item>
             </div>
+
+            <div className="flex flex-wrap justify-between items-center gap-2 mb-1.5">
+              <Text strong style={{ fontSize: 13 }}>
+                Thời gian hoạt động của khóa học
+              </Text>
+              <Space size={6}>
+                <Button
+                  size="small"
+                  onClick={() => {
+                    const now = dayjs();
+                    courseForm.setFieldValue('dateRange', [now.startOf('year'), now.endOf('year')]);
+                  }}
+                >
+                  Cả năm {dayjs().year()}
+                </Button>
+                <Button
+                  size="small"
+                  onClick={() => {
+                    const now = dayjs();
+                    courseForm.setFieldValue('dateRange', [now.startOf('month'), now.endOf('year')]);
+                  }}
+                >
+                  Từ tháng này đến hết năm
+                </Button>
+              </Space>
+            </div>
+            <Form.Item name="dateRange">
+              <DatePicker.RangePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
+            </Form.Item>
 
             <Form.Item
               name="isPublicSchedule"

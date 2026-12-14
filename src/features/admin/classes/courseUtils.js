@@ -75,21 +75,36 @@ export const getClassDateRangeLabel = (cls) => {
   return 'Chưa có thời gian';
 };
 
-export const computeCourseDuration = (sortedClasses = []) => {
-  let earliest = null;
-  let latest = null;
+export const doesClassMatchCourseGrade = (classGrade, courseGrade) => {
+  if (!courseGrade || courseGrade === 'Tự do') return true;
+  if (!classGrade) return false;
+  if (classGrade === courseGrade) return true;
+  const courseNum = courseGrade.match(/\d+/)?.[0];
+  const classNum = classGrade.match(/\d+/)?.[0];
+  return Boolean(courseNum && classNum && courseNum === classNum);
+};
+
+export const computeCourseDuration = (sortedClasses = [], course = null) => {
+  let classEarliest = null;
+  let classLatest = null;
 
   (sortedClasses || []).forEach((cls) => {
     const start = cls?.startDate ? dayjs(cls.startDate).startOf('day') : null;
     const end = cls?.endDate ? dayjs(cls.endDate).startOf('day') : start;
 
     if (start?.isValid()) {
-      if (!earliest || start.isBefore(earliest)) earliest = start;
+      if (!classEarliest || start.isBefore(classEarliest)) classEarliest = start;
     }
     if (end?.isValid()) {
-      if (!latest || end.isAfter(latest)) latest = end;
+      if (!classLatest || end.isAfter(classLatest)) classLatest = end;
     }
   });
+
+  const courseStart = course?.startDate ? dayjs(course.startDate).startOf('day') : null;
+  const courseEnd = course?.endDate ? dayjs(course.endDate).startOf('day') : null;
+
+  const earliest = courseStart?.isValid() ? courseStart : classEarliest;
+  const latest = courseEnd?.isValid() ? courseEnd : classLatest;
 
   if (!earliest && !latest) {
     return {
@@ -97,7 +112,7 @@ export const computeCourseDuration = (sortedClasses = []) => {
       latestEnd: null,
       totalDays: 0,
       totalMonths: 0,
-      rangeText: 'Chưa có lịch sử lớp',
+      rangeText: 'Chưa đặt thời gian',
       durationText: sortedClasses.length > 0 ? `${sortedClasses.length} lớp` : 'Chưa bắt đầu',
     };
   }
@@ -184,7 +199,7 @@ export const computeClassTuitionStats = (cls) => {
 
 export const computeCourseAnalytics = (course, courseClasses = [], studentsMap = {}) => {
   const sortedClasses = sortClassesChronologically(courseClasses);
-  const duration = computeCourseDuration(sortedClasses);
+  const duration = computeCourseDuration(sortedClasses, course);
   const courseDefaultTuition = Number(course?.defaultTuition) || 0;
 
   const periods = [];

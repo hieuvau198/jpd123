@@ -317,11 +317,13 @@ const ClassManager = () => {
   // --- Course Actions ---
   const openCreateCourseModal = () => {
     createCourseForm.resetFields();
+    const now = dayjs();
     createCourseForm.setFieldsValue({
       grade: 'Tự do',
       status: 'teaching',
       defaultTuition: 0,
       isPublicSchedule: true,
+      dateRange: [now.startOf('year'), now.endOf('year')],
       initialClassIds: [],
     });
     setCreateCourseModalOpen(true);
@@ -339,6 +341,8 @@ const ClassManager = () => {
         defaultTuition: values.defaultTuition ?? 0,
         subjectId: values.subjectId || '',
         teacherId: values.teacherId || '',
+        startDate: values.dateRange?.[0] ? values.dateRange[0].format('YYYY-MM-DD') : '',
+        endDate: values.dateRange?.[1] ? values.dateRange[1].format('YYYY-MM-DD') : '',
         isPublicSchedule: values.isPublicSchedule !== false,
       };
       const res = await saveCourse(payload);
@@ -376,6 +380,8 @@ const ClassManager = () => {
         defaultTuition: values.defaultTuition ?? 0,
         subjectId: values.subjectId || '',
         teacherId: values.teacherId || '',
+        startDate: values.dateRange?.[0] ? values.dateRange[0].format('YYYY-MM-DD') : '',
+        endDate: values.dateRange?.[1] ? values.dateRange[1].format('YYYY-MM-DD') : '',
         isPublicSchedule: values.isPublicSchedule !== false,
       });
       message.success('Đã lưu thông tin khóa học');

@@ -17,6 +17,9 @@ const ALLOWED_COLLECTIONS = new Set([
   'documents',
   'content_tags',
   'users',
+  'courses',
+  'classes',
+  'subjects',
 ]);
 
 const MAX_ITEMS_PER_REQUEST = 200;
@@ -142,6 +145,7 @@ export default async function handler(req, res) {
   }
 
   if (action === 'list') {
+    const allFields = Boolean(body?.allFields);
     const requestedFields = Array.isArray(body?.fields) && body.fields.length > 0
       ? body.fields.filter((f) => typeof f === 'string' && f.trim())
       : ['id', 'title', 'name', 'grade', 'subject', 'groupId', 'groupTitle', 'tags', 'type', 'createdAt', 'updatedAt'];
@@ -150,6 +154,10 @@ export default async function handler(req, res) {
     const listItems = [];
     snapshot.forEach((docSnap) => {
       const data = docSnap.data() || {};
+      if (allFields) {
+        listItems.push({ ...data, id: docSnap.id });
+        return;
+      }
       const entry = { id: docSnap.id };
       for (const field of requestedFields) {
         if (field !== 'id' && data[field] !== undefined) {
@@ -227,6 +235,7 @@ export default async function handler(req, res) {
   }
 
   const overwrite = Boolean(body?.overwrite);
+  const merge = Boolean(body?.merge);
   const items = Array.isArray(body?.items) ? body.items : null;
 
   if (!items || items.length === 0) {
@@ -285,7 +294,11 @@ export default async function handler(req, res) {
         ...(existingSnap.exists ? {} : { createdAt: item.createdAt || nowIso }),
       };
 
-      await docRef.set(payload);
+      if (existingSnap.exists && merge) {
+        await docRef.set(payload, { merge: true });
+      } else {
+        await docRef.set(payload);
+      }
 
       if (existingSnap.exists) {
         summary.overwritten += 1;

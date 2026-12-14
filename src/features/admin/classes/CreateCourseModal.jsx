@@ -1,8 +1,19 @@
 import React, { useMemo } from 'react';
-import { Modal, Form, Input, InputNumber, Select, Switch, Typography } from 'antd';
+import {
+  Modal,
+  Form,
+  Input,
+  InputNumber,
+  Select,
+  Switch,
+  DatePicker,
+  Button,
+  Space,
+  Typography,
+} from 'antd';
 import dayjs from 'dayjs';
 import { CLASS_GRADE_OPTIONS } from './classUtils';
-import { COURSE_STATUS_OPTIONS } from './courseUtils';
+import { COURSE_STATUS_OPTIONS, doesClassMatchCourseGrade } from './courseUtils';
 
 const { Text } = Typography;
 
@@ -16,19 +27,40 @@ const CreateCourseModal = ({
   onOk,
   onCancel,
 }) => {
+  const watchedGrade = Form.useWatch('grade', form);
+  const isGradeFiltered = Boolean(watchedGrade && watchedGrade !== 'Tự do');
+
+  const filteredUnassignedClasses = useMemo(
+    () =>
+      unassignedClasses.filter((cls) => doesClassMatchCourseGrade(cls.grade, watchedGrade)),
+    [unassignedClasses, watchedGrade]
+  );
+
   const classOptions = useMemo(
     () =>
-      unassignedClasses.map((cls) => {
+      filteredUnassignedClasses.map((cls) => {
         const rangeText = cls.startDate
           ? ` (${dayjs(cls.startDate).format('MM/YYYY')})`
           : '';
         return {
           value: cls.id,
-          label: `${cls.name}${rangeText} — ${(cls.studentIds || []).length} HS`,
+          label: `${cls.name} — ${cls.grade || 'Tự do'}${rangeText} (${(cls.studentIds || []).length} HS)`,
         };
       }),
-    [unassignedClasses]
+    [filteredUnassignedClasses]
   );
+
+  const handleGradeChange = (nextGrade) => {
+    const selectedIds = form.getFieldValue('initialClassIds') || [];
+    if (selectedIds.length === 0) return;
+    const validIds = selectedIds.filter((id) => {
+      const cls = unassignedClasses.find((c) => c.id === id);
+      return cls && doesClassMatchCourseGrade(cls.grade, nextGrade);
+    });
+    if (validIds.length !== selectedIds.length) {
+      form.setFieldValue('initialClassIds', validIds);
+    }
+  };
 
   const handleSelectedClassesChange = (selectedIds) => {
     if (!Array.isArray(selectedIds) || selectedIds.length === 0) return;
@@ -61,6 +93,16 @@ const CreateCourseModal = ({
     }
   };
 
+  const applyFullYearRange = () => {
+    const now = dayjs();
+    form.setFieldValue('dateRange', [now.startOf('year'), now.endOf('year')]);
+  };
+
+  const applyFromNowToYearEnd = () => {
+    const now = dayjs();
+    form.setFieldValue('dateRange', [now.startOf('month'), now.endOf('year')]);
+  };
+
   return (
     <Modal
       title="Thêm khóa học mới"
@@ -80,14 +122,17 @@ const CreateCourseModal = ({
             label="Tên khóa học"
             rules={[{ required: true, message: 'Vui lòng nhập tên khóa học' }]}
           >
-            <Input placeholder="VD: Tiếng Anh chính (Khối 9)" />
+            <Input placeholder="VD: Tiếng Anh 9" />
           </Form.Item>
           <Form.Item
             name="grade"
             label="Khối mặc định"
             rules={[{ required: true, message: 'Chọn khối' }]}
           >
-            <Select options={CLASS_GRADE_OPTIONS.map((g) => ({ value: g, label: g }))} />
+            <Select
+              options={CLASS_GRADE_OPTIONS.map((g) => ({ value: g, label: g }))}
+              onChange={handleGradeChange}
+            />
           </Form.Item>
         </div>
 
@@ -131,6 +176,23 @@ const CreateCourseModal = ({
           </Form.Item>
         </div>
 
+        <div className="flex flex-wrap justify-between items-center gap-2 mb-1.5">
+          <Text strong style={{ fontSize: 14 }}>
+            Thời gian hoạt động của khóa học
+          </Text>
+          <Space size={6}>
+            <Button size="small" onClick={applyFullYearRange}>
+              Cả năm {dayjs().year()}
+            </Button>
+            <Button size="small" onClick={applyFromNowToYearEnd}>
+              Từ tháng này đến hết năm
+            </Button>
+          </Space>
+        </div>
+        <Form.Item name="dateRange">
+          <DatePicker.RangePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
+        </Form.Item>
+
         <Form.Item
           name="isPublicSchedule"
           label="Công khai lịch học mặc định"
@@ -154,7 +216,11 @@ const CreateCourseModal = ({
               <span>
                 Gắn các lớp học có sẵn vào khóa này{' '}
                 <Text type="secondary" style={{ fontWeight: 400, fontSize: 12 }}>
-                  (Tùy chọn — {unassignedClasses.length} lớp chưa gắn khóa)
+                  (
+                  {isGradeFiltered
+                    ? `Đang lọc theo ${watchedGrade} — ${filteredUnassignedClasses.length} lớp`
+                    : `${filteredUnassignedClasses.length} lớp chưa gắn khóa`}
+                  )
                 </Text>
               </span>
             }
@@ -163,7 +229,13 @@ const CreateCourseModal = ({
               mode="multiple"
               allowClear
               showSearch
-              placeholder="Chọn các lớp học cũ để gom vào khóa học này..."
+              placeholder={
+                filteredUnassignedClasses.length > 0
+                  ? isGradeFiltered
+                    ? `Chọn các lớp thuộc ${watchedGrade} để gom vào khóa...`
+                    : 'Chọn các lớp học cũ để gom vào khóa học này...'
+                  : `Không có lớp chưa gắn khóa nào thuộc ${watchedGrade}`
+              }
               optionFilterProp="label"
               options={classOptions}
               onChange={handleSelectedClassesChange}

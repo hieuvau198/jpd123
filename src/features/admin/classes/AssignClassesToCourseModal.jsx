@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Modal, Select, Switch, Typography, Tag, Empty } from 'antd';
 import dayjs from 'dayjs';
+import { doesClassMatchCourseGrade } from './courseUtils';
 
 const { Text } = Typography;
 
@@ -21,23 +22,22 @@ const AssignClassesToCourseModal = ({
     setIncludeAssignedToOther(false);
   };
 
+  const courseGrade = course?.grade || 'Tự do';
+  const isGradeFiltered = Boolean(courseGrade && courseGrade !== 'Tự do');
+
   const candidateClasses = useMemo(() => {
     if (!course) return [];
     return allClasses
       .filter((cls) => {
         if (cls.courseId === course.id) return false;
+        if (!doesClassMatchCourseGrade(cls.grade, course.grade)) return false;
         const hasValidCourse = Boolean(cls.courseId && coursesMap[cls.courseId]);
         if (!includeAssignedToOther && hasValidCourse) return false;
         return true;
       })
       .sort((a, b) => {
-        // Prioritize same subject/grade classes first
-        const scoreA =
-          (course.subjectId && a.subjectId === course.subjectId ? 2 : 0) +
-          (course.grade && a.grade === course.grade ? 1 : 0);
-        const scoreB =
-          (course.subjectId && b.subjectId === course.subjectId ? 2 : 0) +
-          (course.grade && b.grade === course.grade ? 1 : 0);
+        const scoreA = course.subjectId && a.subjectId === course.subjectId ? 2 : 0;
+        const scoreB = course.subjectId && b.subjectId === course.subjectId ? 2 : 0;
         if (scoreA !== scoreB) return scoreB - scoreA;
         return (b.startDate || '').localeCompare(a.startDate || '');
       });
@@ -50,7 +50,7 @@ const AssignClassesToCourseModal = ({
         const monthText = cls.startDate ? dayjs(cls.startDate).format('MM/YYYY') : 'Chưa đặt ngày';
         return {
           value: cls.id,
-          label: `${cls.name} (${monthText} • ${(cls.studentIds || []).length} HS${
+          label: `${cls.name} (${cls.grade || 'Tự do'} • ${monthText} • ${(cls.studentIds || []).length} HS${
             otherCourse ? ` • đang thuộc: ${otherCourse.name}` : ''
           })`,
         };
@@ -84,9 +84,16 @@ const AssignClassesToCourseModal = ({
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-[#fafafa] border border-[#f0f0f0] rounded-lg">
-          <Text type="secondary" style={{ fontSize: 13 }}>
-            Hiển thị cả các lớp đang thuộc khóa học khác (để chuyển khóa)
-          </Text>
+          <div className="flex flex-wrap items-center gap-2">
+            {isGradeFiltered && (
+              <Tag color="geekblue" style={{ margin: 0 }}>
+                Tự động lọc: {courseGrade}
+              </Tag>
+            )}
+            <Text type="secondary" style={{ fontSize: 13 }}>
+              Hiển thị cả lớp đang thuộc khóa khác
+            </Text>
+          </div>
           <Switch
             size="small"
             checked={includeAssignedToOther}
@@ -99,20 +106,29 @@ const AssignClassesToCourseModal = ({
             image={Empty.PRESENTED_IMAGE_SIMPLE}
             description={
               includeAssignedToOther
-                ? 'Không còn lớp học nào khác để gắn.'
-                : 'Không có lớp học chưa gắn khóa nào. Bật tùy chọn phía trên nếu muốn chuyển lớp từ khóa khác.'
+                ? isGradeFiltered
+                  ? `Không có lớp học nào thuộc ${courseGrade} để gắn.`
+                  : 'Không còn lớp học nào khác để gắn.'
+                : isGradeFiltered
+                  ? `Không có lớp chưa gắn khóa nào thuộc ${courseGrade}. Bật tùy chọn phía trên nếu muốn chuyển lớp từ khóa khác.`
+                  : 'Không có lớp học chưa gắn khóa nào. Bật tùy chọn phía trên nếu muốn chuyển lớp từ khóa khác.'
             }
           />
         ) : (
           <div>
             <Text strong style={{ display: 'block', marginBottom: 6 }}>
-              Chọn lớp học cần gắn ({candidateClasses.length} lớp khả dụng)
+              Chọn lớp học cần gắn ({candidateClasses.length} lớp
+              {isGradeFiltered ? ` thuộc ${courseGrade}` : ''} khả dụng)
             </Text>
             <Select
               mode="multiple"
               allowClear
               showSearch
-              placeholder="Tìm và chọn một hoặc nhiều lớp học..."
+              placeholder={
+                isGradeFiltered
+                  ? `Tìm và chọn lớp thuộc ${courseGrade}...`
+                  : 'Tìm và chọn một hoặc nhiều lớp học...'
+              }
               value={selectedClassIds}
               onChange={setSelectedClassIds}
               optionFilterProp="label"
