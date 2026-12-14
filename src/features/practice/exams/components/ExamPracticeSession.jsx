@@ -28,6 +28,7 @@ import {
   gradeQuestion,
   isQuestionAnswered,
   renderRichText,
+  shuffleArray,
 } from './examUtils';
 import SectionPrepView from './SectionPrepView';
 import MultipleChoiceQuestion from './questions/MultipleChoiceQuestion';
@@ -41,6 +42,20 @@ import {
   requestFullscreenSafe,
   exitFullscreenSafe,
 } from '@/features/practice/flashcards/components/studying/useStudyingExitGuard';
+
+const shuffleQuestionsWithinSections = (items = []) => {
+  const groups = new Map();
+  items.forEach((item) => {
+    if (!groups.has(item.sectionIndex)) {
+      groups.set(item.sectionIndex, []);
+    }
+    groups.get(item.sectionIndex).push(item);
+  });
+
+  return Array.from(groups.keys())
+    .sort((a, b) => a - b)
+    .flatMap((secIdx) => shuffleArray(groups.get(secIdx)));
+};
 
 const resolveQuestionType = (item) => {
   if (!item) return 'multiple_choice';
@@ -79,17 +94,19 @@ const getOptionDisplayText = (question, value) => {
 };
 
 const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
-  const flatQuestions = useMemo(() => flattenExamQuestions(data), [data]);
-  const totalQuestions = flatQuestions.length;
+  const [practiceQuestions, setPracticeQuestions] = useState(() =>
+    flattenExamQuestions(data, { shuffleWithinSection: true })
+  );
+  const totalQuestions = practiceQuestions.length;
 
   const questionsBySection = useMemo(() => {
     const map = {};
-    flatQuestions.forEach((item) => {
+    practiceQuestions.forEach((item) => {
       if (!map[item.sectionIndex]) map[item.sectionIndex] = [];
       map[item.sectionIndex].push(item);
     });
     return map;
-  }, [flatQuestions]);
+  }, [practiceQuestions]);
 
   const [isLightMode, setIsLightMode] = useState(() => {
     const saved = localStorage.getItem('exam_theme');
@@ -97,17 +114,16 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
   });
 
   const sections = useMemo(() => data?.sections || [], [data]);
-  const [initialQueue] = useState(() => flattenExamQuestions(data));
-  const [queue, setQueue] = useState(initialQueue);
+  const [queue, setQueue] = useState(practiceQuestions);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [round, setRound] = useState(1);
   // phase: 'section_intro' | 'practicing' | 'retry_transition' | 'completed'
   const [phase, setPhase] = useState(() => {
-    if (initialQueue.length === 0) return 'completed';
-    return hasSectionPrep(initialQueue[0]?.section) ? 'section_intro' : 'practicing';
+    if (practiceQuestions.length === 0) return 'completed';
+    return hasSectionPrep(practiceQuestions[0]?.section) ? 'section_intro' : 'practicing';
   });
 
-  const [currentAnswer, setCurrentAnswer] = useState(() => getInitialAnswer(initialQueue[0]));
+  const [currentAnswer, setCurrentAnswer] = useState(() => getInitialAnswer(practiceQuestions[0]));
   const [checked, setChecked] = useState(false);
   const [currentResult, setCurrentResult] = useState(null);
 
@@ -115,7 +131,7 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
   const [attemptedInRound, setAttemptedInRound] = useState({});
   const [seenPrepSections, setSeenPrepSections] = useState(() => new Set());
   const [expandedSectionIdx, setExpandedSectionIdx] = useState(
-    () => initialQueue[0]?.sectionIndex ?? 0
+    () => practiceQuestions[0]?.sectionIndex ?? 0
   );
   const [firstAttemptResults, setFirstAttemptResults] = useState({});
   const [masteredIds, setMasteredIds] = useState(() => new Set());
@@ -301,7 +317,7 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
   }, [checked, currentIndex, queue, attemptedInRound, jumpToQuestionIndex, nextRoundWrong.length]);
 
   const handleStartRetryRound = () => {
-    const retryQueue = [...nextRoundWrong];
+    const retryQueue = shuffleQuestionsWithinSections(nextRoundWrong);
     setQueue(retryQueue);
     setCurrentIndex(0);
     setRound((prev) => prev + 1);
@@ -317,7 +333,8 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
   };
 
   const handleRestart = () => {
-    const freshQueue = [...flatQuestions];
+    const freshQueue = flattenExamQuestions(data, { shuffleWithinSection: true });
+    setPracticeQuestions(freshQueue);
     setQueue(freshQueue);
     setCurrentIndex(0);
     setRound(1);
@@ -416,7 +433,9 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
             }
 
             const localIdx = parseInt(match[1], 10) - 1;
-            const qItem = sectionQuestions[localIdx];
+            const qItem =
+              sectionQuestions.find((q) => q.questionIndexInSection === localIdx) ||
+              sectionQuestions[localIdx];
             if (!qItem) return <span key={idx}>{part}</span>;
 
             const isCurrentBlank = qItem.qId === currentItem.qId;

@@ -181,19 +181,18 @@ export const shuffleArray = (list = []) => {
 /**
  * Flatten all gradable questions in an exam with sequential 1-based global numbers.
  */
-export const flattenExamQuestions = (examData) => {
+export const flattenExamQuestions = (examData, { shuffleWithinSection = false } = {}) => {
   const sections = examData?.sections || [];
   const items = [];
   let globalNumber = 1;
 
   sections.forEach((section, sectionIndex) => {
     const questions = section.questions || [];
-    questions.forEach((question, questionIndex) => {
+    const sectionItems = questions.map((question, questionIndex) => {
       const effectiveType = question.type || section.type || 'multiple_choice';
       const qId = question.id || `${section.id || `sec_${sectionIndex}`}_q_${questionIndex + 1}`;
-      items.push({
+      return {
         qId,
-        number: globalNumber++,
         sectionId: section.id || `sec_${sectionIndex}`,
         sectionIndex,
         sectionTitle: section.title || `Phần ${sectionIndex + 1}`,
@@ -202,6 +201,17 @@ export const flattenExamQuestions = (examData) => {
         questionIndexInSection: questionIndex,
         type: effectiveType,
         question,
+      };
+    });
+
+    const orderedSectionItems = shuffleWithinSection
+      ? shuffleArray(sectionItems)
+      : sectionItems;
+
+    orderedSectionItems.forEach((item) => {
+      items.push({
+        ...item,
+        number: globalNumber++,
       });
     });
   });
