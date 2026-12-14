@@ -120,6 +120,7 @@ const ClassManager = () => {
 
   const [studentModalOpen, setStudentModalOpen] = useState(false);
   const [studentModalTarget, setStudentModalTarget] = useState('create');
+  const [studentModalClass, setStudentModalClass] = useState(null);
   const [studentForm] = Form.useForm();
 
   const fetchData = async () => {
@@ -467,10 +468,10 @@ const ClassManager = () => {
     setCreateClassModalOpen(true);
   };
 
-  const openCreateClassForCourse = (course) => {
+  const openCreateClassForCourse = (course, explicitMonthDayjs = null) => {
     if (!course) return;
     const sorted = sortClassesChronologically(classesByCourseId[course.id] || []);
-    const defaults = suggestNextClassDefaults(course, sorted, studentsMap);
+    const defaults = suggestNextClassDefaults(course, sorted, studentsMap, explicitMonthDayjs);
     setCreateClassLockedCourse(course);
     setCreateClassCarriedFrom(defaults.carriedFromClassName || '');
     createClassForm.resetFields();
@@ -511,7 +512,7 @@ const ClassManager = () => {
       message.success('Đã tạo lớp học mới');
       setCreateClassModalOpen(false);
       await fetchData();
-      if (res?.id) {
+      if (res?.id && !selectedCourse) {
         setDetailTab('info');
         setSelectedClass({ id: res.id, tuitionRecords: {}, ...payload });
       }
@@ -522,30 +523,29 @@ const ClassManager = () => {
     }
   };
 
-  const handleSaveDetailClass = async () => {
-    if (!selectedClass) return;
+  const handleSaveDetailClass = async (targetClass = selectedClass) => {
+    if (!targetClass) return;
     try {
       const values = await detailForm.validateFields();
       setLoading(true);
       const nextCourseId = values.courseId || '';
       await saveClass({
-        id: selectedClass.id,
+        id: targetClass.id,
         courseId: nextCourseId,
         name: values.name,
         grade: values.grade || 'Tự do',
         status: values.status || 'upcoming',
         defaultTuition: values.defaultTuition ?? 0,
-        tuitionRecords: selectedClass.tuitionRecords || {},
-        fixedSchedules: selectedClass.fixedSchedules || [],
+        tuitionRecords: targetClass.tuitionRecords || {},
+        fixedSchedules: targetClass.fixedSchedules || [],
         subjectId: values.subjectId || '',
         teacherId: values.teacherId || '',
-        studentIds: selectedClass.studentIds || [],
+        studentIds: targetClass.studentIds || [],
         startDate: values.dateRange?.[0] ? values.dateRange[0].format('YYYY-MM-DD') : '',
         endDate: values.dateRange?.[1] ? values.dateRange[1].format('YYYY-MM-DD') : '',
         isPublicSchedule: values.isPublicSchedule !== false,
       });
       message.success('Đã lưu thông tin lớp học');
-      // If class was moved out of the currently open course, step back to course list cleanly
       if (selectedCourse && nextCourseId !== selectedCourse.id) {
         setSelectedClass(null);
       }
@@ -557,13 +557,15 @@ const ClassManager = () => {
     }
   };
 
-  const handleDeleteSelectedClass = async () => {
-    if (!selectedClass) return;
+  const handleDeleteSelectedClass = async (targetClass = selectedClass) => {
+    if (!targetClass) return;
     setLoading(true);
     try {
-      await deleteClass(selectedClass.id);
+      await deleteClass(targetClass.id);
       message.success('Đã xóa lớp học');
-      setSelectedClass(null);
+      if (selectedClass?.id === targetClass.id) {
+        setSelectedClass(null);
+      }
       await fetchData();
     } catch {
       message.error('Không thể xóa lớp học');
@@ -572,11 +574,31 @@ const ClassManager = () => {
     }
   };
 
-  const openQuickStudentModal = (target) => {
+  const handleCopyStudentsFromPrevious = async (targetClass, studentIds = [], sourceName = '') => {
+    if (!targetClass || !Array.isArray(studentIds) || studentIds.length === 0) return;
+    try {
+      const mergedIds = [...new Set([...(targetClass.studentIds || []), ...studentIds])];
+      await saveClass({
+        ...targetClass,
+        studentIds: mergedIds,
+      });
+      message.success(
+        sourceName
+          ? `Đã chuyển ${studentIds.length} học sinh từ "${sourceName}" vào "${targetClass.name}"`
+          : `Đã chuyển ${studentIds.length} học sinh vào lớp`
+      );
+      await fetchData();
+    } catch {
+      message.error('Không thể chuyển danh sách học sinh');
+    }
+  };
+
+  const openQuickStudentModal = (target, targetClass = selectedClass) => {
     setStudentModalTarget(target);
+    setStudentModalClass(target === 'detail' ? targetClass || null : null);
     const activeGrade =
       target === 'detail'
-        ? detailForm.getFieldValue('grade') || selectedClass?.grade
+        ? targetClass?.grade || detailForm.getFieldValue('grade')
         : createClassForm.getFieldValue('grade');
     studentForm.resetFields();
     studentForm.setFieldsValue({ grade: mapClassGradeToStudentGrade(activeGrade) });
@@ -596,9 +618,10 @@ const ClassManager = () => {
       setStudentModalOpen(false);
       await fetchData();
       if (res?.id) {
-        if (studentModalTarget === 'detail' && selectedClass) {
-          const updatedIds = [...new Set([...(selectedClass.studentIds || []), res.id])];
-          await saveClass({ ...selectedClass, studentIds: updatedIds });
+        const destClass = studentModalClass || selectedClass;
+        if (studentModalTarget === 'detail' && destClass) {
+          const updatedIds = [...new Set([...(destClass.studentIds || []), res.id])];
+          await saveClass({ ...destClass, studentIds: updatedIds });
           await fetchData();
         } else {
           const currentIds = createClassForm.getFieldValue('studentIds') || [];
@@ -607,6 +630,7 @@ const ClassManager = () => {
           }
         }
       }
+      setStudentModalClass(null);
     } catch (error) {
       if (!error?.errorFields) {
         message.error(error?.message || 'Không thể tạo tài khoản học sinh');
@@ -892,6 +916,7 @@ const ClassManager = () => {
         <div>
           {selectedCourse ? (
             <CourseDetailView
+              key={selectedCourse.id}
               course={selectedCourse}
               courses={courses}
               courseClasses={classesByCourseId[selectedCourse.id] || []}
@@ -907,15 +932,13 @@ const ClassManager = () => {
               paymentMethods={paymentMethods}
               slotRequests={slotRequests}
               loading={loading}
-              selectedClass={selectedClass}
               classDetailTab={detailTab}
               onClassDetailTabChange={setDetailTab}
               classDetailForm={detailForm}
-              onSelectClass={(cls) => setSelectedClass(cls)}
-              onCloseClass={() => setSelectedClass(null)}
               onSaveClass={handleSaveDetailClass}
               onDeleteClass={handleDeleteSelectedClass}
-              onQuickCreateStudentForClass={() => openQuickStudentModal('detail')}
+              onQuickCreateStudentForClass={(cls) => openQuickStudentModal('detail', cls)}
+              onCopyStudentsFromPrevious={handleCopyStudentsFromPrevious}
               onOpenCreateClassForCourse={openCreateClassForCourse}
               onOpenAssignClassesModal={(c) => setAssignModalCourse(c)}
               onUnlinkClassFromCourse={handleUnlinkClassFromCourse}
@@ -1048,6 +1071,7 @@ const ClassManager = () => {
                   onRow={(record) => ({
                     onClick: () => {
                       setSelectedClass(null);
+                      setDetailTab('students');
                       setSelectedCourse(record);
                     },
                     style: { cursor: 'pointer' },
@@ -1176,11 +1200,11 @@ const ClassManager = () => {
                 paymentMethods={paymentMethods}
                 slotRequests={slotRequests}
                 loading={loading}
-                onSave={handleSaveDetailClass}
-                onDelete={handleDeleteSelectedClass}
+                onSave={() => handleSaveDetailClass(selectedClass)}
+                onDelete={() => handleDeleteSelectedClass(selectedClass)}
                 onClose={() => setSelectedClass(null)}
                 onRefresh={fetchData}
-                onQuickCreateStudent={() => openQuickStudentModal('detail')}
+                onQuickCreateStudent={() => openQuickStudentModal('detail', selectedClass)}
               />
             </div>
           </div>

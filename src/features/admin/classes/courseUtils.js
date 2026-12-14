@@ -395,20 +395,56 @@ export const computeCourseAnalytics = (course, courseClasses = [], studentsMap =
   };
 };
 
-export const suggestNextClassDefaults = (course, sortedClasses = [], studentsMap = {}) => {
-  const latestClass = sortedClasses.length > 0 ? sortedClasses[sortedClasses.length - 1] : null;
-  let targetMonth = dayjs();
+export const findPreviousPopulatedClass = (sortedClasses = [], currentClass = null, studentsMap = {}) => {
+  if (!Array.isArray(sortedClasses) || sortedClasses.length === 0) return null;
 
-  if (latestClass?.endDate && dayjs(latestClass.endDate).isValid()) {
-    targetMonth = dayjs(latestClass.endDate).add(1, 'day');
-  } else if (latestClass?.startDate && dayjs(latestClass.startDate).isValid()) {
-    targetMonth = dayjs(latestClass.startDate).add(1, 'month');
+  const currentIdx = currentClass
+    ? sortedClasses.findIndex((c) => c.id === currentClass.id)
+    : sortedClasses.length;
+  const searchEnd = currentIdx >= 0 ? currentIdx : sortedClasses.length;
+
+  for (let i = searchEnd - 1; i >= 0; i -= 1) {
+    const candidate = sortedClasses[i];
+    if (!Array.isArray(candidate?.studentIds) || candidate.studentIds.length === 0) continue;
+    const records = candidate.tuitionRecords || {};
+    const activeStudentIds = candidate.studentIds.filter((sId) => {
+      if (records[sId]?.status === 'dropped') return false;
+      const stu = studentsMap[sId];
+      if (stu && stu.status === 'inactive') return false;
+      return true;
+    });
+    if (activeStudentIds.length > 0) {
+      return {
+        cls: candidate,
+        activeStudentIds,
+      };
+    }
+  }
+  return null;
+};
+
+export const suggestNextClassDefaults = (
+  course,
+  sortedClasses = [],
+  studentsMap = {},
+  explicitMonthDayjs = null
+) => {
+  const latestClass = sortedClasses.length > 0 ? sortedClasses[sortedClasses.length - 1] : null;
+  let targetMonth = explicitMonthDayjs && dayjs(explicitMonthDayjs).isValid()
+    ? dayjs(explicitMonthDayjs)
+    : dayjs();
+
+  if (!explicitMonthDayjs) {
+    if (latestClass?.endDate && dayjs(latestClass.endDate).isValid()) {
+      targetMonth = dayjs(latestClass.endDate).add(1, 'day');
+    } else if (latestClass?.startDate && dayjs(latestClass.startDate).isValid()) {
+      targetMonth = dayjs(latestClass.startDate).add(1, 'month');
+    }
   }
 
   const start = targetMonth.startOf('month');
   const end = targetMonth.endOf('month');
-  const monthSuffix = `Tháng ${start.format('MM/YYYY')}`;
-  const baseName = `${course?.name || 'Lớp học'} - ${monthSuffix}`;
+  const baseName = `T${start.month() + 1} ${course?.name || 'Lớp học'}`;
 
   const existingNames = new Set((sortedClasses || []).map((c) => (c.name || '').trim().toLowerCase()));
   let suggestedName = baseName;
@@ -418,30 +454,30 @@ export const suggestNextClassDefaults = (course, sortedClasses = [], studentsMap
     counter += 1;
   }
 
-  // Carry over active students from the latest class (excluding dropped & inactive students)
-  let carryOverStudentIds = [];
-  if (latestClass && Array.isArray(latestClass.studentIds)) {
-    const records = latestClass.tuitionRecords || {};
-    carryOverStudentIds = latestClass.studentIds.filter((sId) => {
-      if (records[sId]?.status === 'dropped') return false;
-      const stu = studentsMap[sId];
-      if (stu && stu.status === 'inactive') return false;
-      return true;
-    });
+  // Carry over active students from the nearest previous populated class
+  const priorPopulated = findPreviousPopulatedClass(sortedClasses, null, studentsMap);
+  const carryOverStudentIds = priorPopulated ? priorPopulated.activeStudentIds : [];
+
+  const now = dayjs();
+  let defaultStatus = 'upcoming';
+  if (end.isBefore(now, 'day')) {
+    defaultStatus = 'completed';
+  } else if (!start.isAfter(now, 'day') && !end.isBefore(now, 'day')) {
+    defaultStatus = 'teaching';
   }
 
   return {
     name: suggestedName,
     courseId: course?.id || '',
     grade: course?.grade || latestClass?.grade || 'Tự do',
-    status: 'upcoming',
+    status: defaultStatus,
     defaultTuition: Number(course?.defaultTuition ?? latestClass?.defaultTuition ?? 0) || 0,
     subjectId: course?.subjectId || latestClass?.subjectId || '',
     teacherId: course?.teacherId || latestClass?.teacherId || '',
     isPublicSchedule: course?.isPublicSchedule !== false,
     dateRange: [start, end],
     studentIds: carryOverStudentIds,
-    carriedFromClassName: latestClass?.name || '',
+    carriedFromClassName: priorPopulated?.cls?.name || '',
   };
 };
 

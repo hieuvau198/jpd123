@@ -12,7 +12,7 @@ import {
   Switch,
   DatePicker,
   Popconfirm,
-  Tooltip,
+  Segmented,
   Empty,
   Space,
 } from 'antd';
@@ -22,24 +22,25 @@ import {
   Layers,
   Plus,
   Link2,
-  Unlink,
   Calendar,
   Users,
   Coins,
   Clock,
   Save,
   Trash2,
-  UserPlus,
-  UserMinus,
-  ExternalLink,
+  ChevronLeft,
+  ChevronRight,
+  Settings2,
+  RotateCcw,
 } from 'lucide-react';
 import { formatCurrency } from '@/shared/utils/currencyUtils';
-import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
-import { CLASS_STATUS_CONFIG, CLASS_GRADE_OPTIONS } from './classUtils';
+import { doesClassMatchMonth } from '@/shared/utils/dateUtils';
+import { CLASS_GRADE_OPTIONS } from './classUtils';
 import {
   COURSE_STATUS_CONFIG,
   COURSE_STATUS_OPTIONS,
   computeCourseAnalytics,
+  findPreviousPopulatedClass,
 } from './courseUtils';
 import CourseStudentsPanel from './CourseStudentsPanel';
 import CoursePeriodicReportPanel from './CoursePeriodicReportPanel';
@@ -63,15 +64,13 @@ const CourseDetailView = ({
   paymentMethods = [],
   slotRequests = [],
   loading = false,
-  selectedClass = null,
-  classDetailTab = 'info',
+  classDetailTab = 'students',
   onClassDetailTabChange,
   classDetailForm,
-  onSelectClass,
-  onCloseClass,
   onSaveClass,
   onDeleteClass,
   onQuickCreateStudentForClass,
+  onCopyStudentsFromPrevious,
   onOpenCreateClassForCourse,
   onOpenAssignClassesModal,
   onUnlinkClassFromCourse,
@@ -80,7 +79,10 @@ const CourseDetailView = ({
   onBack,
   onRefresh,
 }) => {
-  const [courseTab, setCourseTab] = useState('classes');
+  const [courseTab, setCourseTab] = useState('monthClass');
+  const [activeMonth, setActiveMonth] = useState(() => dayjs().startOf('month'));
+  const [selectedMonthClassId, setSelectedMonthClassId] = useState(null);
+  const [copyingStudents, setCopyingStudents] = useState(false);
   const [courseForm] = Form.useForm();
 
   useEffect(() => {
@@ -107,19 +109,126 @@ const CourseDetailView = ({
     [course, courseClasses, studentsMap]
   );
 
+  // Match classes belonging to the currently selected month
+  const classesInActiveMonth = useMemo(() => {
+    const sorted = analytics.sortedClasses || [];
+    const exactStartMatches = sorted.filter((cls) => {
+      if (!cls?.startDate) return false;
+      const d = dayjs(cls.startDate);
+      return (
+        d.isValid() &&
+        d.year() === activeMonth.year() &&
+        d.month() === activeMonth.month()
+      );
+    });
+    if (exactStartMatches.length > 0) return exactStartMatches;
+    return sorted.filter((cls) => doesClassMatchMonth(cls, activeMonth));
+  }, [analytics.sortedClasses, activeMonth]);
+
+  const activeMonthClass = useMemo(() => {
+    if (classesInActiveMonth.length === 0) return null;
+    if (selectedMonthClassId) {
+      const found = classesInActiveMonth.find((c) => c.id === selectedMonthClassId);
+      if (found) return found;
+    }
+    return classesInActiveMonth[0];
+  }, [classesInActiveMonth, selectedMonthClassId]);
+
+  const previousClassForCopy = useMemo(() => {
+    if (!activeMonthClass) return null;
+    return findPreviousPopulatedClass(analytics.sortedClasses, activeMonthClass, studentsMap);
+  }, [analytics.sortedClasses, activeMonthClass, studentsMap]);
+
+  // Quick month pills from all classes in this course (deduplicated by YYYY-MM)
+  const courseMonthPills = useMemo(() => {
+    const seen = new Set();
+    const pills = [];
+    const now = dayjs();
+
+    (analytics.sortedClasses || []).forEach((cls) => {
+      if (!cls?.startDate) return;
+      const d = dayjs(cls.startDate);
+      if (!d.isValid()) return;
+      const ym = d.format('YYYY-MM');
+      if (seen.has(ym)) return;
+      seen.add(ym);
+
+      const monthClasses = (analytics.sortedClasses || []).filter((c) => {
+        if (!c?.startDate) return false;
+        const cd = dayjs(c.startDate);
+        return cd.isValid() && cd.format('YYYY-MM') === ym;
+      });
+      const totalStudentsInMonth = monthClasses.reduce(
+        (sum, c) => sum + (Array.isArray(c.studentIds) ? c.studentIds.length : 0),
+        0
+      );
+
+      pills.push({
+        ym,
+        monthDayjs: d.startOf('month'),
+        shortLabel: `T${d.month() + 1}/${String(d.year()).slice(-2)}`,
+        isCurrentCalendarMonth: d.year() === now.year() && d.month() === now.month(),
+        studentCount: totalStudentsInMonth,
+      });
+    });
+
+    return pills;
+  }, [analytics.sortedClasses]);
+
+  const nearestAvailableMonth = useMemo(() => {
+    if (courseMonthPills.length === 0) return null;
+    const targetMs = activeMonth.valueOf();
+    let best = courseMonthPills[0];
+    let bestDiff = Math.abs(best.monthDayjs.valueOf() - targetMs);
+    courseMonthPills.forEach((p) => {
+      const diff = Math.abs(p.monthDayjs.valueOf() - targetMs);
+      if (diff < bestDiff) {
+        best = p;
+        bestDiff = diff;
+      }
+    });
+    return best;
+  }, [courseMonthPills, activeMonth]);
+
   if (!course) return null;
 
   const statusCfg = COURSE_STATUS_CONFIG[course.status] || COURSE_STATUS_CONFIG.teaching;
   const subjectObj = subjectsMap[course.subjectId];
   const teacherObj = teachersMap[course.teacherId];
 
-  const getStudentName = (id) => studentsMap[id]?.name || studentsMap[id]?.username || id;
+  const isViewingCurrentMonth =
+    activeMonth.year() === dayjs().year() && activeMonth.month() === dayjs().month();
 
-  const handleOpenClassById = (classId, targetTab = 'info') => {
+  const handleStepMonth = (delta) => {
+    setActiveMonth((prev) => prev.add(delta, 'month').startOf('month'));
+    setSelectedMonthClassId(null);
+  };
+
+  const handlePickMonth = (monthVal) => {
+    if (!monthVal) return;
+    setActiveMonth(monthVal.startOf('month'));
+    setSelectedMonthClassId(null);
+  };
+
+  const handleJumpToClass = (classId, targetSubTab = 'tuition') => {
     const found = courseClasses.find((c) => c.id === classId);
     if (!found) return;
-    if (onClassDetailTabChange) onClassDetailTabChange(targetTab);
-    if (onSelectClass) onSelectClass(found);
+    if (found.startDate && dayjs(found.startDate).isValid()) {
+      setActiveMonth(dayjs(found.startDate).startOf('month'));
+    }
+    setSelectedMonthClassId(found.id);
+    if (onClassDetailTabChange) onClassDetailTabChange(targetSubTab);
+    setCourseTab('monthClass');
+  };
+
+  const handleCopyStudentsAction = async (targetCls, studentIds, sourceName) => {
+    if (!onCopyStudentsFromPrevious) return;
+    setCopyingStudents(true);
+    try {
+      await onCopyStudentsFromPrevious(targetCls, studentIds, sourceName);
+    } finally {
+      setCopyingStudents(false);
+    }
   };
 
   const handleSubmitCourseForm = async () => {
@@ -128,206 +237,6 @@ const CourseDetailView = ({
       await onSaveCourse(course.id, values);
     }
   };
-
-  // When a child class is opened inside this course, show breadcrumb + ClassDetailPanel
-  if (selectedClass) {
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-[#fafafa] border border-[#f0f0f0] rounded-lg">
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              size="small"
-              icon={<ArrowLeft size={14} />}
-              onClick={onCloseClass}
-            >
-              Quay lại khóa học
-            </Button>
-            <Tag color="orange" style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <Layers size={12} /> {course.name}
-            </Tag>
-            <Text type="secondary">/</Text>
-            <Text strong>{selectedClass.name}</Text>
-          </div>
-          <Button size="small" type="link" onClick={onBack}>
-            Danh sách khóa học
-          </Button>
-        </div>
-
-        <ClassDetailPanel
-          selectedClass={selectedClass}
-          courses={courses}
-          detailTab={classDetailTab}
-          onDetailTabChange={onClassDetailTabChange}
-          detailForm={classDetailForm}
-          subjects={subjects}
-          teachers={teachers}
-          students={students}
-          receivers={receivers}
-          defaultSlots={defaultSlots}
-          allSlots={allSlots}
-          paymentMethods={paymentMethods}
-          slotRequests={slotRequests}
-          loading={loading}
-          onSave={onSaveClass}
-          onDelete={onDeleteClass}
-          onClose={onCloseClass}
-          onRefresh={onRefresh}
-          onQuickCreateStudent={onQuickCreateStudentForClass}
-        />
-      </div>
-    );
-  }
-
-  const classColumns = [
-    {
-      title: 'Đợt / Tên lớp học',
-      key: 'name',
-      render: (_, period) => {
-        const cls = period.cls;
-        const pendingReqCnt = slotRequests.filter(
-          (r) => r.classId === cls.id && r.status === 'pending'
-        ).length;
-
-        return (
-          <div>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <Tag color="blue" style={{ margin: 0 }}>
-                Đợt {period.index}
-              </Tag>
-              <Text strong>{cls.name}</Text>
-              {pendingReqCnt > 0 && (
-                <Tag color="volcano" style={{ margin: 0, fontSize: 11 }}>
-                  {pendingReqCnt} yêu cầu lịch
-                </Tag>
-              )}
-            </div>
-            <div style={{ fontSize: 12, color: '#8c8c8c', marginTop: 2 }}>
-              {period.dateRangeLabel}
-            </div>
-          </div>
-        );
-      },
-    },
-    {
-      title: 'Trạng thái',
-      key: 'status',
-      width: 110,
-      render: (_, period) => {
-        const st = CLASS_STATUS_CONFIG[period.cls.status] || CLASS_STATUS_CONFIG.upcoming;
-        return <Tag color={st.color}>{st.label}</Tag>;
-      },
-    },
-    {
-      title: 'Học phí lớp',
-      key: 'tuitionFee',
-      width: 140,
-      render: (_, period) => (
-        <div>
-          <Text strong>{formatCurrency(period.cls.defaultTuition)}</Text>
-          {period.isCustomTuition && (
-            <div>
-              <Tag color="orange" style={{ margin: 0, fontSize: 11 }}>
-                Riêng lớp
-              </Tag>
-            </div>
-          )}
-        </div>
-      ),
-    },
-    {
-      title: 'Sĩ số & Biến động',
-      key: 'students',
-      render: (_, period) => {
-        const newNames = period.newStudentIds.map(getStudentName);
-        const leftNames = period.leftStudentIds.map(getStudentName);
-        return (
-          <div className="flex flex-wrap items-center gap-1">
-            <Tag color="blue" style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <Users size={12} /> {period.allStudentIds.length} HS
-            </Tag>
-            {newNames.length > 0 && (
-              <Tooltip title={`Mới tham gia: ${newNames.join(', ')}`}>
-                <Tag color="success" style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: 2 }}>
-                  <UserPlus size={11} /> +{newNames.length}
-                </Tag>
-              </Tooltip>
-            )}
-            {leftNames.length > 0 && (
-              <Tooltip title={`Đã nghỉ: ${leftNames.join(', ')}`}>
-                <Tag color="error" style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: 2 }}>
-                  <UserMinus size={11} /> -{leftNames.length}
-                </Tag>
-              </Tooltip>
-            )}
-          </div>
-        );
-      },
-    },
-    {
-      title: 'Học phí & Doanh thu',
-      key: 'revenue',
-      align: 'right',
-      render: (_, period) => {
-        const t = period.tuition;
-        const paidTotal = t.paidCount + t.discountedCount;
-        return (
-          <div>
-            <Text strong style={{ color: '#389e0d' }}>
-              {formatCurrency(t.collectedAmount)}
-            </Text>
-            <div style={{ fontSize: 11, color: '#8c8c8c' }}>
-              {paidTotal}/{period.allStudentIds.length} HS đã đóng
-              {t.unpaidAmount > 0 ? ` • Chưa thu: ${formatCurrency(t.unpaidAmount)}` : ''}
-            </div>
-          </div>
-        );
-      },
-    },
-    {
-      title: 'Thao tác',
-      key: 'actions',
-      width: 120,
-      align: 'right',
-      render: (_, period) => (
-        <Space size={4}>
-          <Tooltip title="Mở chi tiết lớp (Học sinh, Lịch học, Học phí)">
-            <Button
-              size="small"
-              type="primary"
-              ghost
-              icon={<ExternalLink size={13} />}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleOpenClassById(period.classId, 'info');
-              }}
-            >
-              Mở
-            </Button>
-          </Tooltip>
-          <Popconfirm
-            title="Tách lớp khỏi khóa học?"
-            description="Lớp học và toàn bộ dữ liệu học phí/lịch học vẫn được giữ nguyên."
-            onConfirm={(e) => {
-              e?.stopPropagation?.();
-              onUnlinkClassFromCourse && onUnlinkClassFromCourse(period.classId);
-            }}
-            onCancel={(e) => e?.stopPropagation?.()}
-            okText="Tách"
-            cancelText="Hủy"
-          >
-            <Tooltip title="Tách lớp khỏi khóa này (không xóa lớp)">
-              <Button
-                size="small"
-                type="text"
-                icon={<Unlink size={14} />}
-                onClick={(e) => e.stopPropagation()}
-              />
-            </Tooltip>
-          </Popconfirm>
-        </Space>
-      ),
-    },
-  ];
 
   const kpiCards = [
     {
@@ -369,14 +278,18 @@ const CourseDetailView = ({
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      {/* Top Course Header Card */}
-      <Card size="small" style={{ borderRadius: 10 }}>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex flex-col gap-2 min-w-0">
+    <div className="flex flex-col gap-3">
+      {/* Compact Course Header */}
+      <Card
+        size="small"
+        style={{ borderRadius: 12, borderLeft: '4px solid #fa8c16' }}
+        styles={{ body: { padding: '12px 14px' } }}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-2.5">
+          <div className="flex flex-col gap-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <Button size="small" icon={<ArrowLeft size={14} />} onClick={onBack}>
-                Danh sách khóa học
+                Khóa học
               </Button>
               <Title
                 level={4}
@@ -384,10 +297,12 @@ const CourseDetailView = ({
                   margin: 0,
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: 8,
+                  gap: 6,
+                  fontSize: 'clamp(17px, 4.2vw, 20px)',
                 }}
               >
-                <Layers size={20} color="#fa8c16" /> {course.name}
+                <Layers size={18} color="#fa8c16" className="shrink-0" />
+                {course.name}
               </Title>
               <Tag color={statusCfg.color} style={{ margin: 0 }}>
                 {statusCfg.label}
@@ -398,120 +313,257 @@ const CourseDetailView = ({
               <Tag color="geekblue" style={{ margin: 0 }}>
                 {course.grade || 'Tự do'}
               </Tag>
-              <Tag color={subjectObj ? 'cyan' : 'default'} style={{ margin: 0 }}>
-                {subjectObj?.name || 'Chưa gắn môn'}
-              </Tag>
-              <Tag color={teacherObj ? 'purple' : 'default'} style={{ margin: 0 }}>
-                GV: {teacherObj?.name || teacherObj?.username || 'Chưa rõ'}
-              </Tag>
+              {subjectObj && (
+                <Tag color="cyan" style={{ margin: 0 }}>
+                  {subjectObj.name}
+                </Tag>
+              )}
+              {teacherObj && (
+                <Tag color="purple" style={{ margin: 0 }}>
+                  GV: {teacherObj.name || teacherObj.username}
+                </Tag>
+              )}
               <Tag color="gold" style={{ margin: 0 }}>
                 Học phí chung: {formatCurrency(course.defaultTuition)}
               </Tag>
+              <Tag color="default" style={{ margin: 0 }}>
+                {analytics.duration.rangeText} ({analytics.totals.totalClasses} lớp)
+              </Tag>
             </div>
-
-            {course.description && (
-              <Text type="secondary" style={{ fontSize: 13 }}>
-                {course.description}
-              </Text>
-            )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <Button
+              size="small"
               type="primary"
-              icon={<Plus size={15} />}
-              onClick={() => onOpenCreateClassForCourse && onOpenCreateClassForCourse(course)}
+              icon={<Plus size={14} />}
+              onClick={() =>
+                onOpenCreateClassForCourse && onOpenCreateClassForCourse(course, activeMonth)
+              }
             >
-              Tạo lớp đợt mới
+              Thêm lớp
             </Button>
             <Button
-              icon={<Link2 size={15} />}
+              size="small"
+              icon={<Link2 size={14} />}
               onClick={() => onOpenAssignClassesModal && onOpenAssignClassesModal(course)}
             >
-              Gắn lớp có sẵn
+              Gắn lớp cũ
             </Button>
           </div>
         </div>
       </Card>
 
-      {/* KPI Summary Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        {kpiCards.map((kpi) => {
-          const IconComp = kpi.icon;
-          return (
-            <Card key={kpi.title} size="small" style={{ borderRadius: 10 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <div
-                  style={{
-                    width: 42,
-                    height: 42,
-                    borderRadius: 12,
-                    background: kpi.bg,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                  }}
-                >
-                  <IconComp size={20} color={kpi.color} />
-                </div>
-                <div style={{ minWidth: 0 }}>
-                  <Text type="secondary" style={{ fontSize: 12 }}>
-                    {kpi.title}
-                  </Text>
-                  <div style={{ fontSize: 18, fontWeight: 700, color: '#1f1f1f', lineHeight: 1.25 }}>
-                    {kpi.value}
-                  </div>
-                  <Text type="secondary" style={{ fontSize: 11 }}>
-                    {kpi.sub}
-                  </Text>
-                </div>
+      {/* Main Course Navigation Tabs */}
+      <Tabs
+        activeKey={courseTab}
+        onChange={setCourseTab}
+        items={[
+          {
+            key: 'monthClass',
+            label: (
+              <span className="inline-flex items-center gap-1.5">
+                <Calendar size={14} />
+                <span>Lớp theo tháng</span>
+              </span>
+            ),
+          },
+          {
+            key: 'students',
+            label: (
+              <span className="inline-flex items-center gap-1.5">
+                <Users size={14} />
+                <span>Học sinh khóa ({analytics.totals.totalUniqueStudents})</span>
+              </span>
+            ),
+          },
+          {
+            key: 'tuition',
+            label: (
+              <span className="inline-flex items-center gap-1.5">
+                <Coins size={14} />
+                <span>Học phí khóa</span>
+              </span>
+            ),
+          },
+          {
+            key: 'info',
+            label: (
+              <span className="inline-flex items-center gap-1.5">
+                <Settings2 size={14} />
+                <span>Thông tin khóa</span>
+              </span>
+            ),
+          },
+        ]}
+        style={{ marginBottom: 0 }}
+      />
+
+      {/* TAB 1 (DEFAULT): MONTHLY CLASS VIEW WITH PREV / NEXT MONTH NAVIGATION */}
+      {courseTab === 'monthClass' && (
+        <div className="flex flex-col gap-3">
+          {/* Month Switcher Bar (Mobile-First Touch Targets) */}
+          <div className="p-2.5 sm:p-3 bg-[#fafafa] border border-[#f0f0f0] rounded-xl flex flex-col gap-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <Button
+                onClick={() => handleStepMonth(-1)}
+                icon={<ChevronLeft size={16} />}
+                className="shrink-0 h-9 sm:h-9 px-2.5 sm:px-3 flex items-center"
+              >
+                <span className="hidden sm:inline">Tháng trước</span>
+              </Button>
+
+              <div className="flex flex-wrap items-center justify-center gap-1.5 min-w-0">
+                <DatePicker
+                  picker="month"
+                  value={activeMonth}
+                  onChange={handlePickMonth}
+                  allowClear={false}
+                  format="[Tháng] MM/YYYY"
+                  inputReadOnly
+                  className="w-[148px] sm:w-[165px] font-semibold"
+                />
+                {isViewingCurrentMonth ? (
+                  <Tag color="success" style={{ margin: 0 }}>
+                    Tháng này
+                  </Tag>
+                ) : (
+                  <Button
+                    size="small"
+                    type="link"
+                    icon={<RotateCcw size={12} />}
+                    onClick={() => handlePickMonth(dayjs())}
+                    style={{ padding: '0 4px', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                  >
+                    Tháng này
+                  </Button>
+                )}
               </div>
-            </Card>
-          );
-        })}
-      </div>
 
-      {/* Course Inner Tabs */}
-      <Card size="small" style={{ borderRadius: 10 }}>
-        <Tabs
-          activeKey={courseTab}
-          onChange={setCourseTab}
-          items={[
-            {
-              key: 'classes',
-              label: `Các lớp học (${analytics.periods.length})`,
-            },
-            {
-              key: 'students',
-              label: `Học sinh khóa học (${analytics.totals.totalUniqueStudents})`,
-            },
-            {
-              key: 'periodic',
-              label: 'Học phí & Doanh thu định kỳ',
-            },
-            {
-              key: 'info',
-              label: 'Thông tin khóa học',
-            },
-          ]}
-          style={{ marginBottom: 14 }}
-        />
+              <Button
+                onClick={() => handleStepMonth(1)}
+                className="shrink-0 h-9 sm:h-9 px-2.5 sm:px-3 inline-flex items-center gap-1"
+              >
+                <span className="hidden sm:inline">Tháng tới</span>
+                <ChevronRight size={16} />
+              </Button>
+            </div>
 
-        {courseTab === 'classes' && (
-          <div>
-            {analytics.periods.length === 0 ? (
+            {/* Quick Scrollable Month Pills Strip */}
+            {courseMonthPills.length > 0 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                {courseMonthPills.map((pill) => {
+                  const isActive = pill.ym === activeMonth.format('YYYY-MM');
+                  return (
+                    <button
+                      key={pill.ym}
+                      type="button"
+                      onClick={() => handlePickMonth(pill.monthDayjs)}
+                      className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-medium border transition cursor-pointer inline-flex items-center gap-1.5 ${
+                        isActive
+                          ? 'bg-[#fa8c16] text-white border-[#fa8c16] shadow-xs'
+                          : 'bg-white text-[#434343] border-[#e5e7eb] hover:border-[#fa8c16] hover:text-[#fa8c16]'
+                      }`}
+                    >
+                      {pill.isCurrentCalendarMonth && (
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            isActive ? 'bg-white' : 'bg-[#52c41a]'
+                          }`}
+                        />
+                      )}
+                      <span>{pill.shortLabel}</span>
+                      {pill.studentCount > 0 && (
+                        <span
+                          className={`text-[11px] px-1.5 py-0 rounded-full ${
+                            isActive
+                              ? 'bg-white/25 text-white'
+                              : 'bg-[#e6f4ff] text-[#1677ff]'
+                          }`}
+                        >
+                          {pill.studentCount}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* If multiple classes exist in the same month, allow switching between them */}
+            {classesInActiveMonth.length > 1 && (
+              <div className="flex items-center gap-2 overflow-x-auto pt-1 border-t border-[#f0f0f0]">
+                <Text type="secondary" style={{ fontSize: 12 }} className="shrink-0">
+                  Có {classesInActiveMonth.length} lớp trong tháng này:
+                </Text>
+                <Segmented
+                  size="small"
+                  value={activeMonthClass?.id}
+                  onChange={(val) => setSelectedMonthClassId(val)}
+                  options={classesInActiveMonth.map((c) => ({
+                    value: c.id,
+                    label: c.name,
+                  }))}
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Active Month Class Workspace OR Empty Month State */}
+          {activeMonthClass ? (
+            <ClassDetailPanel
+              embedded
+              selectedClass={activeMonthClass}
+              courses={courses}
+              detailTab={classDetailTab}
+              onDetailTabChange={onClassDetailTabChange}
+              detailForm={classDetailForm}
+              subjects={subjects}
+              teachers={teachers}
+              students={students}
+              receivers={receivers}
+              defaultSlots={defaultSlots}
+              allSlots={allSlots}
+              paymentMethods={paymentMethods}
+              slotRequests={slotRequests}
+              loading={loading}
+              previousClassForCopy={previousClassForCopy}
+              copyingStudents={copyingStudents}
+              onCopyStudentsFromPrevious={handleCopyStudentsAction}
+              onUnlinkFromCourse={onUnlinkClassFromCourse}
+              onSave={() => onSaveClass && onSaveClass(activeMonthClass)}
+              onDelete={() => onDeleteClass && onDeleteClass(activeMonthClass)}
+              onClose={onBack}
+              onRefresh={onRefresh}
+              onQuickCreateStudent={() =>
+                onQuickCreateStudentForClass && onQuickCreateStudentForClass(activeMonthClass)
+              }
+            />
+          ) : (
+            <Card size="small" style={{ borderRadius: 12 }}>
               <Empty
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="Khóa học chưa có lớp học nào. Hãy tạo lớp đợt đầu tiên hoặc gắn lớp học có sẵn."
+                description={
+                  <div className="flex flex-col gap-1">
+                    <Text strong>
+                      Chưa có lớp học nào trong Tháng {activeMonth.format('MM/YYYY')}
+                    </Text>
+                    <Text type="secondary" style={{ fontSize: 13 }}>
+                      Bạn có thể tạo lớp cho tháng này, gắn lớp có sẵn hoặc bấm nút lùi/tới để xem các tháng khác.
+                    </Text>
+                  </div>
+                }
               >
-                <Space wrap>
+                <Space wrap className="justify-center">
                   <Button
                     type="primary"
                     icon={<Plus size={14} />}
-                    onClick={() => onOpenCreateClassForCourse && onOpenCreateClassForCourse(course)}
+                    onClick={() =>
+                      onOpenCreateClassForCourse &&
+                      onOpenCreateClassForCourse(course, activeMonth)
+                    }
                   >
-                    Tạo lớp đợt mới
+                    Tạo lớp Tháng {activeMonth.format('MM/YYYY')}
                   </Button>
                   <Button
                     icon={<Link2 size={14} />}
@@ -519,44 +571,83 @@ const CourseDetailView = ({
                   >
                     Gắn lớp có sẵn
                   </Button>
+                  {nearestAvailableMonth && (
+                    <Button onClick={() => handlePickMonth(nearestAvailableMonth.monthDayjs)}>
+                      Đến {nearestAvailableMonth.shortLabel} ({nearestAvailableMonth.studentCount} HS)
+                    </Button>
+                  )}
                 </Space>
               </Empty>
-            ) : (
-              <AdminResponsiveTable
-                dataSource={analytics.periods}
-                columns={classColumns}
-                rowKey="classId"
-                loading={loading}
-                pagination={false}
-                size="small"
-                scroll={{ x: 'max-content' }}
-                onRow={(period) => ({
-                  onClick: () => handleOpenClassById(period.classId, 'info'),
-                  style: { cursor: 'pointer' },
-                })}
-              />
-            )}
-          </div>
-        )}
+            </Card>
+          )}
+        </div>
+      )}
 
-        {courseTab === 'students' && (
+      {/* TAB 2: ALL STUDENTS ACROSS THE COURSE */}
+      {courseTab === 'students' && (
+        <Card size="small" style={{ borderRadius: 12 }}>
           <CourseStudentsPanel
             analytics={analytics}
-            onSelectClass={handleOpenClassById}
+            onSelectClass={(classId, subTab) => handleJumpToClass(classId, subTab || 'tuition')}
             onRefresh={onRefresh}
           />
-        )}
+        </Card>
+      )}
 
-        {courseTab === 'periodic' && (
-          <CoursePeriodicReportPanel
-            course={course}
-            analytics={analytics}
-            studentsMap={studentsMap}
-            onOpenClassTuition={(classId) => handleOpenClassById(classId, 'tuition')}
-          />
-        )}
+      {/* TAB 3: COURSE-WIDE TUITION & PERIODIC REVENUE */}
+      {courseTab === 'tuition' && (
+        <div className="flex flex-col gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {kpiCards.map((kpi) => {
+              const IconComp = kpi.icon;
+              return (
+                <Card key={kpi.title} size="small" style={{ borderRadius: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <div
+                      style={{
+                        width: 40,
+                        height: 40,
+                        borderRadius: 10,
+                        background: kpi.bg,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <IconComp size={19} color={kpi.color} />
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <Text type="secondary" style={{ fontSize: 12 }}>
+                        {kpi.title}
+                      </Text>
+                      <div style={{ fontSize: 17, fontWeight: 700, color: '#1f1f1f', lineHeight: 1.25 }}>
+                        {kpi.value}
+                      </div>
+                      <Text type="secondary" style={{ fontSize: 11 }}>
+                        {kpi.sub}
+                      </Text>
+                    </div>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
 
-        {courseTab === 'info' && (
+          <Card size="small" style={{ borderRadius: 12 }}>
+            <CoursePeriodicReportPanel
+              course={course}
+              analytics={analytics}
+              studentsMap={studentsMap}
+              onOpenClassTuition={(classId) => handleJumpToClass(classId, 'tuition')}
+            />
+          </Card>
+        </div>
+      )}
+
+      {/* TAB 4: COURSE DETAILS & SETTINGS */}
+      {courseTab === 'info' && (
+        <Card size="small" style={{ borderRadius: 12 }}>
           <Form form={courseForm} layout="vertical" style={{ maxWidth: 680 }}>
             <div className="grid grid-cols-1 sm:grid-cols-[2fr_1fr] gap-x-3">
               <Form.Item
@@ -619,7 +710,7 @@ const CourseDetailView = ({
               <Text strong style={{ fontSize: 13 }}>
                 Thời gian hoạt động của khóa học
               </Text>
-              <Space size={6}>
+              <Space size={6} wrap>
                 <Button
                   size="small"
                   onClick={() => {
@@ -680,8 +771,8 @@ const CourseDetailView = ({
               </Button>
             </div>
           </Form>
-        )}
-      </Card>
+        </Card>
+      )}
     </div>
   );
 };
