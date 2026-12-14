@@ -2,7 +2,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Table,
   Button,
   Input,
   Tag,
@@ -23,6 +22,7 @@ import {
 import { getAllHistories } from '@/shared/services/historyService';
 import { getAllSubjects } from '@/shared/services/subjectService';
 import gradesData from '@/shared/data/grades.json';
+import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 import UserFilter from './UserFilter';
 import UserModal from './UserModal';
 import UserHistoryModal from './UserHistoryModal';
@@ -62,17 +62,9 @@ const UserManager = () => {
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const [selectedUserForHistory, setSelectedUserForHistory] = useState(null);
 
-  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
-
   // Modal quản lý lịch học
   const [scheduleModalVisible, setScheduleModalVisible] = useState(false);
   const [selectedStudentForSchedule, setSelectedStudentForSchedule] = useState(null);
-
-  useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 768);
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
 
   const fetchData = async () => {
     setLoading(true);
@@ -237,136 +229,157 @@ const UserManager = () => {
     });
   }, [users, searchTerm, selectedGrades, selectedRole, selectedStatus, sortBy]);
 
-  const columns = useMemo(() => {
-    const cols = [
+  const columns = useMemo(
+    () => [
       {
         title: 'User Details',
         key: 'name',
         render: (_, record) => (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <Text strong style={{ fontSize: 15, color: '#262626' }}>
-              {record.name || 'Unnamed'}
-            </Text>
-            {isMobile && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 4 }}>
-                <span style={{ fontSize: 12, color: '#8c8c8c' }}>@{record.username}</span>
-                <Tag color={record.role === 'Admin' ? 'geekblue' : record.role === 'Teacher' ? 'purple' : 'green'} style={{ margin: 0, fontSize: 11 }}>
+          <Text strong style={{ fontSize: 15, color: '#262626' }}>
+            {record.name || 'Unnamed'}
+          </Text>
+        ),
+        mobileRender: (_, record) => {
+          const stMeta = getUserStatusMeta(record);
+          const teacherSub =
+            record.role === 'Teacher'
+              ? subjects.find((s) => s.id === record.subjectId)
+              : null;
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+              <Text strong style={{ fontSize: 14, color: '#262626', lineHeight: 1.3 }}>
+                {record.name || 'Unnamed'}
+              </Text>
+              <span style={{ fontSize: 12, color: '#8c8c8c', lineHeight: 1.2 }}>
+                @{record.username}
+              </span>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, marginTop: 2 }}>
+                <Tag
+                  color={record.role === 'Admin' ? 'geekblue' : record.role === 'Teacher' ? 'purple' : 'green'}
+                  style={{ margin: 0, fontSize: 11 }}
+                >
                   {record.role || 'Student'}
                 </Tag>
-                {(() => {
-                  const stMeta = getUserStatusMeta(record);
-                  return (
-                    <Tag color={stMeta.color} style={{ margin: 0, fontSize: 11 }}>
-                      {stMeta.label}
+                <Tag color={stMeta.color} style={{ margin: 0, fontSize: 11 }}>
+                  {stMeta.label}
+                </Tag>
+                {record.role === 'Teacher' ? (
+                  <Tag color="cyan" style={{ margin: 0, fontSize: 11 }}>
+                    {teacherSub?.name || 'Chưa rõ môn'}
+                  </Tag>
+                ) : (
+                  record.grade && (
+                    <Tag color="purple" style={{ margin: 0, fontSize: 11 }}>
+                      {record.grade}
                     </Tag>
-                  );
-                })()}
-                {record.grade && (
-                  <Tag color="purple" style={{ margin: 0, fontSize: 11 }}>{record.grade}</Tag>
+                  )
                 )}
                 <Tag color="gold" style={{ margin: 0, fontSize: 11 }}>
                   Lvl {record.level || 1} • {record.title || 'Noob'}
                 </Tag>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 12, color: '#fa8c16', fontWeight: 600 }}>
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 3,
+                    fontSize: 12,
+                    color: '#fa8c16',
+                    fontWeight: 600,
+                  }}
+                >
                   <Coins size={12} /> {record.personal_coins || 0}
                 </span>
               </div>
-            )}
-          </div>
-        )
-      }
-    ];
-
-    if (!isMobile) {
-      cols.push(
-        {
-          title: 'Username',
-          dataIndex: 'username',
-          key: 'username'
+            </div>
+          );
         },
-        {
-          title: 'Role',
-          dataIndex: 'role',
-          key: 'role',
-          render: (role) => (
-            <Tag color={role === 'Admin' ? 'geekblue' : role === 'Teacher' ? 'purple' : 'green'}>
-              {role || 'Student'}
-            </Tag>
-          )
+      },
+      {
+        title: 'Username',
+        dataIndex: 'username',
+        key: 'username',
+      },
+      {
+        title: 'Role',
+        dataIndex: 'role',
+        key: 'role',
+        render: (role) => (
+          <Tag color={role === 'Admin' ? 'geekblue' : role === 'Teacher' ? 'purple' : 'green'}>
+            {role || 'Student'}
+          </Tag>
+        ),
+      },
+      {
+        title: 'Trạng thái',
+        key: 'status',
+        render: (_, record) => {
+          const stMeta = getUserStatusMeta(record);
+          return <Tag color={stMeta.color}>{stMeta.label}</Tag>;
         },
-        {
-          title: 'Trạng thái',
-          key: 'status',
-          render: (_, record) => {
-            const stMeta = getUserStatusMeta(record);
-            return <Tag color={stMeta.color}>{stMeta.label}</Tag>;
+      },
+      {
+        title: 'Grade / Môn',
+        dataIndex: 'grade',
+        key: 'grade',
+        render: (grade, record) => {
+          if (record.role === 'Teacher') {
+            const sub = subjects.find((s) => s.id === record.subjectId);
+            return <Tag color="cyan">{sub?.name || 'Chưa rõ môn'}</Tag>;
           }
+          return <Tag color="purple">{grade || 'N/A'}</Tag>;
         },
-        {
-          title: 'Grade / Môn',
-          dataIndex: 'grade',
-          key: 'grade',
-          render: (grade, record) => {
-            if (record.role === 'Teacher') {
-              const sub = subjects.find((s) => s.id === record.subjectId);
-              return <Tag color="cyan">{sub?.name || 'Chưa rõ môn'}</Tag>;
-            }
-            return <Tag color="purple">{grade || 'N/A'}</Tag>;
-          }
-        },
-        {
-          title: 'Coins',
-          dataIndex: 'personal_coins',
-          key: 'coins',
-          render: (coins) => <span style={{ fontWeight: 600, color: '#fa8c16' }}>{coins || 0}</span>
-        }
-      );
-    }
+      },
+      {
+        title: 'Coins',
+        dataIndex: 'personal_coins',
+        key: 'coins',
+        render: (coins) => <span style={{ fontWeight: 600, color: '#fa8c16' }}>{coins || 0}</span>,
+      },
+      {
+        title: 'Action',
+        key: 'action',
+        width: 110,
+        mobileWidth: 96,
+        render: (_, record) => (
+          <Space size="small">
+            {/* Nút Xem lịch sử bài làm */}
+            <Tooltip title="Xem lịch sử bài làm">
+              <Button
+                type="text"
+                icon={<History size={16} color="#1890ff" />}
+                onClick={() => {
+                  setSelectedUserForHistory(record);
+                  setHistoryModalOpen(true);
+                }}
+              />
+            </Tooltip>
 
-    cols.push({
-      title: 'Action',
-      key: 'action',
-      width: 110,
-      render: (_, record) => (
-        <Space size="small">
-          {/* Nút Xem lịch sử bài làm */}
-          <Tooltip title="Xem lịch sử bài làm">
-            <Button
-              type="text"
-              icon={<History size={16} color="#1890ff" />}
-              onClick={() => {
-                setSelectedUserForHistory(record);
-                setHistoryModalOpen(true);
-              }}
-            />
-          </Tooltip>
+            {/* NÚT QUẢN LÝ LỊCH HỌC: Chỉ có icon, không có chữ */}
+            <Tooltip title="Lịch học">
+              <Button
+                type="text"
+                icon={<Calendar size={16} color="#722ed1" />}
+                onClick={() => {
+                  setSelectedStudentForSchedule(record);
+                  setScheduleModalVisible(true);
+                }}
+              />
+            </Tooltip>
 
-          {/* NÚT QUẢN LÝ LỊCH HỌC: Chỉ có icon, không có chữ */}
-          <Tooltip title="Lịch học">
-            <Button
-              type="text"
-              icon={<Calendar size={16} color="#722ed1" />}
-              onClick={() => {
-                setSelectedStudentForSchedule(record);
-                setScheduleModalVisible(true);
-              }}
-            />
-          </Tooltip>
-
-          {/* Nút Chỉnh sửa */}
-          <Tooltip title="Chỉnh sửa">
-            <Button
-              type="text"
-              icon={<Edit2 size={16} />}
-              onClick={() => handleOpenUserModal(record)}
-            />
-          </Tooltip>
-        </Space>
-      )
-    });
-
-    return cols;
-  }, [isMobile, subjects]);
+            {/* Nút Chỉnh sửa */}
+            <Tooltip title="Chỉnh sửa">
+              <Button
+                type="text"
+                icon={<Edit2 size={16} />}
+                onClick={() => handleOpenUserModal(record)}
+              />
+            </Tooltip>
+          </Space>
+        ),
+      },
+    ],
+    [subjects]
+  );
 
   return (
     <div className="w-full min-h-screen bg-white px-3 pb-6 pt-14 sm:px-6 md:pt-5">
@@ -446,7 +459,7 @@ const UserManager = () => {
           )}
         </div>
 
-        <Table
+        <AdminResponsiveTable
           dataSource={filteredUsers}
           columns={columns}
           rowKey="id"

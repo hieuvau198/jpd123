@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Button, Table, Tag, Typography, Space, Popconfirm, Modal, Form, Input, message } from 'antd';
+import { Button, Tag, Typography, Space, Popconfirm, Modal, Form, Input, message } from 'antd';
 import { Plus, Edit2, Trash2 } from 'lucide-react';
 import { saveSubject, deleteSubject } from '@/shared/services/subjectService';
+import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 
 const { Text } = Typography;
 
@@ -112,7 +113,7 @@ const SubjectsTab = ({ subjects, teachers, loading, onRefresh }) => {
           Thêm môn học
         </Button>
       </div>
-      <Table
+      <AdminResponsiveTable
         dataSource={subjects}
         columns={columns}
         rowKey="id"

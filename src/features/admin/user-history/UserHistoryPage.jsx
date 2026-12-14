@@ -1,10 +1,11 @@
 // src/components/admin/UserHistory/UserHistoryPage.jsx
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Typography, Card, Button, Table, Modal, Tag } from 'antd';
+import { Typography, Card, Button, Modal, Tag } from 'antd';
 import { ArrowLeft, Eye } from 'lucide-react';
 import { getAllUsers } from '@/shared/services/userService';
 import { getAllHistories } from '@/shared/services/historyService';
+import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 
 const { Title } = Typography;
 
@@ -83,9 +84,10 @@ const UserHistoryPage = () => {
     { 
       title: 'Action', 
       key: 'action', 
+      mobileWidth: 88,
       render: (_, record) => (
-        <Button type="primary" icon={<Eye size={16} />} onClick={() => handleViewHistory(record)}>
-          View History
+        <Button type="primary" size="small" icon={<Eye size={14} />} onClick={() => handleViewHistory(record)}>
+          View
         </Button>
       ) 
     }
@@ -141,7 +143,7 @@ const UserHistoryPage = () => {
       </div>
 
       <Card styles={{ body: { padding: 12 } }}>
-        <Table
+        <AdminResponsiveTable
           columns={userColumns}
           dataSource={users}
           rowKey="id"
@@ -158,7 +160,7 @@ const UserHistoryPage = () => {
         footer={null}
         width={800}
       >
-        <Table
+        <AdminResponsiveTable
           dataSource={selectedUser?.practices || []}
           columns={historyColumns}
           rowKey="id"

@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Card,
-  Table,
   Button,
   Modal,
   Form,
@@ -16,8 +15,7 @@ import {
   Row,
   Col,
   message,
-  Divider,
-} from 'antd';
+  Divider} from 'antd';
 import {
   Plus,
   Pencil,
@@ -77,6 +75,7 @@ import {
   deleteOtherQuizSet,
 } from '@/features/practice/other-quizzes/services/otherQuizService';
 import QuizQuickCleanupModal from './QuizQuickCleanupModal';
+import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 
 const { Title, Text } = Typography;
 
@@ -426,7 +425,7 @@ const TagAndCleanupTab = ({ onTagsChanged }) => {
           />
         </div>
 
-        <Table
+        <AdminResponsiveTable
           columns={tagColumns}
           dataSource={filteredTags}
           rowKey="id"

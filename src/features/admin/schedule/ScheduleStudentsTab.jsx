@@ -1,7 +1,6 @@
 // src/components/admin/Schedule/ScheduleStudentsTab.jsx
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  Table,
   Input,
   Tag,
   Card,
@@ -16,8 +15,7 @@ import {
   Checkbox,
   Space,
   Badge,
-  message,
-} from 'antd';
+  message} from 'antd';
 import {
   Search,
   X,
@@ -35,6 +33,7 @@ import {
 import dayjs from 'dayjs';
 import gradesData from '@/shared/data/grades.json';
 import { syncStudentSlots } from '@/shared/services/slotService';
+import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 
 const { Text } = Typography;
 
@@ -511,7 +510,7 @@ const ScheduleStudentsTab = ({
         }`}
       >
         <div className="min-w-0">
-          <Table
+          <AdminResponsiveTable
             dataSource={filteredStudents}
             columns={columns}
             rowKey="id"
@@ -623,7 +622,7 @@ const ScheduleStudentsTab = ({
                   description="Không có buổi học nào trong khoảng thời gian này."
                 />
               ) : (
-                <Table
+                <AdminResponsiveTable
                   dataSource={studentSessions}
                   columns={sessionColumns}
                   rowKey="id"

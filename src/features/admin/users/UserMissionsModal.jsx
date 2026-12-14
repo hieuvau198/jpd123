@@ -1,7 +1,8 @@
 import React from 'react';
-import { Modal, Table, Button, Tag, Popconfirm, Typography, Progress } from 'antd';
+import { Modal, Button, Tag, Popconfirm, Typography, Progress } from 'antd';
 import { Edit, Trash2 } from 'lucide-react';
 import RecalculateCoinsButton from './RecalculateCoinsButton'; // <-- Import the new component
+import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 
 const { Text } = Typography;
 
@@ -79,7 +80,7 @@ const UserMissionsModal = ({
           <Button type="primary" onClick={onAssignNew}>New</Button>
         </div>
       </div>
-      <Table
+      <AdminResponsiveTable
         columns={columns}
         dataSource={missions}
         rowKey="id"

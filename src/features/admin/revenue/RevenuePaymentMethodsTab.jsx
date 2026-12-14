@@ -1,7 +1,6 @@
 // src/components/admin/Revenue/RevenuePaymentMethodsTab.jsx
 import React, { useState } from 'react';
 import {
-  Table,
   Button,
   Modal,
   Form,
@@ -13,13 +12,13 @@ import {
   Popconfirm,
   Empty,
   Typography,
-  message,
-} from 'antd';
+  message} from 'antd';
 import { Plus, Edit2, Trash2, CreditCard } from 'lucide-react';
 import {
   savePaymentMethod,
   deletePaymentMethod,
 } from '@/shared/services/paymentMethodService';
+import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 
 const { Text } = Typography;
 
@@ -221,7 +220,7 @@ const RevenuePaymentMethodsTab = ({
           description="Chưa có hình thức thanh toán nào. Hãy thêm mới (VD: Tiền mặt, Chuyển khoản...)."
         />
       ) : (
-        <Table
+        <AdminResponsiveTable
           dataSource={paymentMethods}
           columns={columns}
           rowKey="id"

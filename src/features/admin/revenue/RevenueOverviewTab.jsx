@@ -21,6 +21,7 @@ import {
   Receipt,
 } from 'lucide-react';
 import dayjs from 'dayjs';
+import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 
 const { Text, Title } = Typography;
 
@@ -914,7 +915,7 @@ const RevenueOverviewTab = ({ tuitionEntries = [], loading = false }) => {
         {recentPayments.length === 0 ? (
           <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có giao dịch thanh toán nào" />
         ) : (
-          <Table
+          <AdminResponsiveTable
             dataSource={recentPayments}
             columns={recentColumns}
             rowKey="key"

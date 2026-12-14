@@ -1,8 +1,9 @@
 // src/components/admin/UserManager/UserHistoryModal.jsx
 import React, { useState, useEffect } from 'react';
-import { Modal, Table, Tag, Button, Typography, message } from 'antd';
+import { Modal, Tag, Button, Typography, message } from 'antd';
 import { History, RotateCcw, Coins } from 'lucide-react';
 import { getUserHistory } from '@/shared/services/historyService';
+import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 
 const UserHistoryModal = ({ open, onClose, user }) => {
   const [historyList, setHistoryList] = useState([]);
@@ -122,7 +123,7 @@ const UserHistoryModal = ({ open, onClose, user }) => {
         </span>
       </div>
 
-      <Table
+      <AdminResponsiveTable
         dataSource={historyList}
         columns={columns}
         rowKey="id"

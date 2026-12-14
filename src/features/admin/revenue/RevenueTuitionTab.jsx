@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Table, Button, Tag, Typography, Empty, message } from 'antd';
+import { Button, Tag, Typography, Empty, message } from 'antd';
 import { Coins, Edit2 } from 'lucide-react';
 import dayjs from 'dayjs';
 import { getUserById } from '@/shared/services/userService';
@@ -10,6 +10,7 @@ import { STATUS_TAG_CONFIG } from './tuitionConstants';
 import TuitionFilterBar from './TuitionFilterBar';
 import TuitionEntityDetailModals from './TuitionEntityDetailModals';
 import EditTuitionModal from './EditTuitionModal';
+import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 
 const { Text } = Typography;
 
@@ -492,7 +493,7 @@ const RevenueTuitionTab = ({
           description="Không có bản ghi học phí nào phù hợp với bộ lọc."
         />
       ) : (
-        <Table
+        <AdminResponsiveTable
           dataSource={filteredEntries}
           columns={columns}
           rowKey="key"

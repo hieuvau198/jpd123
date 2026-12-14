@@ -392,15 +392,17 @@ const ScheduleSlotModal = ({
               filterOption={(input, option) =>
                 normalizeVietnamese(option?.searchLabel || '').includes(normalizeVietnamese(input))
               }
-              options={students.map((s) => {
-                const displayName = s.name || s.username || 'Unnamed';
-                const gradeLabel = s.grade || 'Chưa phân lớp';
-                return {
-                  value: s.id,
-                  label: `${displayName} - ${gradeLabel}`,
-                  searchLabel: `${displayName} ${s.username || ''} ${gradeLabel}`,
-                };
-              })}
+              options={students
+                .filter((s) => s.status !== 'inactive' || selectedStudentIds.includes(s.id))
+                .map((s) => {
+                  const displayName = s.name || s.username || 'Unnamed';
+                  const gradeLabel = s.grade || 'Chưa phân lớp';
+                  return {
+                    value: s.id,
+                    label: `${displayName} - ${gradeLabel}`,
+                    searchLabel: `${displayName} ${s.username || ''} ${gradeLabel}`,
+                  };
+                })}
               style={{ width: '100%' }}
             />
 

@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Upload, Button, Table, message, Popconfirm, Tag as AntTag, Typography, Select } from 'antd';
+import { Upload, Button, message, Popconfirm, Tag as AntTag, Typography, Select } from 'antd';
 import { UploadCloud, Trash2, RefreshCw, Filter, Eye, Download } from 'lucide-react';
 import tagsData from '@/shared/data/tags.json';
 import { compareNatural } from '@/shared/utils/textUtils';
 import { sortDataItems } from './dataSortUtils';
 import DataPreviewModal from './DataPreviewModal';
+import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 
 const { Text } = Typography;
 const { Option } = Select;
@@ -254,7 +255,7 @@ const GenericManager = ({
         </Upload.Dragger>
       </div>
 
-      <Table
+      <AdminResponsiveTable
         rowSelection={{ selectedRowKeys, onChange: setSelectedRowKeys }}
         columns={columns}
         dataSource={sortedData}

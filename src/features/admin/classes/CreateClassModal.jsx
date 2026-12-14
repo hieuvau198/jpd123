@@ -23,7 +23,11 @@ const CreateClassModal = ({
   const studentOptions = useMemo(() => {
     const selectedSet = new Set(createStudentIds || []);
     return students
-      .filter((s) => selectedSet.has(s.id) || doesStudentMatchClassGrade(s.grade, createGrade))
+      .filter(
+        (s) =>
+          selectedSet.has(s.id) ||
+          (s.status !== 'inactive' && doesStudentMatchClassGrade(s.grade, createGrade))
+      )
       .map((s) => ({
         value: s.id,
         label: `${s.name || s.username} (${s.grade || 'N/A'})`,

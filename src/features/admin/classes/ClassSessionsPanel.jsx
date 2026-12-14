@@ -4,7 +4,6 @@ import {
   Segmented,
   DatePicker,
   Button,
-  Table,
   Tag,
   Modal,
   Select,
@@ -14,8 +13,7 @@ import {
   Space,
   Typography,
   Empty,
-  message,
-} from 'antd';
+  message} from 'antd';
 import {
   ChevronLeft,
   ChevronRight,
@@ -39,6 +37,7 @@ import {
   approveSlotRequests,
   rejectSlotRequests,
 } from '@/shared/services/slotRequestService';
+import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 
 const { Text } = Typography;
 
@@ -110,10 +109,15 @@ const ClassSessionsPanel = ({
     [students, classStudentIdsSet]
   );
 
+  const activeClassStudents = useMemo(
+    () => classStudents.filter((s) => s.status !== 'inactive'),
+    [classStudents]
+  );
+
   const availableStudentsToAdd = useMemo(() => {
     const existingIds = new Set(draftAttendees.map((a) => a.studentId));
-    return classStudents.filter((s) => !existingIds.has(s.id));
-  }, [classStudents, draftAttendees]);
+    return activeClassStudents.filter((s) => !existingIds.has(s.id));
+  }, [activeClassStudents, draftAttendees]);
 
   const pendingRequests = useMemo(
     () => (slotRequests || []).filter((r) => r.status === 'pending'),
@@ -247,8 +251,8 @@ const ClassSessionsPanel = ({
     setAddSlotId(defaultSlots[0]?.id);
     setAddRepeatMode('single');
     setAddWeekdays([getWeekdayIndexMon0(base)]);
-    // Mặc định chọn tất cả học sinh đang thuộc lớp này
-    setAddStudentIds(classStudents.map((s) => s.id));
+    // Mặc định chọn tất cả học sinh đang học thuộc lớp này
+    setAddStudentIds(activeClassStudents.map((s) => s.id));
     setAddModalOpen(true);
   };
 
@@ -669,7 +673,7 @@ const ClassSessionsPanel = ({
           description="Chưa có buổi học nào cho lớp trong khoảng thời gian này."
         />
       ) : (
-        <Table
+        <AdminResponsiveTable
           dataSource={classSessions}
           columns={sessionColumns}
           rowKey="key"
@@ -778,13 +782,13 @@ const ClassSessionsPanel = ({
           <div>
             <div className="flex flex-wrap justify-between items-center gap-2 mb-1.5">
               <Text strong>
-                Học sinh tham gia ({addStudentIds.length}/{classStudents.length} trong lớp)
+                Học sinh tham gia ({addStudentIds.length}/{activeClassStudents.length} trong lớp)
               </Text>
               <Button
                 type="link"
                 size="small"
                 style={{ padding: 0 }}
-                onClick={() => setAddStudentIds(classStudents.map((s) => s.id))}
+                onClick={() => setAddStudentIds(activeClassStudents.map((s) => s.id))}
               >
                 Chọn tất cả lớp
               </Button>
@@ -797,10 +801,12 @@ const ClassSessionsPanel = ({
               value={addStudentIds}
               onChange={setAddStudentIds}
               optionFilterProp="label"
-              options={students.map((s) => ({
-                value: s.id,
-                label: `${s.name || s.username} (${s.grade || 'N/A'})`,
-              }))}
+              options={students
+                .filter((s) => s.status !== 'inactive' || addStudentIds.includes(s.id))
+                .map((s) => ({
+                  value: s.id,
+                  label: `${s.name || s.username} (${s.grade || 'N/A'})`,
+                }))}
               style={{ width: '100%' }}
             />
           </div>

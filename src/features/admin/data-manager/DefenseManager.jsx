@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Upload, Button, Table, message, Popconfirm, Tag as AntTag, Typography, Modal, Form, Select, Input, InputNumber } from 'antd';
+import { Upload, Button, message, Popconfirm, Tag as AntTag, Typography, Modal, Form, Select, Input, InputNumber } from 'antd';
 import { sortDataItems } from './dataSortUtils';
 // 1. ADD 'Edit' ICON HERE
 import { UploadCloud, Trash2, RefreshCw, Plus, Shield, Edit } from 'lucide-react';
@@ -9,6 +9,7 @@ import { getAllFlashcards } from '@/features/practice/flashcards/services/flashc
 import { getAllQuizzes } from '@/features/practice/quizzes/services/quizService';
 import { getAllRepairs } from '@/features/practice/repairs/services/repairService';
 import { getAllSpeaks } from '@/features/practice/speaking/services/speakService';
+import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 
 const { Text } = Typography;
 const { Option } = Select;
@@ -243,7 +244,7 @@ const DefenseManager = ({ icon, color, uploadText, uploadColor, externalSort }) 
         </Upload.Dragger>
       </div>
 
-      <Table 
+      <AdminResponsiveTable 
         rowSelection={{ selectedRowKeys, onChange: setSelectedRowKeys }}
         columns={columns} 
         dataSource={sortedData} 

@@ -1,13 +1,14 @@
 // src/components/admin/GroupManager/GroupManager.jsx
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Typography, Card, Button, Table, message, Tag, Space, Popconfirm } from 'antd';
+import { Typography, Card, Button, message, Tag, Space, Popconfirm } from 'antd';
 // Combined lucide-react imports
 import { ArrowLeft, Plus, Edit, Trash2, ClipboardList, Printer } from 'lucide-react'; 
 import { getAllGroups, createGroup, updateGroup, deleteGroup, getAllUsers } from '@/shared/services/userService'; 
 import { getUserMissions, deleteMission, createMission } from '@/shared/services/missionService'; 
 import GroupModal from './GroupModal';
 import GroupMissionModal from './GroupMissionModal'; 
+import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 
 const { Title } = Typography;
 
@@ -292,7 +293,7 @@ const GroupManager = () => {
       </div>
 
       <Card styles={{ body: { padding: 12 } }}>
-        <Table
+        <AdminResponsiveTable
           columns={columns}
           dataSource={groups}
           rowKey="id"

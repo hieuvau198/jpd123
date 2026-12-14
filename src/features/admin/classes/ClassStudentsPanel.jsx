@@ -1,7 +1,6 @@
 // src/components/admin/ClassManager/ClassStudentsPanel.jsx
 import React, { useState, useMemo } from 'react';
 import {
-  Table,
   Select,
   Button,
   Tag,
@@ -10,12 +9,12 @@ import {
   Input,
   Empty,
   Typography,
-  message,
-} from 'antd';
+  message} from 'antd';
 import { Plus, Trash2, UserPlus, Save } from 'lucide-react';
 import { saveClass } from '@/shared/services/classService';
 import { updateUser } from '@/shared/services/userService';
 import gradesData from '@/shared/data/grades.json';
+import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 
 const { Text } = Typography;
 
@@ -60,6 +59,7 @@ const ClassStudentsPanel = ({
     return students
       .filter(
         (s) =>
+          s.status !== 'inactive' &&
           !classStudentSet.has(s.id) &&
           doesStudentMatchClassGrade(s.grade, selectedClass?.grade)
       )
@@ -236,7 +236,7 @@ const ClassStudentsPanel = ({
           description="Lớp chưa có học sinh nào."
         />
       ) : (
-        <Table
+        <AdminResponsiveTable
           dataSource={classStudents}
           columns={columns}
           rowKey="id"

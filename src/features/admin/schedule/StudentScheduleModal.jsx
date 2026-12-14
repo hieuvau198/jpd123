@@ -2,15 +2,13 @@
 import React, { useState, useEffect } from 'react';
 import {
   Modal,
-  Table,
   Button,
   Tag,
   Select,
   DatePicker,
   Popconfirm,
   message,
-  Badge,
-} from 'antd';
+  Badge} from 'antd';
 import {
   Calendar,
   Settings,
@@ -27,6 +25,7 @@ import {
   syncStudentSlots,
 } from '@/shared/services/slotService';
 import DefaultSlotManagerModal from './DefaultSlotManagerModal';
+import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 
 const StudentScheduleModal = ({ visible, onClose, student }) => {
   // Dữ liệu từ server và bộ nhớ tạm (draft)
@@ -328,7 +327,7 @@ const StudentScheduleModal = ({ visible, onClose, student }) => {
           </Button>
         </div>
 
-        <Table
+        <AdminResponsiveTable
           dataSource={slots}
           columns={columns}
           rowKey="id"

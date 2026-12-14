@@ -1,10 +1,11 @@
 // src/components/admin/PhoneticManager.jsx
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Upload, Button, Table, message, Popconfirm, Tag as AntTag, Typography, Select, Modal, Input } from 'antd';
+import { Upload, Button, message, Popconfirm, Tag as AntTag, Typography, Select, Modal, Input } from 'antd';
 import { UploadCloud, Trash2, RefreshCw, Filter, Edit } from 'lucide-react';
 import { getAllPhonetics, getPhoneticsByTag, savePhoneticSet, deletePhoneticSet, updatePhoneticSet } from '@/features/practice/phonetics/services/phoneticService';
 import tagsData from '@/shared/data/tags.json';
 import { sortDataItems } from './dataSortUtils';
+import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 
 const { Text } = Typography;
 const { Option } = Select;
@@ -226,7 +227,7 @@ const PhoneticManager = ({ icon, color, uploadText, uploadColor, externalTag, ex
         </Upload.Dragger>
       </div>
 
-      <Table 
+      <AdminResponsiveTable 
         rowSelection={{ selectedRowKeys, onChange: setSelectedRowKeys }}
         columns={columns} 
         dataSource={sortedData} 

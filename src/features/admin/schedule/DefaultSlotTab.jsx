@@ -1,7 +1,6 @@
 // src/components/admin/Schedule/DefaultSlotTab.jsx
 import React, { useState } from 'react';
 import {
-  Table,
   Button,
   Form,
   TimePicker,
@@ -9,11 +8,11 @@ import {
   Modal,
   Popconfirm,
   message,
-  Tag,
-} from 'antd';
+  Tag} from 'antd';
 import { Plus, Trash2, Edit2, Clock } from 'lucide-react';
 import dayjs from 'dayjs';
 import { saveDefaultSlot, deleteDefaultSlots } from '@/shared/services/slotService';
+import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 
 const DefaultSlotTab = ({ defaultSlots = [], loading = false, onUpdated }) => {
   const [createForm] = Form.useForm();
@@ -204,7 +203,7 @@ const DefaultSlotTab = ({ defaultSlots = [], loading = false, onUpdated }) => {
         )}
       </div>
 
-      <Table
+      <AdminResponsiveTable
         dataSource={defaultSlots}
         columns={columns}
         rowKey="id"

@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Upload,
   Button,
-  Table,
   message,
   Popconfirm,
   Tag as AntTag,
@@ -10,8 +9,7 @@ import {
   Modal,
   Input,
   Space,
-  Switch,
-} from 'antd';
+  Switch} from 'antd';
 import { UploadCloud, Trash2, RefreshCw, Download, Eye } from 'lucide-react';
 import {
   getAllFlashcards,
@@ -23,6 +21,7 @@ import { itemMatchesDynamicTag, itemMatchesGrade } from '@/shared/services/tagSe
 import { normalizeText } from '@/shared/utils/textUtils';
 import { sortDataItems } from './dataSortUtils';
 import ImportGradeTagModal from './ImportGradeTagModal';
+import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 
 const { Text } = Typography;
 const { TextArea } = Input;
@@ -423,7 +422,7 @@ const FlashcardManager = ({
         </Upload.Dragger>
       </div>
 
-      <Table
+      <AdminResponsiveTable
         rowSelection={{ selectedRowKeys, onChange: setSelectedRowKeys }}
         columns={columns}
         dataSource={sortedData}

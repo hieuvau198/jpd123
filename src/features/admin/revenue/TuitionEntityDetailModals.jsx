@@ -1,9 +1,10 @@
 import React from 'react';
-import { Button, Tag, Typography, Empty, Modal, Descriptions, Spin, Table } from 'antd';
+import { Button, Tag, Typography, Empty, Modal, Descriptions, Spin} from 'antd';
 import { User, GraduationCap } from 'lucide-react';
 import dayjs from 'dayjs';
 import { formatCurrency } from '@/shared/utils/currencyUtils';
 import { STATUS_TAG_CONFIG } from './tuitionConstants';
+import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 
 const { Text } = Typography;
 
@@ -92,7 +93,7 @@ const TuitionEntityDetailModals = ({
             <Text strong style={{ display: 'block', marginBottom: 8 }}>
               Học phí các lớp ({selectedStudentEntries.length})
             </Text>
-            <Table
+            <AdminResponsiveTable
               dataSource={selectedStudentEntries}
               rowKey="key"
               size="small"

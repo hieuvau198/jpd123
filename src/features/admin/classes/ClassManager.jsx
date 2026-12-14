@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Tabs, Typography, Table, Tag, Form, Select, DatePicker, message } from 'antd';
+import { Button, Tabs, Typography, Tag, Form, Select, DatePicker, message } from 'antd';
 import { ArrowLeft, BookOpen, Plus, Users, RotateCcw } from 'lucide-react';
 import dayjs from 'dayjs';
 import { getAllClasses, saveClass, deleteClass } from '@/shared/services/classService';
@@ -20,6 +20,7 @@ import CreateClassModal from './CreateClassModal';
 import SubjectsTab from './SubjectsTab';
 import TeachersTab from './TeachersTab';
 import QuickCreateStudentModal from './QuickCreateStudentModal';
+import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 
 const { Title, Text } = Typography;
 
@@ -411,7 +412,7 @@ const ClassManager = () => {
             }`}
           >
             <div className="min-w-0">
-              <Table
+              <AdminResponsiveTable
                 dataSource={filteredClasses}
                 columns={classColumns}
                 rowKey="id"

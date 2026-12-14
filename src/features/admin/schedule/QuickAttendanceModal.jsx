@@ -76,9 +76,19 @@ const QuickAttendanceModal = ({
   const [pendingItems, setPendingItems] = useState([]);
   const [submitting, setSubmitting] = useState(false);
 
+  const attendeeStudentIds = useMemo(
+    () => new Set((attendees || []).map((a) => a.studentId)),
+    [attendees]
+  );
+
   const studentList = useMemo(
-    () => students.filter((s) => (s.role || 'Student') === 'Student'),
-    [students]
+    () =>
+      students.filter(
+        (s) =>
+          (s.role || 'Student') === 'Student' &&
+          (s.status !== 'inactive' || attendeeStudentIds.has(s.id))
+      ),
+    [students, attendeeStudentIds]
   );
 
   const classesMap = useMemo(() => {

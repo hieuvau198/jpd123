@@ -1,9 +1,10 @@
 // src/components/admin/Schedule/DefaultSlotManagerModal.jsx
 import React, { useState, useEffect } from 'react';
-import { Modal, Table, Button, Form, Select, TimePicker, Popconfirm, message, Space } from 'antd';
+import { Modal, Button, Form, Select, TimePicker, Popconfirm, message, Space } from 'antd';
 import { Plus, Trash2, Clock } from 'lucide-react';
 import dayjs from 'dayjs';
 import { getAllDefaultSlots, saveDefaultSlot, deleteDefaultSlot } from '@/shared/services/slotService';
+import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 
 const DAYS_OF_WEEK = [
   { value: 2, label: 'Thứ 2' },
@@ -112,7 +113,7 @@ const DefaultSlotManagerModal = ({ visible, onClose, onUpdated }) => {
         </Form.Item>
       </Form>
 
-      <Table
+      <AdminResponsiveTable
         dataSource={slots}
         columns={columns}
         rowKey="id"

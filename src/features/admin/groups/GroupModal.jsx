@@ -31,8 +31,11 @@ const GroupModal = ({ visible, onCancel, onSave, editingRecord, users, loading }
     }
   };
 
-  // Filter out admins so we only assign students to groups
-  const studentOptions = users.filter(u => u.role !== 'Admin');
+  // Filter out admins and inactive students (keep already-assigned members so existing tags render)
+  const existingMemberIds = new Set(editingRecord?.studentIds || []);
+  const studentOptions = users.filter(
+    (u) => u.role !== 'Admin' && (u.status !== 'inactive' || existingMemberIds.has(u.id))
+  );
 
   return (
     <Modal

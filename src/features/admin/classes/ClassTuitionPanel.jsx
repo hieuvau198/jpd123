@@ -1,7 +1,6 @@
 // src/components/admin/ClassManager/ClassTuitionPanel.jsx
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  Table,
   Select,
   InputNumber,
   Input,
@@ -10,11 +9,11 @@ import {
   Typography,
   Empty,
   Badge,
-  message,
-} from 'antd';
+  message} from 'antd';
 import { Save, RotateCcw, CheckCheck, Coins, Edit2, ChevronUp } from 'lucide-react';
 import dayjs from 'dayjs';
 import { saveClassTuition } from '@/shared/services/classService';
+import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 
 const { Text } = Typography;
 
@@ -612,7 +611,7 @@ const ClassTuitionPanel = ({
         </Button>
       </div>
 
-      <Table
+      <AdminResponsiveTable
         dataSource={filteredStudents}
         columns={columns}
         rowKey="id"

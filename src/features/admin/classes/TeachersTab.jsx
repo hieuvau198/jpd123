@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Button, Table, Tag, Typography, Modal, Form, Input, Select, message } from 'antd';
+import { Button, Tag, Typography, Modal, Form, Input, Select, message } from 'antd';
 import { UserPlus } from 'lucide-react';
 import { createUser } from '@/shared/services/userService';
+import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 
 const { Text } = Typography;
 
@@ -82,7 +83,7 @@ const TeachersTab = ({ teachers, classes, subjects, subjectsMap, loading, onRefr
           Thêm giáo viên
         </Button>
       </div>
-      <Table
+      <AdminResponsiveTable
         dataSource={teachers}
         columns={columns}
         rowKey="id"

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Upload, Button, Table, message, Popconfirm, Tag as AntTag, Typography, Select, Modal, Alert, Flex } from 'antd';
+import { Upload, Button, message, Popconfirm, Tag as AntTag, Typography, Select, Modal, Alert, Flex } from 'antd';
 // Add Download to the imports
 import { UploadCloud, Trash2, RefreshCw, Filter, Eye, CheckCircle, Brain, Download } from 'lucide-react';
 import tagsData from '@/shared/data/chem_tags.json';
@@ -7,6 +7,7 @@ import { sortDataItems } from './dataSortUtils';
 
 import 'katex/dist/katex.min.css';
 import { BlockMath, InlineMath } from 'react-katex';
+import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 
 const { Text, Title } = Typography;
 const { Option } = Select;
@@ -162,7 +163,7 @@ const ChemistryManager = ({ icon, color, uploadText, uploadColor, fetchFn, fetch
         </Upload.Dragger>
       </div>
 
-      <Table columns={columns} dataSource={sortedData} rowKey="id" loading={loading} pagination={{ pageSize: 10, size: 'small' }} size="small" scroll={{ x: 'max-content' }} />
+      <AdminResponsiveTable columns={columns} dataSource={sortedData} rowKey="id" loading={loading} pagination={{ pageSize: 10, size: 'small' }} size="small" scroll={{ x: 'max-content' }} />
 
       <Modal
         title={`Preview: ${previewData?.title}`} open={previewVisible} onCancel={() => setPreviewVisible(false)}

@@ -252,7 +252,7 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
       setPrepModalOpen(false);
       setInfoDrawerOpen(false);
       setPhase(shouldShowPrep ? 'section_intro' : 'practicing');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: shouldShowPrep ? 'auto' : 'smooth' });
     },
     [queue, attemptedInRound, round, seenPrepSections]
   );
@@ -1148,19 +1148,21 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
       </div>
 
       {/* Compact floating info button on narrow screens (< xl) */}
-      <div className="fixed bottom-5 right-5 z-40 xl:hidden">
-        <Badge count={`${masteredIds.size}/${totalQuestions}`} color="#059669" offset={[-6, 4]}>
-          <Button
-            type="primary"
-            size="large"
-            icon={<LayoutGrid size={18} />}
-            onClick={() => setInfoDrawerOpen(true)}
-            className="!h-12 !px-4 !rounded-full !bg-emerald-600 hover:!bg-emerald-500 !border-2 !border-white shadow-2xl font-bold"
-          >
-            Thông tin
-          </Button>
-        </Badge>
-      </div>
+      {phase !== 'section_intro' && !prepModalOpen && (
+        <div className="fixed bottom-5 right-5 z-40 xl:hidden">
+          <Badge count={`${masteredIds.size}/${totalQuestions}`} color="#059669" offset={[-6, 4]}>
+            <Button
+              type="primary"
+              size="large"
+              icon={<LayoutGrid size={18} />}
+              onClick={() => setInfoDrawerOpen(true)}
+              className="!h-12 !px-4 !rounded-full !bg-emerald-600 hover:!bg-emerald-500 !border-2 !border-white shadow-2xl font-bold"
+            >
+              Thông tin
+            </Button>
+          </Badge>
+        </div>
+      )}
 
       <Drawer
         title="Thông tin luyện tập"
