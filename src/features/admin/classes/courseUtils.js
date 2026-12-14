@@ -237,13 +237,19 @@ export const computeCourseAnalytics = (course, courseClasses = [], studentsMap =
 
     const currentMemberSet = new Set(classStudentIds);
     const currentActiveSet = new Set(activeInClassIds);
+    const isUnpopulatedFuture = cls.status === 'upcoming' && classStudentIds.length === 0;
+    const isEmptyBeforeStart = prevActiveSet === null && classStudentIds.length === 0;
 
     let newStudentIds = [];
     let returnedStudentIds = [];
     let leftStudentIds = [];
     let continuingStudentIds = [];
 
-    if (idx === 0) {
+    if (isUnpopulatedFuture || isEmptyBeforeStart) {
+      continuingStudentIds = [];
+      leftStudentIds = [];
+    } else if (prevActiveSet === null) {
+      // First populated class establishes the student baseline
       continuingStudentIds = [...activeInClassIds];
       leftStudentIds = [...droppedInClassIds];
     } else {
@@ -265,6 +271,8 @@ export const computeCourseAnalytics = (course, courseClasses = [], studentsMap =
       classId: cls.id,
       index: idx + 1,
       isFirstPeriod: idx === 0,
+      isBaselinePeriod: !isUnpopulatedFuture && !isEmptyBeforeStart && prevActiveSet === null,
+      isUnpopulatedFuture,
       periodLabel,
       dateRangeLabel,
       tuition,
@@ -317,11 +325,19 @@ export const computeCourseAnalytics = (course, courseClasses = [], studentsMap =
       studentAggMap[studentId].lastClass = cls;
     });
 
-    classStudentIds.forEach((id) => seenPriorIds.add(id));
-    prevActiveSet = currentActiveSet;
+    if (!isUnpopulatedFuture && !isEmptyBeforeStart) {
+      classStudentIds.forEach((id) => seenPriorIds.add(id));
+      prevActiveSet = currentActiveSet;
+    }
   });
 
-  const latestPeriod = periods.length > 0 ? periods[periods.length - 1] : null;
+  const populatedPeriods = periods.filter((p) => p.allStudentIds.length > 0);
+  const latestPeriod =
+    populatedPeriods.length > 0
+      ? populatedPeriods[populatedPeriods.length - 1]
+      : periods.length > 0
+        ? periods[periods.length - 1]
+        : null;
   const latestActiveSet = new Set(latestPeriod?.activeStudentIds || []);
   const latestNewSet = new Set(latestPeriod?.newStudentIds || []);
 
@@ -334,7 +350,7 @@ export const computeCourseAnalytics = (course, courseClasses = [], studentsMap =
         courseStatus = 'continuing';
       } else if (latestActiveSet.has(entry.studentId)) {
         courseStatus =
-          periods.length > 1 && latestNewSet.has(entry.studentId) ? 'new' : 'continuing';
+          populatedPeriods.length > 1 && latestNewSet.has(entry.studentId) ? 'new' : 'continuing';
       } else {
         courseStatus = 'left';
       }

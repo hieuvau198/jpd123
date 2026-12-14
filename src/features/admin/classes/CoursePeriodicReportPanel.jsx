@@ -88,16 +88,23 @@ const CoursePeriodicReportPanel = ({
               <Tag color="geekblue" style={{ margin: 0 }}>
                 {period.allStudentIds.length} HS
               </Tag>
-              {period.isFirstPeriod && (
+              {period.isUnpopulatedFuture ? (
                 <Text type="secondary" style={{ fontSize: 12 }}>
-                  Đợt đầu tiên
+                  Chưa mở
                 </Text>
-              )}
-              {!period.isFirstPeriod && newNames.length === 0 && leftNames.length === 0 && (
+              ) : period.allStudentIds.length === 0 ? (
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  Chưa có học sinh
+                </Text>
+              ) : period.isBaselinePeriod || period.isFirstPeriod ? (
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  Đợt bắt đầu có HS
+                </Text>
+              ) : newNames.length === 0 && leftNames.length === 0 ? (
                 <Text type="secondary" style={{ fontSize: 12 }}>
                   Ổn định
                 </Text>
-              )}
+              ) : null}
             </div>
 
             {newNames.length > 0 && (
