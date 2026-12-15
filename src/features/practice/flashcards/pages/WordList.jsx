@@ -1,7 +1,7 @@
 // src/pages/WordList.jsx
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Loader2, Layers, Filter, ChevronLeft, ChevronRight, GraduationCap } from 'lucide-react';
+import { Loader2, Layers, Filter, ChevronLeft, ChevronRight, GraduationCap, RefreshCw } from 'lucide-react';
 import { getFlashcardCatalog } from '@/features/practice/flashcards/services/flashcardService';
 import { getUserHistory } from '@/shared/services/historyService';
 import {
@@ -42,6 +42,7 @@ const WordList = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [userHistory, setUserHistory] = useState({});
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedGrade = searchParams.get('grade') || '';
@@ -149,6 +150,40 @@ const WordList = () => {
     setSearchParams(nextParams);
   };
 
+  const handleRefresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      const [freshTags, freshItems] = await Promise.all([
+        getTagsByType('flashcard', true),
+        getFlashcardCatalog(true),
+      ]);
+      const nextTags = freshTags || [];
+      setDynamicTags(nextTags);
+
+      if (selectedGrade || selectedTag) {
+        let filtered = freshItems || [];
+        if (selectedGrade && selectedGrade !== 'all') {
+          filtered = filtered.filter((item) => itemMatchesGrade(item, selectedGrade));
+        }
+        if (selectedTag && selectedTag !== 'all') {
+          const tagObj =
+            nextTags.find((t) => t.id === selectedTag || t.tagKey === selectedTag) ||
+            selectedTag;
+          filtered = filtered.filter((item) => itemMatchesDynamicTag(item, tagObj));
+        }
+        const sortedRes = sortItemsByTitle(filtered);
+        const nextTotalPages = Math.max(1, Math.ceil(sortedRes.length / PAGE_SIZE));
+        setData(sortedRes);
+        setCurrentPage((prev) => Math.min(prev, nextTotalPages));
+      }
+    } catch (err) {
+      console.error('Failed to refresh flashcards in WordList:', err);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   const totalPages = Math.max(1, Math.ceil(data.length / PAGE_SIZE));
 
   const paginatedData = useMemo(() => {
@@ -219,6 +254,16 @@ const WordList = () => {
               {grade}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={refreshing}
+            title="Làm mới dữ liệu"
+            aria-label="Làm mới dữ liệu"
+            className="p-2 rounded-full transition-all cursor-pointer border bg-white/15 border-white/25 text-white hover:bg-white/25 disabled:opacity-60"
+          >
+            <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
+          </button>
         </div>
 
         {/* Dynamic Tag Filter Area */}

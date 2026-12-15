@@ -40,10 +40,16 @@ export const clearCatalogCache = (collectionName = null) => {
 
 registerCacheClearer(() => clearCatalogCache(), { scope: 'content' });
 
-const fetchCatalogFromApi = async (collectionName) => {
-  const res = await fetch(`/api/catalog?type=${encodeURIComponent(collectionName)}`, {
+const fetchCatalogFromApi = async (collectionName, forceRefresh = false) => {
+  const qs = new URLSearchParams({ type: collectionName });
+  if (forceRefresh) {
+    qs.set('refresh', '1');
+    qs.set('t', String(Date.now()));
+  }
+  const res = await fetch(`/api/catalog?${qs.toString()}`, {
     method: 'GET',
     headers: { Accept: 'application/json' },
+    ...(forceRefresh ? { cache: 'no-store' } : {}),
   });
   if (!res.ok) {
     throw new Error(`catalog API returned HTTP ${res.status}`);
@@ -92,7 +98,7 @@ export const getCatalog = async (
     }
 
     try {
-      const items = await fetchCatalogFromApi(collectionName);
+      const items = await fetchCatalogFromApi(collectionName, forceRefresh);
       memoryCache[collectionName] = items;
       memoryCacheAt[collectionName] = Date.now();
       writePersistentCache(idbKey, items);

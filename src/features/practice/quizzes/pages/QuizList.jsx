@@ -1,7 +1,7 @@
 // src/pages/QuizList.jsx
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Loader2, Library, Filter, GraduationCap } from 'lucide-react';
+import { Loader2, Library, Filter, GraduationCap, RefreshCw } from 'lucide-react';
 import { getQuizCatalog } from '@/features/practice/quizzes/services/quizService';
 import { getUserHistory } from '@/shared/services/historyService';
 import {
@@ -19,6 +19,7 @@ const QuizList = () => {
   const [dynamicTags, setDynamicTags] = useState([]);
   const [userHistory, setUserHistory] = useState({});
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
 
   const selectedGrade = searchParams.get('grade') || '';
@@ -110,6 +111,37 @@ const QuizList = () => {
     setSearchParams(nextParams);
   };
 
+  const handleRefresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      const [freshTags, freshItems] = await Promise.all([
+        getTagsByType('quiz', true),
+        getQuizCatalog(true),
+      ]);
+      const nextTags = freshTags || [];
+      setDynamicTags(nextTags);
+
+      if (selectedGrade || selectedTag) {
+        let filtered = freshItems || [];
+        if (selectedGrade && selectedGrade !== 'all') {
+          filtered = filtered.filter((item) => itemMatchesGrade(item, selectedGrade));
+        }
+        if (selectedTag && selectedTag !== 'all') {
+          const tagObj =
+            nextTags.find((t) => t.id === selectedTag || t.tagKey === selectedTag) ||
+            selectedTag;
+          filtered = filtered.filter((item) => itemMatchesDynamicTag(item, tagObj));
+        }
+        setData(sortItemsByTitle(filtered));
+      }
+    } catch (error) {
+      console.error('Error refreshing quizzes:', error);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   const buildDetailQuery = () => {
     const qs = new URLSearchParams();
     if (selectedGrade) qs.set('grade', selectedGrade);
@@ -164,6 +196,16 @@ const QuizList = () => {
               {grade}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={refreshing}
+            title="Làm mới dữ liệu"
+            aria-label="Làm mới dữ liệu"
+            className="p-2 rounded-full transition-all cursor-pointer border bg-white/15 border-white/25 text-white hover:bg-white/25 disabled:opacity-60"
+          >
+            <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
+          </button>
         </div>
 
         {/* Dynamic Tag Filter Area */}

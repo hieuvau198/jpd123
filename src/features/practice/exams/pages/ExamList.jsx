@@ -12,6 +12,7 @@ import {
   Layers,
   CheckCircle2,
   ChevronRight,
+  RefreshCw,
 } from 'lucide-react';
 import { getExamCatalog } from '@/features/practice/exams/services/examService';
 import { getUserHistory } from '@/shared/services/historyService';
@@ -63,6 +64,7 @@ const ExamList = () => {
   const [dynamicTags, setDynamicTags] = useState([]);
   const [userHistory, setUserHistory] = useState({});
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
 
   const selectedGrade = searchParams.get('grade') || '';
@@ -153,6 +155,37 @@ const ExamList = () => {
     if (selectedGrade) nextParams.grade = selectedGrade;
     if (tagId) nextParams.tag = tagId;
     setSearchParams(nextParams);
+  };
+
+  const handleRefresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      const [freshTags, freshItems] = await Promise.all([
+        getTagsByType('exam', true),
+        getExamCatalog(true),
+      ]);
+      const nextTags = freshTags || [];
+      setDynamicTags(nextTags);
+
+      if (selectedGrade || selectedTag) {
+        let filtered = freshItems || [];
+        if (selectedGrade && selectedGrade !== 'all') {
+          filtered = filtered.filter((item) => itemMatchesGrade(item, selectedGrade));
+        }
+        if (selectedTag && selectedTag !== 'all') {
+          const tagObj =
+            nextTags.find((t) => t.id === selectedTag || t.tagKey === selectedTag) ||
+            selectedTag;
+          filtered = filtered.filter((item) => itemMatchesDynamicTag(item, tagObj));
+        }
+        setData(sortItemsByTitle(filtered));
+      }
+    } catch (error) {
+      console.error('Error refreshing exams:', error);
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   const buildDetailQuery = (groupId = '') => {
@@ -277,6 +310,17 @@ const ExamList = () => {
               {grade}
             </button>
           ))}
+
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={refreshing}
+            title="Làm mới dữ liệu"
+            aria-label="Làm mới dữ liệu"
+            className="p-2 rounded-full transition-all cursor-pointer border bg-white/10 border-white/20 text-white hover:bg-white/20 disabled:opacity-60"
+          >
+            <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
+          </button>
         </div>
 
         {/* Dynamic Tag Filter Area */}

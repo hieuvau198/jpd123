@@ -265,10 +265,23 @@ export default async function handler(req, res) {
       items = config.postProcess(items);
     }
 
-    // Share one Firestore scan across all visitors via Vercel Edge CDN
+    const parsedUrl = (() => {
+      try {
+        return new URL(req.url || '', 'http://localhost');
+      } catch {
+        return null;
+      }
+    })();
+    const isForceRefresh =
+      req.query?.refresh === '1' || parsedUrl?.searchParams.get('refresh') === '1';
+
+    // Share one Firestore scan across all visitors via Vercel Edge CDN,
+    // unless the client explicitly requested a manual refresh.
     res.setHeader(
       'Cache-Control',
-      'public, max-age=300, s-maxage=3600, stale-while-revalidate=21600'
+      isForceRefresh
+        ? 'no-store'
+        : 'public, max-age=300, s-maxage=3600, stale-while-revalidate=21600'
     );
 
     return res.status(200).json({
