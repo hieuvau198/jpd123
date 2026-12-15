@@ -1,237 +1,189 @@
-import React from 'react';
-import { Button, Progress, Tag, Tooltip } from 'antd';
+import React, { useState } from 'react';
+import { message } from 'antd';
 import {
+  Check,
   ChevronDown,
   ChevronRight,
-  CheckCircle2,
-  Circle,
   Clock,
-  Play,
-  RotateCcw,
-  BookOpen,
-  FileQuestion,
-  ClipboardCheck,
-  BookMarked,
-  Wrench,
-  Mic,
-  Swords,
-  FlaskConical,
-  Beaker,
-  FileText,
-  Puzzle,
-  Sparkles,
-  Flag,
-  Layers,
-  Calendar,
-  ListChecks,
-  CheckSquare,
-  Square,
   Lock,
+  Play,
+  Flag,
+  CheckCircle2,
 } from 'lucide-react';
-import {
-  ROADMAP_NODE_TYPE_MAP,
-  ROADMAP_TASK_TYPE_MAP,
-  TASK_MODE_LABELS,
-} from '../utils/roadmapUtils';
+import { ROADMAP_TASK_TYPE_MAP, TASK_MODE_LABELS } from '../utils/roadmapUtils';
 
-const TASK_ICON_MAP = {
-  flashcard: BookOpen,
-  quiz: FileQuestion,
-  exam: ClipboardCheck,
-  reading: BookMarked,
-  repair: Wrench,
-  phonetic: Mic,
-  speak: Mic,
-  defense: Swords,
-  chem_quiz: FlaskConical,
-  chem_reaction: Beaker,
-  other_quiz: Puzzle,
-  document: FileText,
-  note: Sparkles,
+const TASK_DOT_COLOR = {
+  flashcard: '#2563eb',
+  quiz: '#16a34a',
+  exam: '#d97706',
+  reading: '#ea580c',
+  repair: '#7c3aed',
+  phonetic: '#0891b2',
+  speak: '#db2777',
+  defense: '#dc2626',
+  chem_quiz: '#0d9488',
+  chem_reaction: '#d97706',
+  other_quiz: '#c2410c',
+  document: '#0284c7',
+  note: '#64748b',
 };
 
-const NODE_ICON_MAP = {
-  phase: Flag,
-  stage: Flag,
-  module: Layers,
-  unit: Layers,
-  week: Calendar,
-  session: ListChecks,
-  milestone: Flag,
-  gate: ClipboardCheck,
-  group: Layers,
-};
-
-const TaskRow = ({
+/**
+ * Compact, single-tap, thumb-friendly task row.
+ * Entire row is clickable: launches practice directly, toggles manual note,
+ * or shows a gentle toast if content is upcoming.
+ */
+export const CompactTaskRow = ({
   task,
-  index,
   isNextTask = false,
   togglingTaskId = null,
   onOpenTask,
   onToggleManual,
 }) => {
   const typeCfg = ROADMAP_TASK_TYPE_MAP[task.type] || ROADMAP_TASK_TYPE_MAP.flashcard;
-  const IconComp = TASK_ICON_MAP[task.type] || BookOpen;
-  const modeLabel = task.mode ? TASK_MODE_LABELS[task.mode] || task.mode : '';
+  const dotColor = TASK_DOT_COLOR[task.type] || '#64748b';
+  const modeLabel = task.mode && task.mode !== 'review' ? TASK_MODE_LABELS[task.mode] : '';
 
   const isCompleted = task.isCompleted;
   const isUpcoming = !task.isAvailable;
   const isInProgress = task.status === 'in_progress';
+  const isBusy = togglingTaskId === task.id;
+
+  const handleRowClick = () => {
+    if (isBusy) return;
+    if (task.isNote) {
+      onToggleManual?.(task, !isCompleted);
+      return;
+    }
+    if (isUpcoming) {
+      message.info('Học liệu này đang được biên soạn và sẽ tự mở khi cập nhật.');
+      return;
+    }
+    onOpenTask?.(task);
+  };
 
   return (
     <div
-      className={`group flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl border transition-all ${
+      role="button"
+      tabIndex={0}
+      onClick={handleRowClick}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handleRowClick();
+        }
+      }}
+      className={`w-full text-left flex items-center gap-3 px-3.5 py-3 transition-colors select-none cursor-pointer active:bg-slate-100/90 ${
         isNextTask
-          ? 'bg-indigo-50/90 border-indigo-300 shadow-sm ring-1 ring-indigo-200'
-          : isCompleted
-            ? 'bg-emerald-50/60 border-emerald-200/80'
-            : isUpcoming
-              ? 'bg-slate-50/70 border-slate-200/70 opacity-80'
-              : 'bg-white border-slate-200/90 hover:border-indigo-300 hover:shadow-xs'
+          ? 'bg-blue-50/75 hover:bg-blue-50'
+          : isUpcoming
+            ? 'bg-white/60 hover:bg-slate-50/80'
+            : 'bg-white hover:bg-slate-50/90'
       }`}
     >
-      <div className="flex items-start gap-2.5 min-w-0 flex-1">
-        {/* Status / Order indicator */}
-        <div className="shrink-0 mt-0.5">
-          {task.isNote ? (
-            <button
-              type="button"
-              disabled={togglingTaskId === task.id}
-              onClick={() => onToggleManual?.(task, !isCompleted)}
-              className="cursor-pointer bg-transparent border-0 p-0 flex items-center justify-center text-emerald-600 hover:scale-110 transition-transform"
-              title={isCompleted ? 'Bỏ đánh dấu hoàn thành' : 'Đánh dấu đã hoàn thành'}
-            >
-              {isCompleted ? (
-                <CheckSquare size={18} className="text-emerald-600" />
-              ) : (
-                <Square size={18} className="text-slate-400" />
-              )}
-            </button>
-          ) : isCompleted ? (
-            <CheckCircle2 size={18} className="text-emerald-600" />
-          ) : isUpcoming ? (
-            <Lock size={16} className="text-slate-400 mt-0.5" />
-          ) : isInProgress ? (
-            <Clock size={18} className="text-amber-500" />
-          ) : (
-            <Circle size={18} className={isNextTask ? 'text-indigo-500' : 'text-slate-300'} />
-          )}
-        </div>
-
-        {/* Task Content */}
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-bold text-slate-400">#{index + 1}</span>
-            <span
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-semibold"
-              style={{ color: typeCfg.color, backgroundColor: typeCfg.bg }}
-            >
-              <IconComp size={11} />
-              {typeCfg.shortLabel}
-            </span>
-            {modeLabel && (
-              <span className="px-1.5 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-600">
-                {modeLabel}
-              </span>
-            )}
-            {!task.required && (
-              <span className="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 text-slate-500">
-                Tùy chọn
-              </span>
-            )}
-            {isNextTask && (
-              <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-indigo-600 text-white">
-                Nhiệm vụ kế tiếp
-              </span>
-            )}
-          </div>
-
-          <div
-            className={`text-sm font-semibold mt-0.5 leading-snug ${
-              isCompleted ? 'text-slate-700' : 'text-slate-900'
+      {/* Left Status Glyph */}
+      <div className="shrink-0 flex items-center justify-center">
+        {task.isNote ? (
+          <span
+            className={`w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-colors ${
+              isCompleted
+                ? 'bg-emerald-500 border-emerald-500 text-white'
+                : 'border-slate-300 bg-white text-transparent'
             }`}
           >
-            {task.displayTitle}
-          </div>
-
-          {task.description && (
-            <div className="text-xs text-slate-500 mt-0.5 leading-relaxed">{task.description}</div>
-          )}
-
-          <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-slate-500">
-            {task.estimatedMinutes > 0 && (
-              <span className="inline-flex items-center gap-1">
-                <Clock size={11} /> {task.estimatedMinutes} phút
-              </span>
-            )}
-            {!task.isNote && task.minScore !== null && task.minScore !== undefined && (
-              <span>Mục tiêu: ≥ {task.minScore}%</span>
-            )}
-            {task.bestScore !== null && (
-              <span
-                className={`font-semibold ${
-                  task.isCompleted ? 'text-emerald-700' : 'text-amber-600'
-                }`}
-              >
-                Cao nhất: {task.bestScore}% ({task.attempts} lần)
-              </span>
-            )}
-          </div>
-        </div>
+            <Check size={14} strokeWidth={3} />
+          </span>
+        ) : isCompleted ? (
+          <span className="w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+            <Check size={14} strokeWidth={3} />
+          </span>
+        ) : isNextTask ? (
+          <span className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-xs">
+            <Play size={11} fill="currentColor" className="ml-0.5" />
+          </span>
+        ) : isUpcoming ? (
+          <span className="w-6 h-6 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center">
+            <Lock size={12} />
+          </span>
+        ) : isInProgress ? (
+          <span className="w-6 h-6 rounded-full bg-amber-100 text-amber-600 border border-amber-300 flex items-center justify-center">
+            <Clock size={12} />
+          </span>
+        ) : (
+          <span className="w-6 h-6 rounded-full border-2 border-slate-300 bg-white flex items-center justify-center">
+            <span className="w-1.5 h-1.5 rounded-full bg-slate-300" />
+          </span>
+        )}
       </div>
 
-      {/* Action Area */}
-      <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
-        {task.isNote ? (
-          <Button
-            size="small"
-            type={isCompleted ? 'default' : 'primary'}
-            ghost={!isCompleted}
-            loading={togglingTaskId === task.id}
-            onClick={() => onToggleManual?.(task, !isCompleted)}
-          >
-            {isCompleted ? 'Đã xong' : 'Đánh dấu xong'}
-          </Button>
-        ) : isUpcoming ? (
-          <Tooltip title={`Mã học liệu "${task.targetId}" đang được biên soạn và sẽ tự mở khi cập nhật`}>
-            <Tag color="default" style={{ margin: 0, borderRadius: 8 }}>
-              Sắp ra mắt
-            </Tag>
-          </Tooltip>
-        ) : (
-          <>
-            {!isCompleted && (
-              <Tooltip title="Đánh dấu hoàn thành thủ công">
-                <Button
-                  size="small"
-                  type="text"
-                  loading={togglingTaskId === task.id}
-                  onClick={() => onToggleManual?.(task, true)}
-                  icon={<CheckCircle2 size={14} className="text-slate-400 hover:text-emerald-600" />}
-                />
-              </Tooltip>
-            )}
-            {task.isManualCompleted && !task.isAutoCompleted && (
-              <Tooltip title="Bỏ đánh dấu thủ công">
-                <Button
-                  size="small"
-                  type="text"
-                  loading={togglingTaskId === task.id}
-                  onClick={() => onToggleManual?.(task, false)}
-                  icon={<RotateCcw size={13} className="text-slate-400" />}
-                />
-              </Tooltip>
-            )}
-            <Button
-              size="small"
-              type={isNextTask ? 'primary' : isCompleted ? 'default' : 'primary'}
-              ghost={!isNextTask && !isCompleted}
-              icon={isCompleted ? <RotateCcw size={13} /> : <Play size={13} />}
-              onClick={() => onOpenTask?.(task)}
+      {/* Middle Title + 1-Line Meta */}
+      <div className="min-w-0 flex-1">
+        <div
+          className={`text-[14px] leading-snug font-semibold ${
+            isUpcoming
+              ? 'text-slate-500'
+              : isCompleted
+                ? 'text-slate-600'
+                : 'text-slate-900'
+          }`}
+        >
+          {task.displayTitle}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[12px] text-slate-500">
+          <span className="inline-flex items-center gap-1 font-medium text-slate-600">
+            <span
+              className="w-1.5 h-1.5 rounded-full shrink-0"
+              style={{ backgroundColor: dotColor }}
+            />
+            {typeCfg.shortLabel}
+          </span>
+
+          {modeLabel && <span className="text-slate-400">· {modeLabel}</span>}
+
+          {task.estimatedMinutes > 0 && (
+            <span className="text-slate-400">· {task.estimatedMinutes}p</span>
+          )}
+
+          {task.bestScore !== null && (
+            <span
+              className={`font-semibold ${
+                isCompleted ? 'text-emerald-600' : 'text-amber-600'
+              }`}
             >
-              {isCompleted ? 'Làm lại' : isInProgress ? 'Tiếp tục' : 'Bắt đầu'}
-            </Button>
-          </>
+              · {task.bestScore}%
+            </span>
+          )}
+
+          {isUpcoming && <span className="text-slate-400">· Sắp mở</span>}
+        </div>
+
+        {task.isNote && task.description && (
+          <div className="text-[12px] text-slate-500 mt-1 leading-relaxed line-clamp-2">
+            {task.description}
+          </div>
+        )}
+      </div>
+
+      {/* Right Action Cue */}
+      <div className="shrink-0 flex items-center">
+        {task.isNote ? (
+          <span
+            className={`text-[12px] font-semibold px-2.5 py-1 rounded-full ${
+              isCompleted
+                ? 'bg-emerald-50 text-emerald-700'
+                : 'bg-slate-100 text-slate-600'
+            }`}
+          >
+            {isCompleted ? 'Đã xong' : 'Tick xong'}
+          </span>
+        ) : isUpcoming ? null : isNextTask ? (
+          <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-blue-600 text-white text-[12px] font-semibold shadow-xs">
+            Học
+            <ChevronRight size={13} />
+          </span>
+        ) : (
+          <ChevronRight size={18} className="text-slate-300" />
         )}
       </div>
     </div>
@@ -239,216 +191,220 @@ const TaskRow = ({
 };
 
 /**
- * Recursive node renderer supporting arbitrary N-level hierarchy
- * (e.g. Phase -> Week -> Session -> Sub-part -> Tasks, or deeper).
+ * Lightweight recursive sub-group renderer for nodes deeper than session level (depth >= 4).
+ * Uses hairline indentation instead of nested cards so mobile stays spacious.
  */
-const RoadmapNodeBranch = ({
+const NestedSubGroup = ({
   node,
-  depth = 0,
-  expandedIds,
-  onToggleExpand,
   nextTaskId,
   togglingTaskId,
   onOpenTask,
   onToggleManual,
 }) => {
-  const isExpanded = expandedIds.has(node.id);
-  const typeCfg = ROADMAP_NODE_TYPE_MAP[node.nodeType] || ROADMAP_NODE_TYPE_MAP.module;
-  const NodeIcon = NODE_ICON_MAP[node.nodeType] || Layers;
-  const hasChildren = Array.isArray(node.children) && node.children.length > 0;
-  const hasTasks = Array.isArray(node.tasks) && node.tasks.length > 0;
-  const stats = node.stats || {
-    totalTasks: 0,
-    completedTasks: 0,
-    availableTasks: 0,
-    progressPercent: 0,
-    status: 'pending',
-  };
-
-  const isTopLevel = depth === 0;
-  const isSecondLevel = depth === 1;
-
-  const containerClasses = isTopLevel
-    ? 'rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-md overflow-hidden'
-    : isSecondLevel
-      ? 'rounded-xl bg-slate-50/80 border border-slate-200/80 overflow-hidden'
-      : 'rounded-xl bg-white border border-slate-200/70 overflow-hidden';
-
-  const headerPadding = isTopLevel ? 'px-4 py-3.5 sm:px-5 sm:py-4' : 'px-3.5 py-2.5';
+  const [open, setOpen] = useState(true);
+  const stats = node.stats || { completedTasks: 0, totalTasks: 0 };
 
   return (
-    <div id={`roadmap-node-${node.id}`} className={containerClasses}>
-      {/* Node Header */}
+    <div className="border-t border-slate-100">
       <button
         type="button"
-        onClick={() => onToggleExpand(node.id)}
-        className={`w-full text-left bg-transparent border-0 cursor-pointer flex items-start sm:items-center justify-between gap-3 transition-colors hover:bg-slate-50/90 ${headerPadding}`}
+        onClick={() => setOpen((v) => !v)}
+        className="w-full text-left bg-slate-50/70 hover:bg-slate-100/70 border-0 px-3.5 py-2 flex items-center justify-between gap-2 cursor-pointer"
       >
-        <div className="flex items-start gap-2.5 min-w-0 flex-1">
-          <div
-            className="shrink-0 flex items-center justify-center rounded-lg mt-0.5"
-            style={{
-              width: isTopLevel ? 36 : 26,
-              height: isTopLevel ? 36 : 26,
-              backgroundColor: stats.status === 'completed' ? '#dcfce7' : typeCfg.bg,
-              color: stats.status === 'completed' ? '#15803d' : typeCfg.color,
-            }}
-          >
-            {stats.status === 'completed' ? (
-              <CheckCircle2 size={isTopLevel ? 19 : 15} />
-            ) : (
-              <NodeIcon size={isTopLevel ? 18 : 14} />
-            )}
-          </div>
-
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {node.code && (
-                <span
-                  className="px-2 py-0.5 rounded-md text-[11px] font-bold"
-                  style={{ backgroundColor: typeCfg.bg, color: typeCfg.color }}
-                >
-                  {node.code}
-                </span>
-              )}
-              <span
-                className={`font-bold leading-snug ${
-                  isTopLevel
-                    ? 'text-base sm:text-lg text-slate-900'
-                    : isSecondLevel
-                      ? 'text-sm sm:text-[15px] text-slate-800'
-                      : 'text-sm text-slate-800'
-                }`}
-              >
-                {node.title}
-              </span>
-              {node.badge && (
-                <Tag
-                  color={node.nodeType === 'gate' ? 'red' : 'gold'}
-                  style={{ margin: 0, fontSize: 11, borderRadius: 6 }}
-                >
-                  {node.badge}
-                </Tag>
-              )}
-            </div>
-
-            {node.subtitle && (
-              <div className="text-xs text-slate-500 mt-0.5 leading-relaxed">{node.subtitle}</div>
-            )}
-          </div>
+        <div className="flex items-center gap-1.5 min-w-0">
+          {open ? (
+            <ChevronDown size={14} className="text-slate-400 shrink-0" />
+          ) : (
+            <ChevronRight size={14} className="text-slate-400 shrink-0" />
+          )}
+          {node.code && (
+            <span className="text-[11px] font-bold text-slate-500 shrink-0">{node.code}</span>
+          )}
+          <span className="text-[13px] font-semibold text-slate-700 truncate">{node.title}</span>
         </div>
-
-        {/* Right Progress Summary */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          <div className="hidden sm:flex flex-col items-end min-w-[110px]">
-            <div className="text-xs font-bold text-slate-700">
-              {stats.completedTasks}/{stats.totalTasks} bài ({stats.progressPercent}%)
-            </div>
-            <div className="w-28">
-              <Progress
-                percent={stats.progressPercent}
-                size="small"
-                showInfo={false}
-                strokeColor={stats.progressPercent === 100 ? '#16a34a' : '#4f46e5'}
-                style={{ margin: 0 }}
-              />
-            </div>
-          </div>
-
-          <span className="sm:hidden text-xs font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full">
-            {stats.progressPercent}%
-          </span>
-
-          <span className="text-slate-400">
-            {isExpanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
-          </span>
-        </div>
+        <span className="text-[11px] font-semibold text-slate-500 shrink-0">
+          {stats.completedTasks}/{stats.totalTasks}
+        </span>
       </button>
 
-      {/* Node Body */}
-      {isExpanded && (
-        <div
-          className={`border-t border-slate-100 ${
-            isTopLevel
-              ? 'p-3.5 sm:p-5 bg-slate-50/40'
-              : 'px-3 py-3 sm:px-4 bg-white/80'
-          }`}
-        >
-          {node.description && (
-            <div className="text-xs sm:text-sm text-slate-600 mb-3 px-3 py-2 rounded-xl bg-indigo-50/50 border border-indigo-100 leading-relaxed">
-              {node.description}
-            </div>
-          )}
-
-          {/* Direct Tasks inside this node */}
-          {hasTasks && (
-            <div className="flex flex-col gap-2 mb-3 last:mb-0">
-              {node.tasks.map((task, idx) => (
-                <TaskRow
-                  key={task.id}
-                  task={task}
-                  index={idx}
-                  isNextTask={Boolean(nextTaskId && task.id === nextTaskId)}
-                  togglingTaskId={togglingTaskId}
-                  onOpenTask={onOpenTask}
-                  onToggleManual={onToggleManual}
-                />
-              ))}
-            </div>
-          )}
-
-          {/* Nested Child Nodes (Recursive — supports unlimited depth) */}
-          {hasChildren && (
-            <div
-              className={`flex flex-col gap-2.5 ${
-                depth >= 1 ? 'pl-2.5 sm:pl-4 border-l-2 border-indigo-100' : ''
-              }`}
-            >
-              {node.children.map((child) => (
-                <RoadmapNodeBranch
-                  key={child.id}
-                  node={child}
-                  depth={depth + 1}
-                  expandedIds={expandedIds}
-                  onToggleExpand={onToggleExpand}
-                  nextTaskId={nextTaskId}
-                  togglingTaskId={togglingTaskId}
-                  onOpenTask={onOpenTask}
-                  onToggleManual={onToggleManual}
-                />
-              ))}
-            </div>
-          )}
-
-          {!hasTasks && !hasChildren && (
-            <div className="text-xs text-slate-400 italic py-2 text-center">
-              Chưa có nhiệm vụ nào trong mục này.
-            </div>
-          )}
+      {open && (
+        <div className="pl-3 border-l-2 border-slate-200 ml-3 divide-y divide-slate-100">
+          {(node.tasks || []).map((task) => (
+            <CompactTaskRow
+              key={task.id}
+              task={task}
+              isNextTask={Boolean(nextTaskId && task.id === nextTaskId)}
+              togglingTaskId={togglingTaskId}
+              onOpenTask={onOpenTask}
+              onToggleManual={onToggleManual}
+            />
+          ))}
+          {(node.children || []).map((grandChild) => (
+            <NestedSubGroup
+              key={grandChild.id}
+              node={grandChild}
+              nextTaskId={nextTaskId}
+              togglingTaskId={togglingTaskId}
+              onOpenTask={onOpenTask}
+              onToggleManual={onToggleManual}
+            />
+          ))}
         </div>
       )}
     </div>
   );
 };
 
-const RoadmapNodeTree = ({
-  nodes = [],
-  expandedIds,
-  onToggleExpand,
+/**
+ * Single clean white sheet representing a Session / Unit / Gate.
+ * Expanded by default for zero-friction mobile access; tap header to collapse if desired.
+ */
+const SessionSheet = ({
+  node,
+  nextTaskId,
+  togglingTaskId,
+  onOpenTask,
+  onToggleManual,
+}) => {
+  const [collapsed, setCollapsed] = useState(false);
+  const stats = node.stats || { completedTasks: 0, totalTasks: 0, progressPercent: 0 };
+  const isGate = node.nodeType === 'gate';
+  const isDone = stats.totalTasks > 0 && stats.completedTasks >= stats.totalTasks;
+  const hasTasks = Array.isArray(node.tasks) && node.tasks.length > 0;
+  const hasChildren = Array.isArray(node.children) && node.children.length > 0;
+
+  return (
+    <section
+      className={`rounded-2xl bg-white shadow-sm overflow-hidden border ${
+        isGate ? 'border-amber-200' : 'border-slate-200/80'
+      }`}
+    >
+      {/* Compact Session Header */}
+      <button
+        type="button"
+        onClick={() => setCollapsed((v) => !v)}
+        className={`w-full text-left border-0 px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+          isGate
+            ? 'bg-amber-50/90 hover:bg-amber-50'
+            : 'bg-slate-50/85 hover:bg-slate-100/75'
+        }`}
+      >
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          {node.code && (
+            <span
+              className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold ${
+                isGate
+                  ? 'bg-amber-500 text-white'
+                  : isDone
+                    ? 'bg-emerald-100 text-emerald-700'
+                    : 'bg-slate-200/80 text-slate-700'
+              }`}
+            >
+              {isGate && <Flag size={10} />}
+              {node.code}
+            </span>
+          )}
+          <span className="text-[13px] sm:text-[14px] font-bold text-slate-800 truncate">
+            {node.title}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {node.badge && (
+            <span className="hidden sm:inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+              {node.badge}
+            </span>
+          )}
+          <span
+            className={`text-[12px] font-semibold inline-flex items-center gap-1 ${
+              isDone ? 'text-emerald-600' : 'text-slate-500'
+            }`}
+          >
+            {isDone && <CheckCircle2 size={13} />}
+            {stats.completedTasks}/{stats.totalTasks}
+          </span>
+          {collapsed ? (
+            <ChevronRight size={16} className="text-slate-400" />
+          ) : (
+            <ChevronDown size={16} className="text-slate-400" />
+          )}
+        </div>
+      </button>
+
+      {/* Tasks & Deeper Children */}
+      {!collapsed && (
+        <div className="divide-y divide-slate-100">
+          {hasTasks &&
+            node.tasks.map((task) => (
+              <CompactTaskRow
+                key={task.id}
+                task={task}
+                isNextTask={Boolean(nextTaskId && task.id === nextTaskId)}
+                togglingTaskId={togglingTaskId}
+                onOpenTask={onOpenTask}
+                onToggleManual={onToggleManual}
+              />
+            ))}
+
+          {hasChildren &&
+            node.children.map((child) => (
+              <NestedSubGroup
+                key={child.id}
+                node={child}
+                nextTaskId={nextTaskId}
+                togglingTaskId={togglingTaskId}
+                onOpenTask={onOpenTask}
+                onToggleManual={onToggleManual}
+              />
+            ))}
+
+          {!hasTasks && !hasChildren && (
+            <div className="px-4 py-3 text-xs text-slate-400 italic">
+              Chưa có bài học nào trong mục này.
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+};
+
+/**
+ * Renders the currently focused branch (e.g. a selected Week's Sessions, or a Phase's direct tasks/modules).
+ * Zero nested card-in-card clutter.
+ */
+export const RoadmapFocusedBranch = ({
+  node,
   nextTaskId = null,
   togglingTaskId = null,
   onOpenTask,
   onToggleManual,
 }) => {
+  if (!node) return null;
+  const hasDirectTasks = Array.isArray(node.tasks) && node.tasks.length > 0;
+  const children = Array.isArray(node.children) ? node.children : [];
+
   return (
-    <div className="flex flex-col gap-4">
-      {nodes.map((node) => (
-        <RoadmapNodeBranch
-          key={node.id}
-          node={node}
-          depth={0}
-          expandedIds={expandedIds}
-          onToggleExpand={onToggleExpand}
+    <div className="flex flex-col gap-3">
+      {hasDirectTasks && (
+        <section className="rounded-2xl bg-white shadow-sm overflow-hidden border border-slate-200/80 divide-y divide-slate-100">
+          {node.tasks.map((task) => (
+            <CompactTaskRow
+              key={task.id}
+              task={task}
+              isNextTask={Boolean(nextTaskId && task.id === nextTaskId)}
+              togglingTaskId={togglingTaskId}
+              onOpenTask={onOpenTask}
+              onToggleManual={onToggleManual}
+            />
+          ))}
+        </section>
+      )}
+
+      {children.map((child) => (
+        <SessionSheet
+          key={child.id}
+          node={child}
           nextTaskId={nextTaskId}
           togglingTaskId={togglingTaskId}
           onOpenTask={onOpenTask}
@@ -459,4 +415,64 @@ const RoadmapNodeTree = ({
   );
 };
 
-export default RoadmapNodeTree;
+/**
+ * Flat, grouped search/filter results view with breadcrumb headers (e.g. "GĐ 1 › T1 › Buổi 1").
+ */
+export const RoadmapFlatGroups = ({
+  nodes = [],
+  nextTaskId = null,
+  togglingTaskId = null,
+  onOpenTask,
+  onToggleManual,
+}) => {
+  const groups = [];
+  const walk = (list = [], path = []) => {
+    list.forEach((node) => {
+      const nextPath = [...path, node.code || node.title];
+      if (Array.isArray(node.tasks) && node.tasks.length > 0) {
+        groups.push({
+          id: node.id,
+          breadcrumb: nextPath.join(' › '),
+          title: node.title,
+          tasks: node.tasks,
+        });
+      }
+      if (Array.isArray(node.children) && node.children.length > 0) {
+        walk(node.children, nextPath);
+      }
+    });
+  };
+  walk(nodes, []);
+
+  return (
+    <div className="flex flex-col gap-3">
+      {groups.map((grp) => (
+        <section
+          key={grp.id}
+          className="rounded-2xl bg-white shadow-sm overflow-hidden border border-slate-200/80"
+        >
+          <div className="px-3.5 py-2 bg-slate-50/90 border-b border-slate-100 flex items-center justify-between gap-2">
+            <span className="text-[12px] font-bold text-slate-600 truncate">
+              {grp.breadcrumb}
+            </span>
+            <span className="text-[11px] text-slate-400 shrink-0">{grp.tasks.length} bài</span>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {grp.tasks.map((task) => (
+              <CompactTaskRow
+                key={task.id}
+                task={task}
+                isNextTask={Boolean(nextTaskId && task.id === nextTaskId)}
+                togglingTaskId={togglingTaskId}
+                onOpenTask={onOpenTask}
+                onToggleManual={onToggleManual}
+              />
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+};
+
+export default RoadmapFocusedBranch;

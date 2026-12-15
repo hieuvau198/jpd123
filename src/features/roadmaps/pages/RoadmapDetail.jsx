@@ -1,31 +1,20 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import {
-  Button,
-  Card,
-  Empty,
-  Input,
-  Progress,
-  Segmented,
-  Spin,
-  Tag,
-  Typography,
-  Tooltip,
-  message,
-} from 'antd';
+import { Button, Drawer, Empty, Input, Spin, Tag, message } from 'antd';
 import {
   ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  Info,
   Play,
   RefreshCw,
   Search,
+  Settings,
+  X,
+  Check,
   Target,
   Clock,
-  Layers,
   CheckCircle2,
-  Sparkles,
-  ChevronsDownUp,
-  ChevronsUpDown,
-  Settings,
 } from 'lucide-react';
 import { getUserHistory } from '@/shared/services/historyService';
 import {
@@ -39,23 +28,7 @@ import {
   evaluateRoadmapTree,
   filterEvaluatedNodes,
 } from '../utils/roadmapUtils';
-import RoadmapNodeTree from '../components/RoadmapNodeTree';
-
-const { Title, Text } = Typography;
-
-const collectAllNodeIds = (nodes = []) => {
-  const ids = [];
-  const walk = (list = []) => {
-    list.forEach((n) => {
-      ids.push(n.id);
-      if (Array.isArray(n.children) && n.children.length > 0) {
-        walk(n.children);
-      }
-    });
-  };
-  walk(nodes);
-  return ids;
-};
+import { RoadmapFocusedBranch, RoadmapFlatGroups } from '../components/RoadmapNodeTree';
 
 const RoadmapDetail = () => {
   const { id } = useParams();
@@ -69,10 +42,14 @@ const RoadmapDetail = () => {
   const [availabilityMap, setAvailabilityMap] = useState({});
   const [togglingTaskId, setTogglingTaskId] = useState(null);
 
+  const [activePhaseId, setActivePhaseId] = useState(null);
+  const [activeSubId, setActiveSubId] = useState(null);
+  const [didInitSelection, setDidInitSelection] = useState(false);
+
+  const [searchOpen, setSearchOpen] = useState(false);
   const [searchText, setSearchText] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [expandedIds, setExpandedIds] = useState(() => new Set());
-  const [didInitExpand, setDidInitExpand] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'ready' | 'incomplete' | 'completed'
+  const [infoOpen, setInfoOpen] = useState(false);
 
   const currentUser = useMemo(() => {
     try {
@@ -120,7 +97,7 @@ const RoadmapDetail = () => {
   );
 
   useEffect(() => {
-    setDidInitExpand(false);
+    setDidInitSelection(false);
     loadData(false);
   }, [loadData]);
 
@@ -129,67 +106,94 @@ const RoadmapDetail = () => {
     return evaluateRoadmapTree(roadmap, userHistory, manualCompletedIds, availabilityMap);
   }, [roadmap, userHistory, manualCompletedIds, availabilityMap]);
 
-  // Auto-expand the path to the next actionable task (or first phase + first child) on first load
+  // Auto-select the phase & week containing the next actionable task on initial load
   useEffect(() => {
-    if (!evaluated || didInitExpand) return;
-    const initial = new Set();
-    if (Array.isArray(evaluated.nextTaskPath) && evaluated.nextTaskPath.length > 0) {
-      evaluated.nextTaskPath.forEach((step) => initial.add(step.id));
-    } else if (evaluated.nodes.length > 0) {
-      initial.add(evaluated.nodes[0].id);
-      if (evaluated.nodes[0].children?.[0]) {
-        initial.add(evaluated.nodes[0].children[0].id);
-      }
+    if (!evaluated || didInitSelection) return;
+    const phases = evaluated.nodes || [];
+    if (phases.length === 0) {
+      setDidInitSelection(true);
+      return;
     }
-    setExpandedIds(initial);
-    setDidInitExpand(true);
-  }, [evaluated, didInitExpand]);
+
+    const path = evaluated.nextTaskPath || [];
+    const targetPhase = (path[0] && phases.find((p) => p.id === path[0].id)) || phases[0];
+    setActivePhaseId(targetPhase.id);
+
+    const subChildren = targetPhase.children || [];
+    const hasNestedLevel = subChildren.some((c) => Array.isArray(c.children) && c.children.length > 0);
+    if (hasNestedLevel && subChildren.length > 0) {
+      const targetSub = (path[1] && subChildren.find((c) => c.id === path[1].id)) || subChildren[0];
+      setActiveSubId(targetSub.id);
+    } else {
+      setActiveSubId(null);
+    }
+
+    setDidInitSelection(true);
+  }, [evaluated, didInitSelection]);
+
+  const activePhase = useMemo(() => {
+    const phases = evaluated?.nodes || [];
+    if (phases.length === 0) return null;
+    return phases.find((p) => p.id === activePhaseId) || phases[0];
+  }, [evaluated, activePhaseId]);
+
+  // Does the active phase have a sub-level (e.g. Weeks containing Sessions)?
+  const hasSubLevelPills = useMemo(() => {
+    const children = activePhase?.children || [];
+    return children.length > 0 && children.some((c) => Array.isArray(c.children) && c.children.length > 0);
+  }, [activePhase]);
+
+  const activeSubNode = useMemo(() => {
+    if (!hasSubLevelPills || !activePhase) return null;
+    const list = activePhase.children || [];
+    return list.find((c) => c.id === activeSubId) || list[0] || null;
+  }, [hasSubLevelPills, activePhase, activeSubId]);
+
+  const handleSelectPhase = (phase) => {
+    setActivePhaseId(phase.id);
+    const children = phase.children || [];
+    const nested = children.some((c) => Array.isArray(c.children) && c.children.length > 0);
+    setActiveSubId(nested && children.length > 0 ? children[0].id : null);
+  };
+
+  // Flat ordered list of sub-nodes (e.g. Weeks T1..T16) across all phases for Prev/Next bottom navigation
+  const allWeekSlots = useMemo(() => {
+    const slots = [];
+    (evaluated?.nodes || []).forEach((phase) => {
+      const children = phase.children || [];
+      const nested = children.some((c) => Array.isArray(c.children) && c.children.length > 0);
+      if (nested) {
+        children.forEach((sub) => {
+          slots.push({ phaseId: phase.id, subId: sub.id, label: sub.code || sub.title });
+        });
+      }
+    });
+    return slots;
+  }, [evaluated]);
+
+  const currentSlotIndex = useMemo(() => {
+    if (!activePhase || !activeSubNode) return -1;
+    return allWeekSlots.findIndex(
+      (s) => s.phaseId === activePhase.id && s.subId === activeSubNode.id
+    );
+  }, [allWeekSlots, activePhase, activeSubNode]);
+
+  const goToSlot = (slot) => {
+    if (!slot) return;
+    setActivePhaseId(slot.phaseId);
+    setActiveSubId(slot.subId);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const isFilteredMode = Boolean(searchText.trim()) || statusFilter !== 'all';
 
   const filteredNodes = useMemo(() => {
-    if (!evaluated) return [];
+    if (!evaluated || !isFilteredMode) return [];
     return filterEvaluatedNodes(evaluated.nodes, {
       query: searchText,
       statusFilter,
     });
-  }, [evaluated, searchText, statusFilter]);
-
-  const effectiveExpandedIds = useMemo(() => {
-    // When searching or filtering, auto-expand all matched branches so results are immediately visible
-    if (searchText.trim() || statusFilter !== 'all') {
-      return new Set(collectAllNodeIds(filteredNodes));
-    }
-    return expandedIds;
-  }, [searchText, statusFilter, filteredNodes, expandedIds]);
-
-  const handleToggleExpand = useCallback((nodeId) => {
-    setExpandedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(nodeId)) next.delete(nodeId);
-      else next.add(nodeId);
-      return next;
-    });
-  }, []);
-
-  const handleExpandAll = () => {
-    if (!evaluated) return;
-    setExpandedIds(new Set(collectAllNodeIds(evaluated.nodes)));
-  };
-
-  const handleCollapseAll = () => {
-    setExpandedIds(new Set());
-  };
-
-  const handleJumpToPhase = (phaseId) => {
-    setExpandedIds((prev) => {
-      const next = new Set(prev);
-      next.add(phaseId);
-      return next;
-    });
-    setTimeout(() => {
-      const el = document.getElementById(`roadmap-node-${phaseId}`);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 60);
-  };
+  }, [evaluated, isFilteredMode, searchText, statusFilter]);
 
   const handleOpenTask = useCallback(
     (task) => {
@@ -212,7 +216,7 @@ const RoadmapDetail = () => {
         );
         setManualCompletedIds(updatedIds);
       } catch {
-        message.error('Không thể cập nhật tiến độ nhiệm vụ');
+        message.error('Không thể cập nhật tiến độ');
       } finally {
         setTogglingTaskId(null);
       }
@@ -230,254 +234,427 @@ const RoadmapDetail = () => {
 
   if (!evaluated) {
     return (
-      <div className="max-w-3xl mx-auto px-4 pt-24">
-        <Card style={{ borderRadius: 20, textAlign: 'center' }}>
+      <div className="max-w-lg mx-auto px-4 pt-24">
+        <div className="rounded-2xl bg-white p-6 text-center shadow-md">
           <Empty description="Không tìm thấy lộ trình học này" />
           <Button type="primary" onClick={() => navigate('/roadmaps')} style={{ marginTop: 12 }}>
-            Quay lại danh sách lộ trình
+            Quay lại danh sách
           </Button>
-        </Card>
+        </div>
       </div>
     );
   }
 
   const { summary, nextTask, nextTaskPath } = evaluated;
+  const readyPendingCount = Math.max(0, summary.availableTasks - summary.completedTasks);
+  const focusedNode = hasSubLevelPills ? activeSubNode : activePhase;
+
+  const filterChips = [
+    { key: 'all', label: 'Theo tuần' },
+    { key: 'ready', label: `Sẵn sàng (${readyPendingCount})` },
+    { key: 'incomplete', label: 'Chưa xong' },
+    { key: 'completed', label: `Đã xong (${summary.completedTasks})` },
+  ];
 
   return (
-    <div className="max-w-6xl mx-auto px-4 pt-20 pb-16">
-      {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
-        <button
-          type="button"
-          onClick={() => navigate('/roadmaps')}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-sm font-semibold border border-white/20 backdrop-blur-md transition-all cursor-pointer"
-        >
-          <ArrowLeft size={16} />
-          <span>Danh sách Lộ trình</span>
-        </button>
+    <div className="max-w-3xl mx-auto px-3 sm:px-5 pt-16 pb-14">
+      {/* Compact Header Row */}
+      <header className="flex items-center justify-between gap-2 mb-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            onClick={() => navigate('/roadmaps')}
+            aria-label="Quay lại danh sách lộ trình"
+            className="w-9 h-9 rounded-full bg-white/18 hover:bg-white/28 text-white border border-white/25 backdrop-blur-md flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+          >
+            <ArrowLeft size={17} />
+          </button>
 
-        <div className="flex items-center gap-2">
-          {isAdmin && (
-            <Button
-              icon={<Settings size={14} />}
-              onClick={() => navigate('/admin/roadmaps')}
-            >
-              Chỉnh sửa lộ trình
-            </Button>
-          )}
-          <Tooltip title="Đồng bộ lại tiến độ & học liệu mới nhất">
-            <Button
-              shape="circle"
-              icon={<RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />}
-              onClick={() => loadData(true)}
-            />
-          </Tooltip>
-        </div>
-      </div>
-
-      {/* Hero Summary Card */}
-      <div className="rounded-3xl bg-white/95 backdrop-blur-md border border-white/70 shadow-2xl p-5 sm:p-7 mb-6">
-        <div className="flex flex-wrap items-center gap-2 mb-3">
-          {evaluated.code && (
-            <Tag color="geekblue" style={{ margin: 0, fontWeight: 700, borderRadius: 8 }}>
-              {evaluated.code}
-            </Tag>
-          )}
-          {evaluated.grade && (
-            <Tag color="blue" style={{ margin: 0, borderRadius: 8 }}>
-              {evaluated.grade}
-            </Tag>
-          )}
-          {evaluated.subject && (
-            <Tag color="cyan" style={{ margin: 0, borderRadius: 8 }}>
-              {evaluated.subject}
-            </Tag>
-          )}
-          {evaluated.targetScore && (
-            <Tag
-              color="gold"
-              icon={<Target size={12} style={{ display: 'inline', marginRight: 4 }} />}
-              style={{ margin: 0, borderRadius: 8, fontWeight: 600 }}
-            >
-              Mục tiêu: {evaluated.targetScore}
-            </Tag>
-          )}
-          {evaluated.estimatedDuration && (
-            <Tag
-              color="default"
-              icon={<Clock size={12} style={{ display: 'inline', marginRight: 4 }} />}
-              style={{ margin: 0, borderRadius: 8 }}
-            >
-              {evaluated.estimatedDuration}
-            </Tag>
-          )}
-        </div>
-
-        <Title level={2} style={{ margin: 0, color: '#0f172a', lineHeight: 1.25 }}>
-          {evaluated.title}
-        </Title>
-
-        {evaluated.description && (
-          <Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 14, lineHeight: 1.6 }}>
-            {evaluated.description}
-          </Text>
-        )}
-
-        {/* Stats Row */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5">
-          <div className="rounded-2xl bg-indigo-50/80 border border-indigo-100 p-3">
-            <div className="text-xs text-indigo-700 font-semibold">Tiến độ tổng</div>
-            <div className="text-xl sm:text-2xl font-extrabold text-indigo-900 mt-0.5">
-              {summary.progressPercent}%
-            </div>
-          </div>
-          <div className="rounded-2xl bg-emerald-50/80 border border-emerald-100 p-3">
-            <div className="text-xs text-emerald-700 font-semibold">Đã hoàn thành</div>
-            <div className="text-xl sm:text-2xl font-extrabold text-emerald-900 mt-0.5">
-              {summary.completedTasks} / {summary.totalTasks}
-            </div>
-          </div>
-          <div className="rounded-2xl bg-sky-50/80 border border-sky-100 p-3">
-            <div className="text-xs text-sky-700 font-semibold">Học liệu sẵn sàng</div>
-            <div className="text-xl sm:text-2xl font-extrabold text-sky-900 mt-0.5">
-              {summary.availableTasks} bài
-            </div>
-          </div>
-          <div className="rounded-2xl bg-amber-50/80 border border-amber-100 p-3">
-            <div className="text-xs text-amber-700 font-semibold">Số giai đoạn / phần</div>
-            <div className="text-xl sm:text-2xl font-extrabold text-amber-900 mt-0.5">
-              {evaluated.nodes.length} phần
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-4">
-          <Progress
-            percent={summary.progressPercent}
-            strokeColor={
-              summary.progressPercent === 100
-                ? '#16a34a'
-                : { from: '#4f46e5', to: '#06b6d4' }
-            }
-            size={['100%', 10]}
-            showInfo={false}
-          />
-        </div>
-
-        {/* Next Actionable Task CTA */}
-        {nextTask && (
-          <div className="mt-5 p-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-sky-600 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
-            <div className="min-w-0">
-              <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-100">
-                <Sparkles size={13} /> Nhiệm vụ tiếp theo dành cho bạn
+          <div className="min-w-0">
+            <h1 className="text-[16px] sm:text-[18px] font-bold text-white m-0 truncate leading-tight">
+              {evaluated.shortTitle || evaluated.title}
+            </h1>
+            {evaluated.targetScore && (
+              <div className="text-[12px] text-white/80 truncate leading-tight mt-0.5">
+                Mục tiêu: {evaluated.targetScore}
               </div>
-              <div className="text-base sm:text-lg font-extrabold mt-0.5 leading-snug">
-                {nextTask.displayTitle}
-              </div>
-              {nextTaskPath.length > 0 && (
-                <div className="text-xs text-indigo-100/90 mt-1 truncate">
-                  {nextTaskPath.map((p) => p.code || p.title).join(' › ')}
-                </div>
-              )}
-            </div>
-
-            {nextTask.isNote ? (
-              <Button
-                size="large"
-                style={{ fontWeight: 700, borderRadius: 12 }}
-                icon={<CheckCircle2 size={16} />}
-                loading={togglingTaskId === nextTask.id}
-                onClick={() => handleToggleManual(nextTask, true)}
-              >
-                Đánh dấu đã xong
-              </Button>
-            ) : (
-              <Button
-                size="large"
-                style={{ fontWeight: 700, borderRadius: 12 }}
-                icon={<Play size={16} />}
-                onClick={() => handleOpenTask(nextTask)}
-              >
-                Học ngay
-              </Button>
             )}
           </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setSearchOpen((prev) => {
+                if (prev) setSearchText('');
+                return !prev;
+              });
+            }}
+            aria-label="Tìm bài học"
+            className={`w-9 h-9 rounded-full border backdrop-blur-md flex items-center justify-center cursor-pointer transition-colors ${
+              searchOpen || searchText
+                ? 'bg-white text-slate-900 border-white'
+                : 'bg-white/18 hover:bg-white/28 text-white border-white/25'
+            }`}
+          >
+            {searchOpen ? <X size={16} /> : <Search size={16} />}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setInfoOpen(true)}
+            aria-label="Thông tin lộ trình"
+            className="w-9 h-9 rounded-full bg-white/18 hover:bg-white/28 text-white border border-white/25 backdrop-blur-md flex items-center justify-center cursor-pointer transition-colors"
+          >
+            <Info size={16} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => loadData(true)}
+            aria-label="Làm mới"
+            className="w-9 h-9 rounded-full bg-white/18 hover:bg-white/28 text-white border border-white/25 backdrop-blur-md flex items-center justify-center cursor-pointer transition-colors"
+          >
+            <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
+          </button>
+        </div>
+      </header>
+
+      {/* Expandable Inline Search Bar (Hidden by default) */}
+      {searchOpen && (
+        <div className="mb-3">
+          <Input
+            autoFocus
+            allowClear
+            size="large"
+            prefix={<Search size={15} className="text-slate-400" />}
+            placeholder="Tìm bài học, chuyên đề, mã đề..."
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            style={{ borderRadius: 14 }}
+          />
+        </div>
+      )}
+
+      {/* Compact Progress + Continue Card */}
+      <div className="rounded-2xl bg-white shadow-md overflow-hidden mb-3.5">
+        <div className="px-4 pt-3.5 pb-3">
+          <div className="flex items-center justify-between text-[12px] mb-1.5">
+            <span className="font-semibold text-slate-700">
+              Tiến độ: {summary.completedTasks}/{summary.totalTasks} bài
+            </span>
+            <span className="font-bold text-blue-600">{summary.progressPercent}%</span>
+          </div>
+          <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+            <div
+              className="h-full rounded-full transition-all duration-300"
+              style={{
+                width: `${summary.progressPercent}%`,
+                backgroundColor: summary.progressPercent === 100 ? '#16a34a' : '#2563eb',
+              }}
+            />
+          </div>
+        </div>
+
+        {nextTask && (
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() =>
+              nextTask.isNote
+                ? handleToggleManual(nextTask, true)
+                : handleOpenTask(nextTask)
+            }
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                if (nextTask.isNote) handleToggleManual(nextTask, true);
+                else handleOpenTask(nextTask);
+              }
+            }}
+            className="px-4 py-3 bg-slate-50/90 hover:bg-blue-50/60 border-t border-slate-100 flex items-center justify-between gap-3 cursor-pointer transition-colors"
+          >
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] font-semibold text-blue-600 truncate">
+                Tiếp theo · {nextTaskPath.map((p) => p.code || p.title).join(' › ')}
+              </div>
+              <div className="text-[14px] font-bold text-slate-900 truncate mt-0.5">
+                {nextTask.displayTitle}
+              </div>
+            </div>
+            <span className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-blue-600 text-white text-[13px] font-semibold shadow-xs">
+              <Play size={12} fill="currentColor" />
+              Học ngay
+            </span>
+          </div>
         )}
       </div>
 
-      {/* Phase Quick Jump Bar */}
-      {evaluated.nodes.length > 1 && (
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-4">
-          <span className="text-xs font-bold text-white/85 shrink-0 inline-flex items-center gap-1">
-            <Layers size={13} /> Đi nhanh:
-          </span>
-          {evaluated.nodes.map((phase) => (
+      {/* Compact Mode / Filter Pill Row */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 mb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {filterChips.map((chip) => {
+          const active = statusFilter === chip.key;
+          return (
             <button
-              key={phase.id}
+              key={chip.key}
               type="button"
-              onClick={() => handleJumpToPhase(phase.id)}
-              className="shrink-0 px-3 py-1.5 rounded-full bg-white/90 hover:bg-white text-slate-800 text-xs font-bold border border-white/60 shadow-xs cursor-pointer transition-all"
+              onClick={() => setStatusFilter(chip.key)}
+              className={`shrink-0 px-3 py-1.5 rounded-full text-[12px] font-semibold border cursor-pointer transition-all ${
+                active
+                  ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                  : 'bg-white/85 text-slate-700 border-white/60 hover:bg-white'
+              }`}
             >
-              {phase.code ? `${phase.code}: ` : ''}
-              {phase.title.length > 32 ? `${phase.title.slice(0, 32)}…` : phase.title}
-              <span className="ml-1.5 text-indigo-600">{phase.stats.progressPercent}%</span>
+              {chip.label}
             </button>
-          ))}
-        </div>
-      )}
-
-      {/* Search & Filter Toolbar */}
-      <div className="rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/80 p-3 mb-5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 shadow-sm">
-        <Input
-          allowClear
-          prefix={<Search size={15} className="text-slate-400" />}
-          placeholder="Tìm theo tuần, chuyên đề, mã bài học..."
-          value={searchText}
-          onChange={(e) => setSearchText(e.target.value)}
-          className="md:max-w-xs"
-        />
-
-        <div className="flex flex-wrap items-center justify-between md:justify-end gap-2">
-          <Segmented
-            size="small"
-            value={statusFilter}
-            onChange={setStatusFilter}
-            options={[
-              { label: 'Tất cả', value: 'all' },
-              { label: 'Sẵn sàng', value: 'ready' },
-              { label: 'Chưa xong', value: 'incomplete' },
-              { label: 'Đã xong', value: 'completed' },
-              { label: 'Sắp ra mắt', value: 'upcoming' },
-            ]}
-          />
-
-          <div className="flex items-center gap-1">
-            <Tooltip title="Mở rộng tất cả">
-              <Button size="small" icon={<ChevronsUpDown size={14} />} onClick={handleExpandAll} />
-            </Tooltip>
-            <Tooltip title="Thu gọn tất cả">
-              <Button size="small" icon={<ChevronsDownUp size={14} />} onClick={handleCollapseAll} />
-            </Tooltip>
-          </div>
-        </div>
+          );
+        })}
       </div>
 
-      {/* Recursive Tree */}
-      {filteredNodes.length === 0 ? (
-        <Card style={{ borderRadius: 20, textAlign: 'center' }}>
-          <Empty description="Không có nhiệm vụ nào khớp với bộ lọc hiện tại" />
-        </Card>
+      {/* MAIN CONTENT: Filtered Flat View vs Focused Phase/Week View */}
+      {isFilteredMode ? (
+        filteredNodes.length === 0 ? (
+          <div className="rounded-2xl bg-white p-8 text-center shadow-sm">
+            <Empty description="Không có bài học nào phù hợp" />
+          </div>
+        ) : (
+          <RoadmapFlatGroups
+            nodes={filteredNodes}
+            nextTaskId={nextTask?.id || null}
+            togglingTaskId={togglingTaskId}
+            onOpenTask={handleOpenTask}
+            onToggleManual={handleToggleManual}
+          />
+        )
       ) : (
-        <RoadmapNodeTree
-          nodes={filteredNodes}
-          expandedIds={effectiveExpandedIds}
-          onToggleExpand={handleToggleExpand}
-          nextTaskId={nextTask?.id || null}
-          togglingTaskId={togglingTaskId}
-          onOpenTask={handleOpenTask}
-          onToggleManual={handleToggleManual}
-        />
+        <>
+          {/* Level 1 Navigation: Horizontal Phase Tabs (e.g. GĐ 1, GĐ 2, GĐ 3, GĐ 4) */}
+          {evaluated.nodes.length > 1 && (
+            <div className="flex items-center gap-2 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {evaluated.nodes.map((phase) => {
+                const isActive = activePhase?.id === phase.id;
+                const isDone =
+                  phase.stats.totalTasks > 0 &&
+                  phase.stats.completedTasks >= phase.stats.totalTasks;
+
+                return (
+                  <button
+                    key={phase.id}
+                    type="button"
+                    onClick={() => handleSelectPhase(phase)}
+                    className={`shrink-0 px-3.5 py-2 rounded-xl border text-left cursor-pointer transition-all flex items-center gap-2 ${
+                      isActive
+                        ? 'bg-white text-slate-900 border-white shadow-md'
+                        : 'bg-white/15 text-white border-white/20 hover:bg-white/25 backdrop-blur-sm'
+                    }`}
+                  >
+                    <span className="text-[13px] font-bold">
+                      {phase.code || phase.title}
+                    </span>
+                    <span
+                      className={`text-[11px] font-bold px-1.5 py-0.5 rounded-full inline-flex items-center gap-0.5 ${
+                        isDone
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : isActive
+                            ? 'bg-blue-50 text-blue-700'
+                            : 'bg-white/20 text-white'
+                      }`}
+                    >
+                      {isDone ? <Check size={10} strokeWidth={3} /> : `${phase.stats.progressPercent}%`}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Level 2 Navigation: Horizontal Week Chips (only when Phase has nested Weeks) */}
+          {hasSubLevelPills && activePhase && (
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {activePhase.children.map((sub) => {
+                const isActive = activeSubNode?.id === sub.id;
+                const isDone =
+                  sub.stats.totalTasks > 0 &&
+                  sub.stats.completedTasks >= sub.stats.totalTasks;
+                const hasGate = Boolean(sub.badge);
+
+                return (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    onClick={() => setActiveSubId(sub.id)}
+                    className={`shrink-0 px-3 py-1.5 rounded-full text-[12px] font-bold border cursor-pointer transition-all inline-flex items-center gap-1.5 ${
+                      isActive
+                        ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                        : 'bg-white/90 text-slate-700 border-white/60 hover:bg-white'
+                    }`}
+                  >
+                    <span>{sub.code || sub.title}</span>
+                    {isDone ? (
+                      <Check size={12} strokeWidth={3} />
+                    ) : hasGate ? (
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          isActive ? 'bg-amber-300' : 'bg-amber-500'
+                        }`}
+                      />
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Compact Context Banner for Active Week / Phase */}
+          {focusedNode && (
+            <div className="flex items-center justify-between gap-2 px-1 mb-2.5 text-white">
+              <div className="min-w-0">
+                <div className="text-[14px] sm:text-[15px] font-bold leading-snug truncate">
+                  {focusedNode.title}
+                </div>
+                {focusedNode.subtitle && (
+                  <div className="text-[12px] text-white/80 truncate mt-0.5">
+                    {focusedNode.subtitle}
+                  </div>
+                )}
+              </div>
+              <span className="shrink-0 text-[12px] font-bold px-2.5 py-1 rounded-full bg-white/18 backdrop-blur-sm border border-white/20">
+                {focusedNode.stats.completedTasks}/{focusedNode.stats.totalTasks}
+              </span>
+            </div>
+          )}
+
+          {/* Focused Sessions & Tasks (Zero nested accordion friction!) */}
+          <RoadmapFocusedBranch
+            node={focusedNode}
+            nextTaskId={nextTask?.id || null}
+            togglingTaskId={togglingTaskId}
+            onOpenTask={handleOpenTask}
+            onToggleManual={handleToggleManual}
+          />
+
+          {/* Bottom Prev / Next Week Switcher */}
+          {hasSubLevelPills && currentSlotIndex !== -1 && (
+            <div className="flex items-center justify-between gap-2 mt-4">
+              <button
+                type="button"
+                disabled={currentSlotIndex <= 0}
+                onClick={() => goToSlot(allWeekSlots[currentSlotIndex - 1])}
+                className={`inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-[13px] font-semibold border transition-colors ${
+                  currentSlotIndex <= 0
+                    ? 'bg-white/10 text-white/40 border-white/10 cursor-not-allowed'
+                    : 'bg-white/90 hover:bg-white text-slate-800 border-white cursor-pointer shadow-xs'
+                }`}
+              >
+                <ChevronLeft size={16} />
+                {currentSlotIndex > 0 ? allWeekSlots[currentSlotIndex - 1].label : 'Trước'}
+              </button>
+
+              <span className="text-[12px] font-semibold text-white/80">
+                {currentSlotIndex + 1} / {allWeekSlots.length}
+              </span>
+
+              <button
+                type="button"
+                disabled={currentSlotIndex >= allWeekSlots.length - 1}
+                onClick={() => goToSlot(allWeekSlots[currentSlotIndex + 1])}
+                className={`inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-[13px] font-semibold border transition-colors ${
+                  currentSlotIndex >= allWeekSlots.length - 1
+                    ? 'bg-white/10 text-white/40 border-white/10 cursor-not-allowed'
+                    : 'bg-white/90 hover:bg-white text-slate-800 border-white cursor-pointer shadow-xs'
+                }`}
+              >
+                {currentSlotIndex < allWeekSlots.length - 1
+                  ? allWeekSlots[currentSlotIndex + 1].label
+                  : 'Tiếp'}
+                <ChevronRight size={16} />
+              </button>
+            </div>
+          )}
+        </>
       )}
+
+      {/* Optional Overview Info Drawer (keeps main study screen clean) */}
+      <Drawer
+        title="Tổng quan lộ trình"
+        placement="bottom"
+        height="auto"
+        open={infoOpen}
+        onClose={() => setInfoOpen(false)}
+        styles={{
+          wrapper: { maxHeight: '82vh' },
+          body: { padding: '16px 20px 24px' },
+        }}
+      >
+        <div className="max-w-2xl mx-auto flex flex-col gap-3.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {evaluated.code && <Tag color="geekblue">{evaluated.code}</Tag>}
+            {evaluated.grade && <Tag color="blue">{evaluated.grade}</Tag>}
+            {evaluated.targetScore && (
+              <Tag color="gold" icon={<Target size={11} style={{ display: 'inline', marginRight: 4 }} />}>
+                {evaluated.targetScore}
+              </Tag>
+            )}
+            {evaluated.estimatedDuration && (
+              <Tag icon={<Clock size={11} style={{ display: 'inline', marginRight: 4 }} />}>
+                {evaluated.estimatedDuration}
+              </Tag>
+            )}
+          </div>
+
+          <h2 className="text-[17px] font-bold text-slate-900 m-0 leading-snug">
+            {evaluated.title}
+          </h2>
+
+          {evaluated.description && (
+            <p className="text-[13px] text-slate-600 m-0 leading-relaxed">
+              {evaluated.description}
+            </p>
+          )}
+
+          {/* Compact Phase Breakdown */}
+          <div className="rounded-xl bg-slate-50 border border-slate-200/80 divide-y divide-slate-200/70">
+            {evaluated.nodes.map((phase) => (
+              <div
+                key={phase.id}
+                className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-[13px]"
+              >
+                <div className="min-w-0">
+                  <div className="font-semibold text-slate-800 truncate">
+                    {phase.code ? `${phase.code}: ` : ''}
+                    {phase.title}
+                  </div>
+                  {phase.badge && (
+                    <div className="text-[11px] text-amber-700 font-medium">{phase.badge}</div>
+                  )}
+                </div>
+                <span className="shrink-0 font-bold text-slate-700 inline-flex items-center gap-1">
+                  {phase.stats.progressPercent === 100 && (
+                    <CheckCircle2 size={14} className="text-emerald-600" />
+                  )}
+                  {phase.stats.completedTasks}/{phase.stats.totalTasks}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          {isAdmin && (
+            <div className="pt-1">
+              <Button
+                block
+                icon={<Settings size={14} />}
+                onClick={() => {
+                  setInfoOpen(false);
+                  navigate('/admin/roadmaps');
+                }}
+              >
+                Quản lý & chỉnh sửa lộ trình (Admin)
+              </Button>
+            </div>
+          )}
+        </div>
+      </Drawer>
     </div>
   );
 };

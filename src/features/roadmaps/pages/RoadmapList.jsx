@@ -1,18 +1,14 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Card, Empty, Progress, Spin, Tag, Typography, Tooltip } from 'antd';
+import { Button, Empty, Spin } from 'antd';
 import {
-  Map,
-  ArrowRight,
+  ChevronRight,
   RefreshCw,
-  Target,
-  Clock,
-  Layers,
-  CheckCircle2,
   Settings,
+  Target,
   GraduationCap,
   UserCheck,
-  Globe,
+  CheckCircle2,
 } from 'lucide-react';
 import { getUserHistory } from '@/shared/services/historyService';
 import {
@@ -24,8 +20,6 @@ import {
   collectReferencedCatalogTypes,
   evaluateRoadmapTree,
 } from '../utils/roadmapUtils';
-
-const { Title, Text } = Typography;
 
 const RoadmapList = () => {
   const navigate = useNavigate();
@@ -98,215 +92,161 @@ const RoadmapList = () => {
   );
 
   return (
-    <div className="max-w-5xl mx-auto px-4 pt-20 pb-14">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center text-white shadow-lg">
-            <Map size={24} />
-          </div>
-          <div>
-            <Title level={2} style={{ margin: 0, color: '#fff', lineHeight: 1.2 }}>
-              Lộ trình học tập
-            </Title>
-            <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13 }}>
-              Học theo từng giai đoạn, tuần học và nhiệm vụ được sắp xếp sẵn cho bạn
-            </Text>
-          </div>
-        </div>
+    <div className="max-w-3xl mx-auto px-3 sm:px-5 pt-18 pb-14">
+      {/* Compact Header */}
+      <div className="flex items-center justify-between gap-2 mb-4">
+        <h1 className="text-[20px] sm:text-[24px] font-bold text-white m-0">
+          Lộ trình học
+        </h1>
 
         <div className="flex items-center gap-2">
           {isAdmin && (
-            <Button
-              type="primary"
-              icon={<Settings size={15} />}
+            <button
+              type="button"
               onClick={() => navigate('/admin/roadmaps')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-slate-900 text-[13px] font-semibold border-0 shadow-sm cursor-pointer hover:bg-slate-50 transition-colors"
             >
-              Quản lý lộ trình
-            </Button>
+              <Settings size={14} />
+              Quản lý
+            </button>
           )}
-          <Tooltip title="Làm mới dữ liệu lộ trình">
-            <Button
-              shape="circle"
-              icon={<RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />}
-              onClick={() => loadData(true)}
-            />
-          </Tooltip>
+          <button
+            type="button"
+            onClick={() => loadData(true)}
+            aria-label="Làm mới"
+            className="w-9 h-9 rounded-full bg-white/18 hover:bg-white/28 text-white border border-white/25 backdrop-blur-md flex items-center justify-center cursor-pointer transition-colors"
+          >
+            <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
+          </button>
         </div>
       </div>
 
-      {/* Content */}
       {loading ? (
         <div className="min-h-[40vh] flex items-center justify-center">
           <Spin size="large" />
         </div>
       ) : evaluatedRoadmaps.length === 0 ? (
-        <Card style={{ borderRadius: 20, textAlign: 'center', padding: '24px 12px' }}>
+        <div className="rounded-2xl bg-white p-8 text-center shadow-md">
           <Empty
             description={
-              <div className="flex flex-col gap-1">
-                <Text strong style={{ fontSize: 15 }}>
-                  Bạn chưa được gán lộ trình học nào
-                </Text>
-                <Text type="secondary" style={{ fontSize: 13 }}>
-                  Khi giáo viên gán lộ trình cho khóa học của bạn hoặc gán riêng cho bạn, lộ trình sẽ tự động xuất hiện tại đây.
-                </Text>
+              <div className="text-slate-600 text-[13px]">
+                Bạn chưa được gán lộ trình học nào.
               </div>
             }
           >
             {isAdmin && (
               <Button type="primary" onClick={() => navigate('/admin/roadmaps')}>
-                Tạo & gán lộ trình ngay
+                Tạo & gán lộ trình
               </Button>
             )}
           </Empty>
-        </Card>
+        </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="flex flex-col gap-3">
           {evaluatedRoadmaps.map((rm) => {
             const assign = assignmentMap[rm.id] || {};
             const { summary, nextTask } = rm;
+            const isDone = summary.progressPercent === 100 && summary.totalTasks > 0;
 
             return (
-              <Card
+              <div
                 key={rm.id}
-                hoverable
+                role="button"
+                tabIndex={0}
                 onClick={() => navigate(`/roadmap/${encodeURIComponent(rm.id)}`)}
-                style={{
-                  borderRadius: 20,
-                  border: 'none',
-                  boxShadow: '0 10px 28px rgba(15,23,42,0.12)',
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    navigate(`/roadmap/${encodeURIComponent(rm.id)}`);
+                  }
                 }}
-                styles={{ body: { padding: 20, height: '100%', display: 'flex', flexDirection: 'column', gap: 14 } }}
+                className="rounded-2xl bg-white shadow-md hover:shadow-lg transition-all cursor-pointer active:scale-[0.99] overflow-hidden border border-white/80"
               >
-                {/* Top badges */}
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {rm.code && (
-                      <Tag color="geekblue" style={{ margin: 0, fontWeight: 700, borderRadius: 6 }}>
-                        {rm.code}
-                      </Tag>
-                    )}
-                    {rm.grade && (
-                      <Tag color="blue" style={{ margin: 0, borderRadius: 6 }}>
-                        {rm.grade}
-                      </Tag>
-                    )}
-                    {rm.targetScore && (
-                      <Tag
-                        color="gold"
-                        icon={<Target size={11} style={{ display: 'inline', marginRight: 4 }} />}
-                        style={{ margin: 0, borderRadius: 6, fontWeight: 600 }}
-                      >
-                        Mục tiêu: {rm.targetScore}
-                      </Tag>
-                    )}
-                  </div>
-
-                  {summary.progressPercent === 100 && (
-                    <Tag color="success" icon={<CheckCircle2 size={12} style={{ display: 'inline', marginRight: 3 }} />} style={{ margin: 0 }}>
-                      Hoàn thành
-                    </Tag>
-                  )}
-                </div>
-
-                {/* Title & description */}
-                <div>
-                  <Title level={4} style={{ margin: 0, lineHeight: 1.35, color: '#0f172a' }}>
-                    {rm.title}
-                  </Title>
-                  {rm.description && (
-                    <Text
-                      type="secondary"
-                      style={{
-                        display: '-webkit-box',
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: 'vertical',
-                        overflow: 'hidden',
-                        fontSize: 13,
-                        marginTop: 6,
-                      }}
-                    >
-                      {rm.description}
-                    </Text>
-                  )}
-                </div>
-
-                {/* Assignment source tags */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {(assign.courseNames || []).map((cName) => (
-                    <span
-                      key={cName}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100"
-                    >
-                      <GraduationCap size={12} /> Khóa: {cName}
-                    </span>
-                  ))}
-                  {assign.direct && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100">
-                      <UserCheck size={12} /> Lộ trình cá nhân
-                    </span>
-                  )}
-                  {assign.isPublic && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-100">
-                      <Globe size={12} /> Công khai
-                    </span>
-                  )}
-                </div>
-
-                {/* Meta stats */}
-                <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                  <span className="inline-flex items-center gap-1">
-                    <Layers size={13} /> {rm.nodes.length} giai đoạn
-                  </span>
-                  {rm.estimatedDuration && (
-                    <span className="inline-flex items-center gap-1">
-                      <Clock size={13} /> {rm.estimatedDuration}
-                    </span>
-                  )}
-                  <span>
-                    Sẵn sàng: <b>{summary.availableTasks}</b>/{summary.totalTasks} bài
-                  </span>
-                </div>
-
-                {/* Progress bar */}
-                <div className="mt-auto pt-2 border-t border-slate-100">
-                  <div className="flex items-center justify-between text-xs font-semibold mb-1">
-                    <span className="text-slate-600">
-                      Tiến độ: {summary.completedTasks}/{summary.totalTasks} nhiệm vụ
-                    </span>
-                    <span className="text-indigo-700">{summary.progressPercent}%</span>
-                  </div>
-                  <Progress
-                    percent={summary.progressPercent}
-                    showInfo={false}
-                    strokeColor={summary.progressPercent === 100 ? '#16a34a' : '#4f46e5'}
-                    style={{ marginBottom: 10 }}
-                  />
-
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="text-xs text-slate-500 truncate flex-1">
-                      {nextTask ? (
-                        <>
-                          Kế tiếp: <b className="text-slate-700">{nextTask.displayTitle}</b>
-                        </>
-                      ) : summary.totalTasks > 0 && summary.completedTasks >= summary.totalTasks ? (
-                        <span className="text-emerald-700 font-semibold">Đã hoàn tất toàn bộ lộ trình!</span>
-                      ) : (
-                        <span>Mở để xem chi tiết lộ trình</span>
+                <div className="p-4">
+                  {/* Top Badges + Progress % */}
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                      {rm.code && (
+                        <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-[11px] font-bold">
+                          {rm.code}
+                        </span>
+                      )}
+                      {(assign.courseNames || []).slice(0, 2).map((cName) => (
+                        <span
+                          key={cName}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-medium"
+                        >
+                          <GraduationCap size={11} />
+                          {cName}
+                        </span>
+                      ))}
+                      {assign.direct && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[11px] font-medium">
+                          <UserCheck size={11} />
+                          Cá nhân
+                        </span>
                       )}
                     </div>
-                    <Button
-                      type="primary"
-                      size="small"
-                      icon={<ArrowRight size={14} />}
-                      iconPosition="end"
+
+                    <span
+                      className={`shrink-0 text-[13px] font-bold inline-flex items-center gap-1 ${
+                        isDone ? 'text-emerald-600' : 'text-blue-600'
+                      }`}
                     >
-                      Mở lộ trình
-                    </Button>
+                      {isDone && <CheckCircle2 size={14} />}
+                      {summary.progressPercent}%
+                    </span>
+                  </div>
+
+                  {/* Title + Goal */}
+                  <h2 className="text-[16px] sm:text-[17px] font-bold text-slate-900 m-0 leading-snug">
+                    {rm.shortTitle || rm.title}
+                  </h2>
+
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-1 text-[12px] text-slate-500">
+                    {rm.targetScore && (
+                      <span className="inline-flex items-center gap-1 font-medium text-amber-700">
+                        <Target size={12} />
+                        {rm.targetScore}
+                      </span>
+                    )}
+                    {rm.estimatedDuration && <span>· {rm.estimatedDuration}</span>}
+                    <span>
+                      · {summary.completedTasks}/{summary.totalTasks} bài
+                    </span>
+                  </div>
+
+                  {/* Slim Progress Bar */}
+                  <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden mt-3">
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{
+                        width: `${summary.progressPercent}%`,
+                        backgroundColor: isDone ? '#16a34a' : '#2563eb',
+                      }}
+                    />
                   </div>
                 </div>
-              </Card>
+
+                {/* Compact Bottom Action Strip */}
+                <div className="px-4 py-2.5 bg-slate-50/90 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <div className="text-[12px] text-slate-600 truncate flex-1">
+                    {nextTask ? (
+                      <>
+                        Tiếp theo: <span className="font-semibold text-slate-900">{nextTask.displayTitle}</span>
+                      </>
+                    ) : isDone ? (
+                      <span className="font-semibold text-emerald-700">Đã hoàn tất lộ trình</span>
+                    ) : (
+                      <span>Chạm để xem chi tiết lộ trình</span>
+                    )}
+                  </div>
+                  <span className="shrink-0 inline-flex items-center gap-0.5 text-[12px] font-bold text-blue-600">
+                    Mở
+                    <ChevronRight size={15} />
+                  </span>
+                </div>
+              </div>
             );
           })}
         </div>
