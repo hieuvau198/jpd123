@@ -128,55 +128,6 @@ const CATALOG_CONFIGS = {
         type: 'reading',
       }),
   },
-  repairs: {
-    select: ['title', 'grade', 'subject', 'tags', 'questions', 'createdAt', 'created_at', 'updatedAt'],
-    mapDoc: (id, data) =>
-      pickBaseMetadata(id, data, {
-        type: 'repair',
-        questionCount: Array.isArray(data.questions) ? data.questions.length : 0,
-      }),
-  },
-  phonetics: {
-    select: [
-      'title',
-      'description',
-      'grade',
-      'subject',
-      'tags',
-      'type',
-      'questions',
-      'createdAt',
-      'created_at',
-      'updatedAt',
-    ],
-    mapDoc: (id, data) => {
-      const entry = pickBaseMetadata(id, data, {
-        type: data.type || 'phonetic',
-        questionCount: Array.isArray(data.questions) ? data.questions.length : 0,
-      });
-      if (data.description !== undefined) entry.description = data.description;
-      return entry;
-    },
-  },
-  speaks: {
-    select: ['title', 'grade', 'subject', 'tags', 'createdAt', 'created_at', 'updatedAt'],
-    mapDoc: (id, data) =>
-      pickBaseMetadata(id, data, {
-        type: 'speak',
-      }),
-  },
-  defenses: {
-    select: ['title', 'type', 'enemyCount', 'sourceId', 'tags', 'createdAt', 'created_at', 'updatedAt'],
-    mapDoc: (id, data) => {
-      const entry = pickBaseMetadata(id, data, {
-        itemType: 'defense',
-      });
-      if (data.type !== undefined) entry.type = data.type;
-      if (data.enemyCount !== undefined) entry.enemyCount = data.enemyCount;
-      if (data.sourceId !== undefined) entry.sourceId = data.sourceId;
-      return entry;
-    },
-  },
   chem_quiz: {
     select: ['title', 'grade', 'subject', 'tags', 'createdAt', 'created_at', 'updatedAt'],
     mapDoc: (id, data) =>
@@ -189,20 +140,6 @@ const CATALOG_CONFIGS = {
     mapDoc: (id, data) =>
       pickBaseMetadata(id, data, {
         type: 'chemReaction',
-      }),
-  },
-  other_quizzes: {
-    select: ['title', 'grade', 'subject', 'tags', 'createdAt', 'created_at', 'updatedAt'],
-    mapDoc: (id, data) =>
-      pickBaseMetadata(id, data, {
-        type: 'other_quiz',
-      }),
-  },
-  documents: {
-    select: ['title', 'grade', 'subject', 'tags', 'createdAt', 'created_at', 'updatedAt'],
-    mapDoc: (id, data) =>
-      pickBaseMetadata(id, data, {
-        type: 'document',
       }),
   },
   roadmaps: {

@@ -17,14 +17,8 @@ const TASK_DOT_COLOR = {
   quiz: '#16a34a',
   exam: '#d97706',
   reading: '#ea580c',
-  repair: '#7c3aed',
-  phonetic: '#0891b2',
-  speak: '#db2777',
-  defense: '#dc2626',
   chem_quiz: '#0d9488',
   chem_reaction: '#d97706',
-  other_quiz: '#c2410c',
-  document: '#0284c7',
   note: '#64748b',
 };
 

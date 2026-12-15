@@ -5,10 +5,6 @@ import dayjs from 'dayjs';
 
 import { getAllFlashcards } from '@/features/practice/flashcards/services/flashcardService';
 import { getAllQuizzes } from '@/features/practice/quizzes/services/quizService';
-import { getAllPhonetics } from '@/features/practice/phonetics/services/phoneticService';
-import { getAllRepairs } from '@/features/practice/repairs/services/repairService';
-import { getAllSpeaks } from '@/features/practice/speaking/services/speakService';
-import { getAllDefenses } from '@/features/practice/defense/services/defenseService';
 import { getAllChemistry } from '@/features/practice/chemistry/quiz/services/chemistryService';
 import { getAllChemReactions } from '@/features/practice/chemistry/reactions/services/chemReactionService';
 
@@ -17,10 +13,6 @@ const services = {
   Flashcard: getAllFlashcards, 
   Quiz: getAllQuizzes, 
   'Chem Quiz': getAllChemistry, 
-  Phonetic: getAllPhonetics, 
-  Repair: getAllRepairs, 
-  Speak: getAllSpeaks, 
-  Defense: getAllDefenses, 
   'Chem Reaction': getAllChemReactions 
 };
 

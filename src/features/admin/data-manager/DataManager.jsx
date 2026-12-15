@@ -6,13 +6,8 @@ import {
   ArrowLeft,
   FileJson,
   FileQuestion,
-  Wrench,
-  Mic,
-  Shield,
-  Volume2,
   FlaskConical,
   Beaker,
-  HelpCircle,
   FileText,
   Database,
   Filter,
@@ -21,11 +16,8 @@ import {
   GraduationCap,
 } from 'lucide-react';
 
-import GenericManager from './GenericManager';
 import QuizManager from './QuizManager';
 import FlashcardManager from './FlashcardManager';
-import DefenseManager from './DefenseManager';
-import PhoneticManager from './PhoneticManager';
 import ChemistryManager from './ChemistryManager';
 import ChemReactionManager from './ChemReactionManager';
 import ReadingManager from './ReadingManager';
@@ -36,7 +28,6 @@ import { DATA_SORT_OPTIONS } from './dataSortUtils';
 import gradesData from '@/shared/data/grades.json';
 import readingTagsData from '@/shared/data/reading_tags.json';
 import chemTagsData from '@/shared/data/chem_tags.json';
-import otherTagsData from '@/shared/data/other_tags.json';
 import { getAllTags } from '@/shared/services/tagService';
 
 import {
@@ -46,33 +37,11 @@ import {
   deleteChemistrySet,
 } from '@/features/practice/chemistry/quiz/services/chemistryService';
 import {
-  getAllRepairs,
-  saveRepairSet,
-  deleteRepairSet,
-} from '@/features/practice/repairs/services/repairService';
-import {
-  getAllSpeaks,
-  saveSpeakSet,
-  deleteSpeakSet,
-} from '@/features/practice/speaking/services/speakService';
-import {
   getAllChemReactions,
   getChemReactionsByTag,
   saveChemReactionSet,
   deleteChemReactionSet,
 } from '@/features/practice/chemistry/reactions/services/chemReactionService';
-import {
-  getAllDocuments,
-  getDocumentsByTag,
-  saveDocumentSet,
-  deleteDocumentSet,
-} from '@/features/practice/documents/services/documentService';
-import {
-  getAllOtherQuizzes,
-  getOtherQuizzesByTag,
-  saveOtherQuizSet,
-  deleteOtherQuizSet,
-} from '@/features/practice/other-quizzes/services/otherQuizService';
 
 const { Title } = Typography;
 
@@ -82,14 +51,8 @@ const TAB_CONFIGS = [
   { key: 'exam', label: 'Đề thi', mode: 'dynamic' },
   { key: 'tag_cleanup', label: 'Quản lý Tag & Dọn dẹp', mode: 'management' },
   { key: 'reading', label: 'Đọc hiểu', tags: readingTagsData },
-  { key: 'phonetic', label: 'Phát âm', tags: null },
-  { key: 'repair', label: 'Sửa lỗi', tags: null },
-  { key: 'speak', label: 'Luyện nói', tags: null },
-  { key: 'defense', label: 'Defense', tags: null },
   { key: 'chem_quiz', label: 'Hóa học (Quiz)', tags: chemTagsData },
   { key: 'chem_reaction', label: 'Phản ứng hóa học', tags: chemTagsData },
-  { key: 'document', label: 'Tài liệu', tags: null },
-  { key: 'other_quiz', label: 'Quiz khác', tags: otherTagsData },
 ];
 
 const DataManager = () => {
@@ -252,57 +215,6 @@ const DataManager = () => {
             externalSort={sortBy}
           />
         );
-      case 'phonetic':
-        return (
-          <PhoneticManager
-            icon={<Volume2 color="#fa541c" size={24} />}
-            color="volcano"
-            uploadText="Import Phát âm / Phonetics (JSON)"
-            uploadColor="#fa541c"
-            externalTag={selectedTag}
-            externalSort={sortBy}
-          />
-        );
-      case 'repair':
-        return (
-          <GenericManager
-            type="repair"
-            icon={<Wrench color="#722ed1" size={24} />}
-            color="purple"
-            uploadText="Import Repair Sets (JSON)"
-            uploadColor="#722ed1"
-            fetchFn={getAllRepairs}
-            saveFn={saveRepairSet}
-            deleteFn={deleteRepairSet}
-            externalTag={selectedTag}
-            externalSort={sortBy}
-          />
-        );
-      case 'speak':
-        return (
-          <GenericManager
-            type="speak"
-            icon={<Mic color="#eb2f96" size={24} />}
-            color="magenta"
-            uploadText="Import Speak Sets (JSON)"
-            uploadColor="#eb2f96"
-            fetchFn={getAllSpeaks}
-            saveFn={saveSpeakSet}
-            deleteFn={deleteSpeakSet}
-            externalTag={selectedTag}
-            externalSort={sortBy}
-          />
-        );
-      case 'defense':
-        return (
-          <DefenseManager
-            icon={<Shield color="#f5222d" size={24} />}
-            color="red"
-            uploadText="Import Defense Config (JSON)"
-            uploadColor="#f5222d"
-            externalSort={sortBy}
-          />
-        );
       case 'chem_quiz':
         return (
           <ChemistryManager
@@ -329,38 +241,6 @@ const DataManager = () => {
             fetchByTagFn={getChemReactionsByTag}
             saveFn={saveChemReactionSet}
             deleteFn={deleteChemReactionSet}
-            externalTag={selectedTag}
-            externalSort={sortBy}
-          />
-        );
-      case 'document':
-        return (
-          <GenericManager
-            type="document"
-            icon={<FileText color="#1890ff" size={24} />}
-            color="blue"
-            uploadText="Upload Document JSON"
-            uploadColor="#1890ff"
-            fetchFn={getAllDocuments}
-            fetchByTagFn={getDocumentsByTag}
-            saveFn={saveDocumentSet}
-            deleteFn={deleteDocumentSet}
-            externalTag={selectedTag}
-            externalSort={sortBy}
-          />
-        );
-      case 'other_quiz':
-        return (
-          <GenericManager
-            type="quiz"
-            icon={<HelpCircle color="#fa8c16" size={24} />}
-            color="orange"
-            uploadText="Upload Other Quiz JSON"
-            uploadColor="#fa8c16"
-            fetchFn={getAllOtherQuizzes}
-            fetchByTagFn={getOtherQuizzesByTag}
-            saveFn={saveOtherQuizSet}
-            deleteFn={deleteOtherQuizSet}
             externalTag={selectedTag}
             externalSort={sortBy}
           />

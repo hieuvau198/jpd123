@@ -27,13 +27,8 @@ import {
   FileQuestion,
   ClipboardCheck,
   FileText,
-  Volume2,
-  Wrench,
-  Mic,
-  Shield,
   FlaskConical,
   Beaker,
-  HelpCircle,
 } from 'lucide-react';
 import gradesData from '@/shared/data/grades.json';
 import {
@@ -52,13 +47,6 @@ import { getAllQuizzes, deleteQuizSet } from '@/features/practice/quizzes/servic
 import { getAllExams, deleteExamSet } from '@/features/practice/exams/services/examService';
 import { getAllReadings, deleteReadingSet } from '@/features/practice/reading/services/readingService';
 import {
-  getAllPhonetics,
-  deletePhoneticSet,
-} from '@/features/practice/phonetics/services/phoneticService';
-import { getAllRepairs, deleteRepairSet } from '@/features/practice/repairs/services/repairService';
-import { getAllSpeaks, deleteSpeakSet } from '@/features/practice/speaking/services/speakService';
-import { getAllDefenses, deleteDefenseSet } from '@/features/practice/defense/services/defenseService';
-import {
   getAllChemistry,
   deleteChemistrySet,
 } from '@/features/practice/chemistry/quiz/services/chemistryService';
@@ -66,14 +54,6 @@ import {
   getAllChemReactions,
   deleteChemReactionSet,
 } from '@/features/practice/chemistry/reactions/services/chemReactionService';
-import {
-  getAllDocuments,
-  deleteDocumentSet,
-} from '@/features/practice/documents/services/documentService';
-import {
-  getAllOtherQuizzes,
-  deleteOtherQuizSet,
-} from '@/features/practice/other-quizzes/services/otherQuizService';
 import QuizQuickCleanupModal from './QuizQuickCleanupModal';
 import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 
@@ -124,46 +104,6 @@ const CLEANUP_TARGETS = [
     showQuizModes: false,
   },
   {
-    key: 'phonetic',
-    label: 'Phát âm',
-    itemLabel: 'bài phát âm',
-    icon: <Volume2 size={18} color="#fa541c" />,
-    fetchFn: getAllPhonetics,
-    deleteFn: deletePhoneticSet,
-    supportsGrade: false,
-    showQuizModes: false,
-  },
-  {
-    key: 'repair',
-    label: 'Sửa lỗi',
-    itemLabel: 'bộ sửa lỗi',
-    icon: <Wrench size={18} color="#722ed1" />,
-    fetchFn: getAllRepairs,
-    deleteFn: deleteRepairSet,
-    supportsGrade: false,
-    showQuizModes: false,
-  },
-  {
-    key: 'speak',
-    label: 'Luyện nói',
-    itemLabel: 'bộ luyện nói',
-    icon: <Mic size={18} color="#eb2f96" />,
-    fetchFn: getAllSpeaks,
-    deleteFn: deleteSpeakSet,
-    supportsGrade: false,
-    showQuizModes: false,
-  },
-  {
-    key: 'defense',
-    label: 'Defense',
-    itemLabel: 'màn Defense',
-    icon: <Shield size={18} color="#f5222d" />,
-    fetchFn: getAllDefenses,
-    deleteFn: deleteDefenseSet,
-    supportsGrade: false,
-    showQuizModes: false,
-  },
-  {
     key: 'chem_quiz',
     label: 'Hóa học (Quiz)',
     itemLabel: 'bài Hóa học',
@@ -180,26 +120,6 @@ const CLEANUP_TARGETS = [
     icon: <Beaker size={18} color="#eb2f96" />,
     fetchFn: getAllChemReactions,
     deleteFn: deleteChemReactionSet,
-    supportsGrade: false,
-    showQuizModes: false,
-  },
-  {
-    key: 'document',
-    label: 'Tài liệu',
-    itemLabel: 'tài liệu',
-    icon: <FileText size={18} color="#1890ff" />,
-    fetchFn: getAllDocuments,
-    deleteFn: deleteDocumentSet,
-    supportsGrade: false,
-    showQuizModes: false,
-  },
-  {
-    key: 'other_quiz',
-    label: 'Quiz khác',
-    itemLabel: 'quiz khác',
-    icon: <HelpCircle size={18} color="#fa8c16" />,
-    fetchFn: getAllOtherQuizzes,
-    deleteFn: deleteOtherQuizSet,
     supportsGrade: false,
     showQuizModes: false,
   },

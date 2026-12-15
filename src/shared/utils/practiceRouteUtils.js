@@ -8,11 +8,6 @@ const TYPE_TO_BASE_PATH = {
   'quiz-b': '/practice',
   exam: '/exam',
   reading: '/reading',
-  phonetic: '/phonetic',
-  repair: '/repair',
-  speak: '/speak',
-  defense: '/challenge',
-  challenge: '/challenge',
   'chem quiz': '/chem-quiz',
   'chem-quiz': '/chem-quiz',
   chem_quiz: '/chem-quiz',
@@ -20,10 +15,6 @@ const TYPE_TO_BASE_PATH = {
   'chem swap': '/chem-reaction',
   'chem-reaction': '/chem-reaction',
   chem_reaction: '/chem-reaction',
-  'other quiz': '/other-quiz',
-  'other-quiz': '/other-quiz',
-  other_quiz: '/other-quiz',
-  document: '/documents',
 };
 
 /**

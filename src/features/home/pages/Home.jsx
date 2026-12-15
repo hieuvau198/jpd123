@@ -5,13 +5,8 @@ import { Card, Typography, Row, Col } from 'antd';
 import {
   BookOpen,
   FileQuestion,
-  Wrench,
-  Mic,
-  Swords,
   FlaskConical,
   Beaker,
-  Puzzle,
-  FileText,
   BookMarked,
   ClipboardCheck,
   Map,
@@ -162,86 +157,6 @@ const Home = () => {
             </Col>
 
             <Col xs={24} sm={12} md={8}>
-              <Link to="/repairs" style={{ textDecoration: 'none' }}>
-                <Card
-                  hoverable
-                  style={{
-                    textAlign: 'center',
-                    height: '100%',
-                    borderRadius: 16,
-                    border: 'none',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.05)',
-                  }}
-                >
-                  <Wrench size={48} color="#722ed1" style={{ marginBottom: 16 }} />
-                  <Title level={3} style={{ color: '#722ed1', margin: 0 }}>
-                    Repair
-                  </Title>
-                </Card>
-              </Link>
-            </Col>
-
-            <Col xs={24} sm={12} md={8}>
-              <Link to="/phonetic" style={{ textDecoration: 'none' }}>
-                <Card
-                  hoverable
-                  style={{
-                    textAlign: 'center',
-                    height: '100%',
-                    borderRadius: 16,
-                    border: 'none',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.05)',
-                  }}
-                >
-                  <Mic size={48} color="#2febe2" style={{ marginBottom: 16 }} />
-                  <Title level={3} style={{ color: '#2febe2', margin: 0 }}>
-                    Phonetic
-                  </Title>
-                </Card>
-              </Link>
-            </Col>
-
-            <Col xs={24} sm={12} md={8}>
-              <Link to="/speaks" style={{ textDecoration: 'none' }}>
-                <Card
-                  hoverable
-                  style={{
-                    textAlign: 'center',
-                    height: '100%',
-                    borderRadius: 16,
-                    border: 'none',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.05)',
-                  }}
-                >
-                  <Mic size={48} color="#eb2f96" style={{ marginBottom: 16 }} />
-                  <Title level={3} style={{ color: '#eb2f96', margin: 0 }}>
-                    Speak
-                  </Title>
-                </Card>
-              </Link>
-            </Col>
-
-            <Col xs={24} sm={12} md={8}>
-              <Link to="/challenge" style={{ textDecoration: 'none' }}>
-                <Card
-                  hoverable
-                  style={{
-                    textAlign: 'center',
-                    height: '100%',
-                    borderRadius: 16,
-                    border: '2px solid #ff4d4f',
-                    boxShadow: '0 4px 12px rgba(255,77,79,0.15)',
-                  }}
-                >
-                  <Swords size={48} color="#ff4d4f" style={{ marginBottom: 16 }} />
-                  <Title level={3} style={{ color: '#ff4d4f', margin: 0 }}>
-                    Challenge
-                  </Title>
-                </Card>
-              </Link>
-            </Col>
-
-            <Col xs={24} sm={12} md={8}>
               <Link to="/chem-quiz" style={{ textDecoration: 'none' }}>
                 <Card
                   hoverable
@@ -276,46 +191,6 @@ const Home = () => {
                   <Beaker size={48} color="#fa8c16" style={{ marginBottom: 16 }} />
                   <Title level={3} style={{ color: '#fa8c16', margin: 0 }}>
                     Reactions
-                  </Title>
-                </Card>
-              </Link>
-            </Col>
-
-            <Col xs={24} sm={12} md={8}>
-              <Link to="/documents" style={{ textDecoration: 'none' }}>
-                <Card
-                  hoverable
-                  style={{
-                    textAlign: 'center',
-                    height: '100%',
-                    borderRadius: 16,
-                    border: 'none',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.05)',
-                  }}
-                >
-                  <FileText size={48} color="#1cebfa" style={{ marginBottom: 16 }} />
-                  <Title level={3} style={{ color: '#1cebfa', margin: 0 }}>
-                    Documents
-                  </Title>
-                </Card>
-              </Link>
-            </Col>
-
-            <Col xs={24} sm={12} md={8}>
-              <Link to="/other-quizzes" style={{ textDecoration: 'none' }}>
-                <Card
-                  hoverable
-                  style={{
-                    textAlign: 'center',
-                    height: '100%',
-                    borderRadius: 16,
-                    border: 'none',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.05)',
-                  }}
-                >
-                  <Puzzle size={48} color="#fa541c" style={{ marginBottom: 16 }} />
-                  <Title level={3} style={{ color: '#fa541c', margin: 0 }}>
-                    Other
                   </Title>
                 </Card>
               </Link>

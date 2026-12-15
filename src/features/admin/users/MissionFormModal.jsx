@@ -5,15 +5,11 @@ import dayjs from 'dayjs';
 
 import { getAllFlashcards } from '@/features/practice/flashcards/services/flashcardService';
 import { getAllQuizzes } from '@/features/practice/quizzes/services/quizService';
-import { getAllPhonetics } from '@/features/practice/phonetics/services/phoneticService';
-import { getAllRepairs } from '@/features/practice/repairs/services/repairService';
-import { getAllSpeaks } from '@/features/practice/speaking/services/speakService';
-import { getAllDefenses } from '@/features/practice/defense/services/defenseService';
 import { getAllChemistry } from '@/features/practice/chemistry/quiz/services/chemistryService';
 import { getAllChemReactions } from '@/features/practice/chemistry/reactions/services/chemReactionService';
 
 // 1. Map services to dynamically call them
-const services = { Flashcard: getAllFlashcards, Quiz: getAllQuizzes, 'Chem Quiz': getAllChemistry, Phonetic: getAllPhonetics, Repair: getAllRepairs, Speak: getAllSpeaks, Defense: getAllDefenses, 'Chem Reaction': getAllChemReactions };
+const services = { Flashcard: getAllFlashcards, Quiz: getAllQuizzes, 'Chem Quiz': getAllChemistry, 'Chem Reaction': getAllChemReactions };
 const removeAccents = (str) => (str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 // Added `existingMissions` prop to filter out already assigned practices
