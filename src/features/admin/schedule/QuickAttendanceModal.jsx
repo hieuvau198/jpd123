@@ -131,7 +131,7 @@ const QuickAttendanceModal = ({
       if (a.isGradeMatch !== b.isGradeMatch) return a.isGradeMatch ? -1 : 1;
       if (a.status === 'teaching' && b.status !== 'teaching') return -1;
       if (b.status === 'teaching' && a.status !== 'teaching') return 1;
-      return (a.name || '').localeCompare(b.name || '', 'vi', { sensitivity: 'base' });
+      return (a.name || '').localeCompare(b.name || '', 'vi', { numeric: true, sensitivity: 'base' });
     });
 
     return { enrolledClasses: enrolled, matchingNewClasses: newMatching };

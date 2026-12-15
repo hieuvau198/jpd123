@@ -36,6 +36,11 @@ export const clearClassCache = () => {
 
 registerCacheClearer(clearClassCache, { scope: 'content' });
 
+const sortClassesByName = (list = []) =>
+  [...list].sort((a, b) =>
+    (a?.name || '').localeCompare(b?.name || '', 'vi', { numeric: true, sensitivity: 'base' })
+  );
+
 export const getAllClasses = async (forceRefresh = false) => {
   const ttl = getEffectiveContentTtl(CONTENT_CACHE_TTL_MS);
   if (!forceRefresh && classesCache && isCacheFresh(classesCacheAt, ttl)) {
@@ -49,16 +54,16 @@ export const getAllClasses = async (forceRefresh = false) => {
       }
       const persisted = await readPersistentCache(IDB_KEY, CONTENT_CACHE_TTL_MS);
       if (persisted && Array.isArray(persisted.data)) {
-        classesCache = persisted.data;
+        const sortedPersisted = sortClassesByName(persisted.data);
+        classesCache = sortedPersisted;
         classesCacheAt = persisted.cachedAt;
-        return persisted.data;
+        return sortedPersisted;
       }
     }
 
     try {
       const snapshot = await getDocs(collection(db, CLASSES_COLLECTION));
-      const items = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-      items.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'vi', { sensitivity: 'base' }));
+      const items = sortClassesByName(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
       classesCache = items;
       classesCacheAt = Date.now();
       writePersistentCache(IDB_KEY, items);

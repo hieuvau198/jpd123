@@ -9,7 +9,6 @@ import {
   Select,
   DatePicker,
   Input,
-  Tooltip,
   Empty,
   Space,
   message,
@@ -22,9 +21,6 @@ import {
   RotateCcw,
   Search,
   FolderPlus,
-  Calendar,
-  UserPlus,
-  UserMinus,
 } from 'lucide-react';
 import dayjs from 'dayjs';
 import {
@@ -53,6 +49,8 @@ import {
 import {
   COURSE_STATUS_CONFIG,
   COURSE_STATUS_OPTIONS,
+  compareNaturalVi,
+  computeClassTuitionStats,
   computeCourseAnalytics,
   sortClassesChronologically,
   suggestNextClassDefaults,
@@ -240,18 +238,20 @@ const ClassManager = () => {
 
   const filteredCourses = useMemo(() => {
     const q = courseSearchText.trim().toLowerCase();
-    return enrichedCourses.filter((course) => {
-      if (q) {
-        const nameMatch = (course.name || '').toLowerCase().includes(q);
-        const descMatch = (course.description || '').toLowerCase().includes(q);
-        if (!nameMatch && !descMatch) return false;
-      }
-      if (courseFilterTeacherId && course.teacherId !== courseFilterTeacherId) return false;
-      if (courseFilterSubjectId && course.subjectId !== courseFilterSubjectId) return false;
-      if (courseFilterGrade && (course.grade || 'Tự do') !== courseFilterGrade) return false;
-      if (courseFilterStatus && (course.status || 'teaching') !== courseFilterStatus) return false;
-      return true;
-    });
+    return enrichedCourses
+      .filter((course) => {
+        if (q) {
+          const nameMatch = (course.name || '').toLowerCase().includes(q);
+          const descMatch = (course.description || '').toLowerCase().includes(q);
+          if (!nameMatch && !descMatch) return false;
+        }
+        if (courseFilterTeacherId && course.teacherId !== courseFilterTeacherId) return false;
+        if (courseFilterSubjectId && course.subjectId !== courseFilterSubjectId) return false;
+        if (courseFilterGrade && (course.grade || 'Tự do') !== courseFilterGrade) return false;
+        if (courseFilterStatus && (course.status || 'teaching') !== courseFilterStatus) return false;
+        return true;
+      })
+      .sort((a, b) => compareNaturalVi(a.name, b.name));
   }, [
     enrichedCourses,
     courseSearchText,
@@ -263,29 +263,31 @@ const ClassManager = () => {
 
   const filteredClasses = useMemo(
     () =>
-      classes.filter((cls) => {
-        if (filterMonth) {
-          if (!cls.startDate) return false;
-          const start = dayjs(cls.startDate);
-          if (
-            !start.isValid() ||
-            start.year() !== filterMonth.year() ||
-            start.month() !== filterMonth.month()
-          ) {
+      classes
+        .filter((cls) => {
+          if (filterMonth) {
+            if (!cls.startDate) return false;
+            const start = dayjs(cls.startDate);
+            if (
+              !start.isValid() ||
+              start.year() !== filterMonth.year() ||
+              start.month() !== filterMonth.month()
+            ) {
+              return false;
+            }
+          }
+          if (filterCourseId === UNASSIGNED_COURSE_FILTER) {
+            if (cls.courseId && coursesMap[cls.courseId]) return false;
+          } else if (filterCourseId && cls.courseId !== filterCourseId) {
             return false;
           }
-        }
-        if (filterCourseId === UNASSIGNED_COURSE_FILTER) {
-          if (cls.courseId && coursesMap[cls.courseId]) return false;
-        } else if (filterCourseId && cls.courseId !== filterCourseId) {
-          return false;
-        }
-        if (filterTeacherId && cls.teacherId !== filterTeacherId) return false;
-        if (filterSubjectId && cls.subjectId !== filterSubjectId) return false;
-        if (filterGrade && (cls.grade || 'Tự do') !== filterGrade) return false;
-        if (filterStatus && (cls.status || 'upcoming') !== filterStatus) return false;
-        return true;
-      }),
+          if (filterTeacherId && cls.teacherId !== filterTeacherId) return false;
+          if (filterSubjectId && cls.subjectId !== filterSubjectId) return false;
+          if (filterGrade && (cls.grade || 'Tự do') !== filterGrade) return false;
+          if (filterStatus && (cls.status || 'upcoming') !== filterStatus) return false;
+          return true;
+        })
+        .sort((a, b) => compareNaturalVi(a.name, b.name)),
     [
       classes,
       coursesMap,
@@ -653,118 +655,54 @@ const ClassManager = () => {
       title: 'Khóa học',
       dataIndex: 'name',
       key: 'name',
-      render: (name, record) => (
-        <div>
+      render: (name, record) => {
+        const isNonDefaultStatus = record.status && record.status !== 'teaching';
+        const st = COURSE_STATUS_CONFIG[record.status];
+        return (
           <div className="flex items-center gap-1.5 flex-wrap">
             <Text strong>{name}</Text>
-            <Tag color="geekblue" style={{ margin: 0, fontSize: 11 }}>
-              {record.grade || 'Tự do'}
-            </Tag>
-          </div>
-          {record.description && (
-            <div style={{ fontSize: 12, color: '#8c8c8c', marginTop: 2 }}>
-              {record.description}
-            </div>
-          )}
-        </div>
-      ),
-    },
-    {
-      title: 'Trạng thái',
-      dataIndex: 'status',
-      key: 'status',
-      width: 130,
-      render: (status) => {
-        const st = COURSE_STATUS_CONFIG[status] || COURSE_STATUS_CONFIG.teaching;
-        return <Tag color={st.color}>{st.label}</Tag>;
-      },
-    },
-    {
-      title: 'Môn & Giáo viên',
-      key: 'subjectTeacher',
-      render: (_, record) => {
-        const sub = subjectsMap[record.subjectId];
-        const t = teachersMap[record.teacherId];
-        return (
-          <div className="flex flex-wrap gap-1">
-            <Tag color={sub ? 'cyan' : 'default'} style={{ margin: 0 }}>
-              {sub?.name || 'Chưa rõ môn'}
-            </Tag>
-            <Tag color={t ? 'purple' : 'default'} style={{ margin: 0 }}>
-              {t?.name || t?.username || 'Chưa rõ GV'}
-            </Tag>
-          </div>
-        );
-      },
-    },
-    {
-      title: 'Thời gian & Số lớp',
-      key: 'duration',
-      render: (_, record) => {
-        const { duration, totals } = record.analytics;
-        return (
-          <div>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <Tag color="orange" style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                <Calendar size={11} /> {totals.totalClasses} lớp
+            {isNonDefaultStatus && st && (
+              <Tag color={st.color} style={{ margin: 0, fontSize: 11 }}>
+                {st.label}
               </Tag>
-              <Text strong style={{ fontSize: 12 }}>
-                {duration.durationText}
-              </Text>
-            </div>
-            <div style={{ fontSize: 11, color: '#8c8c8c', marginTop: 2 }}>
-              {duration.rangeText}
-            </div>
+            )}
           </div>
         );
       },
     },
     {
-      title: 'Học phí chung',
-      dataIndex: 'defaultTuition',
-      key: 'defaultTuition',
-      align: 'right',
-      width: 130,
-      render: (val) => <Text strong>{formatCurrency(val)}</Text>,
+      title: 'Giáo viên',
+      dataIndex: 'teacherId',
+      key: 'teacherId',
+      width: 170,
+      render: (teacherId) => {
+        const t = teachersMap[teacherId];
+        return t ? (
+          <Text>{t.name || t.username}</Text>
+        ) : (
+          <Text type="secondary">Chưa rõ GV</Text>
+        );
+      },
     },
     {
       title: 'Học sinh',
       key: 'students',
+      width: 110,
+      align: 'center',
       render: (_, record) => {
         const { totals } = record.analytics;
         return (
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center gap-1 flex-wrap">
-              <Tag color="blue" style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                <Users size={11} /> {totals.activeCourseStudentCount} đang học
-              </Tag>
-              {totals.newInLatestCount > 0 && (
-                <Tooltip title="Học sinh mới ở đợt gần nhất">
-                  <Tag color="success" style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: 2 }}>
-                    <UserPlus size={10} /> +{totals.newInLatestCount}
-                  </Tag>
-                </Tooltip>
-              )}
-              {totals.leftInLatestCount > 0 && (
-                <Tooltip title="Học sinh đã nghỉ ở đợt gần nhất">
-                  <Tag color="error" style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: 2 }}>
-                    <UserMinus size={10} /> -{totals.leftInLatestCount}
-                  </Tag>
-                </Tooltip>
-              )}
-            </div>
-            <Text type="secondary" style={{ fontSize: 11 }}>
-              Tổng {totals.totalUniqueStudents} HS từng tham gia
-            </Text>
-          </div>
+          <Tag color="blue" style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            <Users size={11} /> {totals.activeCourseStudentCount} HS
+          </Tag>
         );
       },
     },
     {
-      title: 'Doanh thu khóa',
+      title: 'Học phí',
       key: 'revenue',
       align: 'right',
-      width: 155,
+      width: 175,
       render: (_, record) => {
         const { totals } = record.analytics;
         return (
@@ -775,6 +713,62 @@ const ClassManager = () => {
             {totals.totalUnpaid > 0 && (
               <div style={{ fontSize: 11, color: '#d48806' }}>
                 Chưa thu: {formatCurrency(totals.totalUnpaid)}
+              </div>
+            )}
+          </div>
+        );
+      },
+    },
+  ];
+
+  const courseMobileColumns = [
+    {
+      title: 'Khóa học',
+      dataIndex: 'name',
+      key: 'name',
+      render: (name, record) => {
+        const t = teachersMap[record.teacherId];
+        const { totals } = record.analytics;
+        const isNonDefaultStatus = record.status && record.status !== 'teaching';
+        const st = COURSE_STATUS_CONFIG[record.status];
+        const subMeta = [
+          t ? t.name || t.username : null,
+          `${totals.activeCourseStudentCount} HS`,
+        ]
+          .filter(Boolean)
+          .join(' • ');
+        return (
+          <div className="min-w-0">
+            <div className="flex items-center gap-1 flex-wrap">
+              <Text strong style={{ fontSize: 13 }}>
+                {name}
+              </Text>
+              {isNonDefaultStatus && st && (
+                <Tag color={st.color} style={{ margin: 0, fontSize: 10, lineHeight: '16px' }}>
+                  {st.label}
+                </Tag>
+              )}
+            </div>
+            <div style={{ fontSize: 11, color: '#8c8c8c', marginTop: 2 }}>{subMeta}</div>
+          </div>
+        );
+      },
+    },
+    {
+      title: 'Học phí',
+      key: 'revenue',
+      align: 'right',
+      width: 122,
+      render: (_, record) => {
+        const { totals } = record.analytics;
+        return (
+          <div style={{ lineHeight: 1.35 }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: '#389e0d' }}>
+              {formatCurrency(totals.totalCollected)}
+            </div>
+            {totals.totalUnpaid > 0 && (
+              <div style={{ fontSize: 11, color: '#d48806' }}>
+                Chưa: {formatCurrency(totals.totalUnpaid)}
               </div>
             )}
           </div>
@@ -801,72 +795,113 @@ const ClassManager = () => {
       ),
     },
     {
-      title: 'Khóa học',
-      dataIndex: 'courseId',
-      key: 'courseId',
-      render: (courseId) => {
-        const c = courseId ? coursesMap[courseId] : null;
-        if (!c) {
-          return <Tag color="default">Chưa gắn</Tag>;
-        }
-        return (
-          <Tag
-            color="orange"
-            style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}
-            onClick={(e) => {
-              e.stopPropagation();
-              setSelectedClass(null);
-              setSelectedCourse(c);
-              setActiveTab('courses');
-            }}
-          >
-            <Layers size={11} /> {c.name}
-          </Tag>
-        );
-      },
-    },
-    {
-      title: 'Khối',
-      dataIndex: 'grade',
-      key: 'grade',
-      render: (grade) => <Tag color={grade ? 'geekblue' : 'default'}>{grade || 'Chưa rõ'}</Tag>,
-    },
-    {
       title: 'Trạng thái',
       dataIndex: 'status',
       key: 'status',
+      width: 115,
       render: (status) => {
         const st = CLASS_STATUS_CONFIG[status] || CLASS_STATUS_CONFIG.upcoming;
         return <Tag color={st.color}>{st.label}</Tag>;
       },
     },
     {
-      title: 'Môn học',
-      dataIndex: 'subjectId',
-      key: 'subjectId',
-      render: (subjectId) => {
-        const sub = subjectsMap[subjectId];
-        return <Tag color={sub ? 'cyan' : 'default'}>{sub?.name || 'Chưa rõ'}</Tag>;
-      },
-    },
-    {
       title: 'Giáo viên',
       dataIndex: 'teacherId',
       key: 'teacherId',
+      width: 155,
       render: (teacherId) => {
         const t = teachersMap[teacherId];
-        return <Tag color={t ? 'purple' : 'default'}>{t?.name || t?.username || 'Chưa rõ'}</Tag>;
+        return t ? (
+          <Text>{t.name || t.username}</Text>
+        ) : (
+          <Text type="secondary">Chưa rõ GV</Text>
+        );
       },
     },
     {
       title: 'Học sinh',
       dataIndex: 'studentIds',
       key: 'studentIds',
+      width: 95,
+      align: 'center',
       render: (studentIds = []) => (
-        <Tag color="blue" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-          <Users size={12} /> {studentIds.length} HS
+        <Tag color="blue" style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          <Users size={11} /> {studentIds.length} HS
         </Tag>
       ),
+    },
+    {
+      title: 'Học phí',
+      key: 'tuition',
+      align: 'right',
+      width: 165,
+      render: (_, record) => {
+        const stats = computeClassTuitionStats(record);
+        return (
+          <div>
+            <Text strong style={{ color: '#389e0d' }}>
+              {formatCurrency(stats.collectedAmount)}
+            </Text>
+            {stats.unpaidAmount > 0 && (
+              <div style={{ fontSize: 11, color: '#d48806' }}>
+                Chưa thu: {formatCurrency(stats.unpaidAmount)}
+              </div>
+            )}
+          </div>
+        );
+      },
+    },
+  ];
+
+  const classMobileColumns = [
+    {
+      title: 'Lớp học',
+      dataIndex: 'name',
+      key: 'name',
+      render: (name, record) => {
+        const t = teachersMap[record.teacherId];
+        const count = Array.isArray(record.studentIds) ? record.studentIds.length : 0;
+        const subMeta = [t ? t.name || t.username : null, `${count} HS`]
+          .filter(Boolean)
+          .join(' • ');
+        return (
+          <div className="min-w-0">
+            <Text strong style={{ fontSize: 13 }}>
+              {name}
+            </Text>
+            <div style={{ fontSize: 11, color: '#8c8c8c', marginTop: 2 }}>{subMeta}</div>
+          </div>
+        );
+      },
+    },
+    {
+      title: 'Học phí',
+      key: 'tuition',
+      align: 'right',
+      width: 122,
+      render: (_, record) => {
+        const stats = computeClassTuitionStats(record);
+        if (stats.totalStudents === 0 && stats.collectedAmount === 0 && stats.unpaidAmount === 0) {
+          const st = CLASS_STATUS_CONFIG[record.status] || CLASS_STATUS_CONFIG.upcoming;
+          return (
+            <Tag color={st.color} style={{ margin: 0, fontSize: 11 }}>
+              {st.label}
+            </Tag>
+          );
+        }
+        return (
+          <div style={{ lineHeight: 1.35 }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: '#389e0d' }}>
+              {formatCurrency(stats.collectedAmount)}
+            </div>
+            {stats.unpaidAmount > 0 && (
+              <div style={{ fontSize: 11, color: '#d48806' }}>
+                Chưa: {formatCurrency(stats.unpaidAmount)}
+              </div>
+            )}
+          </div>
+        );
+      },
     },
   ];
 
@@ -1064,6 +1099,7 @@ const ClassManager = () => {
                 <AdminResponsiveTable
                   dataSource={filteredCourses}
                   columns={courseColumns}
+                  mobileColumns={courseMobileColumns}
                   rowKey="id"
                   loading={loading}
                   pagination={{ pageSize: 10, size: 'small' }}
@@ -1170,6 +1206,7 @@ const ClassManager = () => {
               <AdminResponsiveTable
                 dataSource={filteredClasses}
                 columns={classColumns}
+                mobileColumns={classMobileColumns}
                 rowKey="id"
                 loading={loading}
                 pagination={{ pageSize: 10, size: 'small' }}

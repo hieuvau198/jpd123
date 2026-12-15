@@ -29,6 +29,9 @@ export const TUITION_STATUS_SHORT_CONFIG = {
   dropped: { label: 'Ngưng học', color: 'default' },
 };
 
+export const compareNaturalVi = (a = '', b = '') =>
+  String(a || '').localeCompare(String(b || ''), 'vi', { numeric: true, sensitivity: 'base' });
+
 export const sortClassesChronologically = (classes = []) => {
   return [...(classes || [])].sort((a, b) => {
     const startA = a?.startDate ? dayjs(a.startDate).valueOf() : Number.POSITIVE_INFINITY;
@@ -43,7 +46,7 @@ export const sortClassesChronologically = (classes = []) => {
     const tsB = getTimestampMs(b);
     if (tsA !== tsB) return tsA - tsB;
 
-    return (a?.name || '').localeCompare(b?.name || '', 'vi', { sensitivity: 'base' });
+    return compareNaturalVi(a?.name, b?.name);
   });
 };
 
