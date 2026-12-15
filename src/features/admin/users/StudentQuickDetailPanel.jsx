@@ -41,6 +41,7 @@ import {
   School,
   MapPin,
   KeyRound,
+  Map as MapIcon,
 } from 'lucide-react';
 import dayjs from 'dayjs';
 import gradesData from '@/shared/data/grades.json';
@@ -119,6 +120,7 @@ const StudentQuickDetailPanel = ({
   studentsMap = {},
   defaultSlots = [],
   paymentMethods = [],
+  roadmaps = [],
   onClose,
   onOpenEditModal,
   onOpenHistoryModal,
@@ -148,6 +150,10 @@ const StudentQuickDetailPanel = ({
   const [enrollCourseId, setEnrollCourseId] = useState(undefined);
   const [enrollingClassId, setEnrollingClassId] = useState(null);
   const [creatingMonthKey, setCreatingMonthKey] = useState(null);
+
+  // Individual roadmap assignment state
+  const [directRoadmapIds, setDirectRoadmapIds] = useState([]);
+  const [savingRoadmaps, setSavingRoadmaps] = useState(false);
 
   // Quick inline info edit
   const [quickInfoForm] = Form.useForm();
@@ -234,7 +240,29 @@ const StudentQuickDetailPanel = ({
       address: user.address === 'Chưa rõ' ? '' : (user.address || ''),
       password: user.password || '',
     });
+    setDirectRoadmapIds(Array.isArray(user.roadmapIds) ? user.roadmapIds : []);
   }, [user, quickInfoForm]);
+
+  const roadmapsMap = useMemo(
+    () => Object.fromEntries((roadmaps || []).map((rm) => [rm.id, rm])),
+    [roadmaps]
+  );
+
+  const handleSaveDirectRoadmaps = async () => {
+    if (!user?.id) return;
+    setSavingRoadmaps(true);
+    try {
+      await updateUser(user.id, {
+        roadmapIds: [...new Set((directRoadmapIds || []).filter(Boolean))],
+      });
+      message.success('Đã cập nhật lộ trình học cá nhân cho học sinh');
+      if (onRefresh) await onRefresh();
+    } catch {
+      message.error('Không thể lưu lộ trình học cá nhân');
+    } finally {
+      setSavingRoadmaps(false);
+    }
+  };
 
   // Enrolled classes for this student (with tuition record resolved)
   const enrolledClasses = useMemo(() => {
@@ -1732,6 +1760,99 @@ const StudentQuickDetailPanel = ({
                 )}
               </div>
             ),
+          },
+          {
+            key: 'roadmaps',
+            label: (
+              <span className="inline-flex items-center gap-1">
+                <MapIcon size={13} /> Lộ trình ({directRoadmapIds.length})
+              </span>
+            ),
+            children: (() => {
+              const inheritedMap = {};
+              enrolledClasses.forEach(({ course }) => {
+                if (!course) return;
+                (course.roadmapIds || []).forEach((rid) => {
+                  if (!rid) return;
+                  if (!inheritedMap[rid]) inheritedMap[rid] = [];
+                  if (!inheritedMap[rid].includes(course.name)) {
+                    inheritedMap[rid].push(course.name);
+                  }
+                });
+              });
+              const inheritedEntries = Object.entries(inheritedMap);
+
+              return (
+                <div className="flex flex-col gap-3">
+                  <div className="p-2.5 rounded-lg bg-[#fafafa] border border-[#f0f0f0]">
+                    <Text strong style={{ fontSize: 12, display: 'block', marginBottom: 6 }}>
+                      Lộ trình gán riêng cho học sinh này
+                    </Text>
+                    <Select
+                      mode="multiple"
+                      allowClear
+                      showSearch
+                      size="small"
+                      style={{ width: '100%' }}
+                      placeholder="Chọn lộ trình học cá nhân..."
+                      optionFilterProp="label"
+                      value={directRoadmapIds}
+                      onChange={setDirectRoadmapIds}
+                      options={(roadmaps || []).map((rm) => ({
+                        value: rm.id,
+                        label: `${rm.code ? `[${rm.code}] ` : ''}${rm.title}`,
+                      }))}
+                    />
+                    <div className="flex justify-end mt-2">
+                      <Button
+                        type="primary"
+                        size="small"
+                        icon={<Save size={13} />}
+                        loading={savingRoadmaps}
+                        onClick={handleSaveDirectRoadmaps}
+                      >
+                        Lưu lộ trình cá nhân
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <Text strong style={{ fontSize: 12, display: 'block', marginBottom: 6 }}>
+                      Lộ trình kế thừa từ khóa học đang tham gia ({inheritedEntries.length})
+                    </Text>
+                    {inheritedEntries.length === 0 ? (
+                      <Text type="secondary" style={{ fontSize: 12 }}>
+                        Chưa có lộ trình nào được kế thừa từ các khóa học của học sinh này.
+                      </Text>
+                    ) : (
+                      <div className="flex flex-col gap-1.5">
+                        {inheritedEntries.map(([rid, cNames]) => {
+                          const rm = roadmapsMap[rid];
+                          return (
+                            <div
+                              key={rid}
+                              className="px-2.5 py-2 rounded-lg bg-indigo-50/70 border border-indigo-100 flex flex-wrap items-center justify-between gap-1.5"
+                            >
+                              <div className="text-xs font-semibold text-indigo-900">
+                                {rm?.code ? `[${rm.code}] ` : ''}
+                                {rm?.title || rid}
+                              </div>
+                              <div className="flex flex-wrap gap-1">
+                                {cNames.map((cn) => (
+                                  <Tag key={cn} color="purple" style={{ margin: 0, fontSize: 11 }}>
+                                    Khóa: {cn}
+                                  </Tag>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })(),
           },
           {
             key: 'info',

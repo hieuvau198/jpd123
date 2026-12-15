@@ -11,6 +11,7 @@ const ClassManager = lazyWithRetry(() => import('@/features/admin/classes/ClassM
 const RevenueManager = lazyWithRetry(() => import('@/features/admin/revenue/RevenueManager'));
 const GroupManager = lazyWithRetry(() => import('@/features/admin/groups/GroupManager'));
 const UserHistoryPage = lazyWithRetry(() => import('@/features/admin/user-history/UserHistoryPage'));
+const RoadmapManager = lazyWithRetry(() => import('@/features/admin/roadmaps/RoadmapManager'));
 
 export const adminRoutes = (
   <>
@@ -20,6 +21,7 @@ export const adminRoutes = (
     <Route path="/admin/schedule" element={<ProtectedRoute><ScheduleManager /></ProtectedRoute>} />
     <Route path="/admin/courses" element={<ProtectedRoute><ClassManager /></ProtectedRoute>} />
     <Route path="/admin/classes" element={<ProtectedRoute><ClassManager /></ProtectedRoute>} />
+    <Route path="/admin/roadmaps" element={<ProtectedRoute><RoadmapManager /></ProtectedRoute>} />
     <Route path="/admin/revenue" element={<ProtectedRoute><RevenueManager /></ProtectedRoute>} />
     <Route path="/admin/groups" element={<ProtectedRoute><GroupManager /></ProtectedRoute>} />
     <Route path="/admin/user-history" element={<ProtectedRoute><UserHistoryPage /></ProtectedRoute>} />

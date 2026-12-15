@@ -55,6 +55,7 @@ const CourseDetailView = ({
   subjects = [],
   teachers = [],
   students = [],
+  roadmaps = [],
   receivers = [],
   subjectsMap = {},
   teachersMap = {},
@@ -95,6 +96,7 @@ const CourseDetailView = ({
         defaultTuition: Number(course.defaultTuition) || 0,
         subjectId: course.subjectId || undefined,
         teacherId: course.teacherId || undefined,
+        roadmapIds: Array.isArray(course.roadmapIds) ? course.roadmapIds : [],
         isPublicSchedule: course.isPublicSchedule !== false,
         dateRange:
           course.startDate && course.endDate
@@ -742,6 +744,24 @@ const CourseDetailView = ({
               extra="Áp dụng làm mặc định khi tạo lớp học mới trong khóa này"
             >
               <Switch checkedChildren="Công khai" unCheckedChildren="Riêng tư" />
+            </Form.Item>
+
+            <Form.Item
+              name="roadmapIds"
+              label="Lộ trình học áp dụng cho khóa học"
+              extra="Tất cả học sinh trong các lớp thuộc khóa học này sẽ tự động nhận các lộ trình được chọn."
+            >
+              <Select
+                mode="multiple"
+                allowClear
+                showSearch
+                placeholder="Chọn lộ trình học cho khóa này..."
+                optionFilterProp="label"
+                options={roadmaps.map((rm) => ({
+                  value: rm.id,
+                  label: `${rm.code ? `[${rm.code}] ` : ''}${rm.title}`,
+                }))}
+              />
             </Form.Item>
 
             <Form.Item name="description" label="Mô tả khóa học">

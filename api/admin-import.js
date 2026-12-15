@@ -24,6 +24,7 @@ const ALLOWED_COLLECTIONS = new Set([
   'courses',
   'classes',
   'subjects',
+  'roadmaps',
 ]);
 
 const MAX_ITEMS_PER_REQUEST = 200;

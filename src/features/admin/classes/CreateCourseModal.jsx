@@ -22,6 +22,7 @@ const CreateCourseModal = ({
   form,
   subjects = [],
   teachers = [],
+  roadmaps = [],
   unassignedClasses = [],
   loading = false,
   onOk,
@@ -200,6 +201,24 @@ const CreateCourseModal = ({
           extra="Áp dụng làm giá trị mặc định khi tạo lớp học mới trong khóa này"
         >
           <Switch checkedChildren="Công khai" unCheckedChildren="Riêng tư" />
+        </Form.Item>
+
+        <Form.Item
+          name="roadmapIds"
+          label="Lộ trình học áp dụng (không bắt buộc)"
+          extra="Học sinh trong các lớp thuộc khóa học này sẽ tự động thấy lộ trình được gán."
+        >
+          <Select
+            mode="multiple"
+            allowClear
+            showSearch
+            placeholder="Chọn lộ trình học cho khóa này..."
+            optionFilterProp="label"
+            options={roadmaps.map((rm) => ({
+              value: rm.id,
+              label: `${rm.code ? `[${rm.code}] ` : ''}${rm.title}`,
+            }))}
+          />
         </Form.Item>
 
         <Form.Item name="description" label="Mô tả khóa học (không bắt buộc)">

@@ -89,18 +89,43 @@ export const saveCourse = async (data) => {
       updatedAt: serverTimestamp(),
     };
 
+    if (data.roadmapIds !== undefined) {
+      payload.roadmapIds = Array.isArray(data.roadmapIds)
+        ? [...new Set(data.roadmapIds.filter(Boolean))]
+        : [];
+    }
+
     if (data.id) {
       await updateDoc(doc(db, COURSES_COLLECTION, data.id), payload);
       clearCourseCache();
       return { success: true, id: data.id };
     }
 
+    if (payload.roadmapIds === undefined) {
+      payload.roadmapIds = [];
+    }
     payload.createdAt = serverTimestamp();
     const docRef = await addDoc(collection(db, COURSES_COLLECTION), payload);
     clearCourseCache();
     return { success: true, id: docRef.id };
   } catch (error) {
     console.error('Lỗi khi lưu khóa học:', error);
+    throw error;
+  }
+};
+
+export const updateCourseRoadmaps = async (courseId, roadmapIds = []) => {
+  if (!courseId) return { success: false };
+  try {
+    const uniqueIds = [...new Set((roadmapIds || []).filter(Boolean))];
+    await updateDoc(doc(db, COURSES_COLLECTION, courseId), {
+      roadmapIds: uniqueIds,
+      updatedAt: serverTimestamp(),
+    });
+    clearCourseCache();
+    return { success: true, id: courseId, roadmapIds: uniqueIds };
+  } catch (error) {
+    console.error('Lỗi khi cập nhật lộ trình cho khóa học:', error);
     throw error;
   }
 };

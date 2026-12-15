@@ -37,6 +37,7 @@ import { getAllCourses } from '@/shared/services/courseService';
 import { getAllClasses } from '@/shared/services/classService';
 import { getAllDefaultSlots } from '@/shared/services/slotService';
 import { getAllPaymentMethods } from '@/shared/services/paymentMethodService';
+import { getRoadmapCatalog } from '@/features/roadmaps/services/roadmapService';
 import { formatCurrency } from '@/shared/utils/currencyUtils';
 import gradesData from '@/shared/data/grades.json';
 import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
@@ -88,6 +89,7 @@ const UserManager = () => {
   const [classes, setClasses] = useState([]);
   const [defaultSlots, setDefaultSlots] = useState([]);
   const [paymentMethods, setPaymentMethods] = useState([]);
+  const [roadmaps, setRoadmaps] = useState([]);
   const [loading, setLoading] = useState(false);
 
   // Filters
@@ -125,6 +127,7 @@ const UserManager = () => {
         classesList,
         dSlotsList,
         methodsList,
+        roadmapsList,
       ] = await Promise.all([
         getAllUsers(),
         getAllGroups(),
@@ -134,6 +137,7 @@ const UserManager = () => {
         getAllClasses(),
         getAllDefaultSlots(),
         getAllPaymentMethods(),
+        getRoadmapCatalog().catch(() => []),
       ]);
 
       const enrichedUsers = usersList.map((user) => {
@@ -164,6 +168,7 @@ const UserManager = () => {
       setClasses(classesList);
       setDefaultSlots(dSlotsList);
       setPaymentMethods(methodsList);
+      setRoadmaps(roadmapsList || []);
     } catch {
       message.error('Không thể tải dữ liệu quản lý người dùng');
     } finally {
@@ -825,6 +830,7 @@ const UserManager = () => {
               studentsMap={studentsMap}
               defaultSlots={defaultSlots}
               paymentMethods={paymentMethods}
+              roadmaps={roadmaps}
               onClose={() => setSelectedUserId(null)}
               onOpenEditModal={handleOpenUserModal}
               onOpenHistoryModal={(u) => {

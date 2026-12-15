@@ -39,6 +39,7 @@ import { getAllUsers, createUser } from '@/shared/services/userService';
 import { getAllDefaultSlots, getAllSlots } from '@/shared/services/slotService';
 import { getAllPaymentMethods } from '@/shared/services/paymentMethodService';
 import { getAllSlotRequests } from '@/shared/services/slotRequestService';
+import { getRoadmapCatalog } from '@/features/roadmaps/services/roadmapService';
 import { formatCurrency } from '@/shared/utils/currencyUtils';
 import {
   CLASS_STATUS_CONFIG,
@@ -80,6 +81,7 @@ const ClassManager = () => {
   const [allSlots, setAllSlots] = useState([]);
   const [paymentMethods, setPaymentMethods] = useState([]);
   const [slotRequests, setSlotRequests] = useState([]);
+  const [roadmaps, setRoadmaps] = useState([]);
   const [loading, setLoading] = useState(false);
 
   // Course list filters
@@ -133,6 +135,7 @@ const ClassManager = () => {
         sList,
         methodsList,
         requestsList,
+        roadmapsList,
       ] = await Promise.all([
         getAllCourses(),
         getAllClasses(),
@@ -142,6 +145,7 @@ const ClassManager = () => {
         getAllSlots(true),
         getAllPaymentMethods(),
         getAllSlotRequests(),
+        getRoadmapCatalog().catch(() => []),
       ]);
 
       setCourses(coursesList);
@@ -152,6 +156,7 @@ const ClassManager = () => {
       setAllSlots(sList);
       setPaymentMethods(methodsList);
       setSlotRequests(requestsList);
+      setRoadmaps(roadmapsList || []);
 
       setSelectedCourse((prev) =>
         prev ? coursesList.find((c) => c.id === prev.id) || null : null
@@ -347,6 +352,7 @@ const ClassManager = () => {
         startDate: values.dateRange?.[0] ? values.dateRange[0].format('YYYY-MM-DD') : '',
         endDate: values.dateRange?.[1] ? values.dateRange[1].format('YYYY-MM-DD') : '',
         isPublicSchedule: values.isPublicSchedule !== false,
+        roadmapIds: Array.isArray(values.roadmapIds) ? values.roadmapIds : [],
       };
       const res = await saveCourse(payload);
       const initialIds = Array.isArray(values.initialClassIds) ? values.initialClassIds : [];
@@ -386,6 +392,7 @@ const ClassManager = () => {
         startDate: values.dateRange?.[0] ? values.dateRange[0].format('YYYY-MM-DD') : '',
         endDate: values.dateRange?.[1] ? values.dateRange[1].format('YYYY-MM-DD') : '',
         isPublicSchedule: values.isPublicSchedule !== false,
+        roadmapIds: Array.isArray(values.roadmapIds) ? values.roadmapIds : [],
       });
       message.success('Đã lưu thông tin khóa học');
       await fetchData();
@@ -958,6 +965,7 @@ const ClassManager = () => {
               subjects={subjects}
               teachers={teachers}
               students={students}
+              roadmaps={roadmaps}
               receivers={receivers}
               subjectsMap={subjectsMap}
               teachersMap={teachersMap}
@@ -1274,6 +1282,7 @@ const ClassManager = () => {
         form={createCourseForm}
         subjects={subjects}
         teachers={teachers}
+        roadmaps={roadmaps}
         unassignedClasses={unassignedClasses}
         loading={loading}
         onOk={handleCreateCourse}

@@ -27,9 +27,15 @@ const DocumentList = lazyWithRetry(() => import('@/features/practice/documents/p
 const DocumentDetail = lazyWithRetry(() => import('@/features/practice/documents/pages/DocumentDetail'));
 const OtherQuizList = lazyWithRetry(() => import('@/features/practice/other-quizzes/pages/OtherQuizList'));
 const OtherQuizDetail = lazyWithRetry(() => import('@/features/practice/other-quizzes/pages/OtherQuizDetail'));
+const RoadmapList = lazyWithRetry(() => import('@/features/roadmaps/pages/RoadmapList'));
+const RoadmapDetail = lazyWithRetry(() => import('@/features/roadmaps/pages/RoadmapDetail'));
 
 export const practiceRoutes = (
   <>
+    {/* Roadmaps */}
+    <Route path="/roadmaps" element={<ProtectedRoute><RoadmapList /></ProtectedRoute>} />
+    <Route path="/roadmap/:id" element={<ProtectedRoute><RoadmapDetail /></ProtectedRoute>} />
+
     {/* Flashcards */}
     <Route path="/flashcards" element={<ProtectedRoute><WordList /></ProtectedRoute>} />
     <Route path="/flashcard/:id" element={<ProtectedRoute><WordDetail /></ProtectedRoute>} />

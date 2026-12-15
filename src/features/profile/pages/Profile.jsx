@@ -2,12 +2,20 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, Typography } from 'antd';
-import { Calendar, History, Target } from 'lucide-react';
+import { Calendar, History, Target, Map } from 'lucide-react';
 import ProfileInfo from '@/features/profile/components/ProfileInfo';
 
 const { Title } = Typography;
 
 const PROFILE_ACTIONS = [
+  {
+    key: 'roadmaps',
+    title: 'Lộ trình học',
+    path: '/roadmaps',
+    icon: Map,
+    accentColor: '#4f46e5',
+    bgTint: '#eef2ff',
+  },
   {
     key: 'schedule',
     title: 'Lịch học',

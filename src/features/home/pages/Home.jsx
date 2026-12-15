@@ -14,6 +14,7 @@ import {
   FileText,
   BookMarked,
   ClipboardCheck,
+  Map,
 } from 'lucide-react';
 import HallOfFame from '@/features/home/components/HallOfFame';
 import RecentPracticeRecords from '@/features/home/components/RecentPracticeRecords';
@@ -61,6 +62,26 @@ const Home = () => {
         {/* CỘT PHẢI (desktop) / TRÊN (mobile): Danh sách tính năng */}
         <Col xs={{ span: 24, order: 1 }} lg={{ span: 16, order: 2 }}>
           <Row gutter={[20, 20]}>
+            <Col xs={24} sm={12} md={8}>
+              <Link to="/roadmaps" style={{ textDecoration: 'none' }}>
+                <Card
+                  hoverable
+                  style={{
+                    textAlign: 'center',
+                    height: '100%',
+                    borderRadius: 16,
+                    border: '2px solid #4f46e5',
+                    boxShadow: '0 4px 14px rgba(79,70,229,0.18)',
+                  }}
+                >
+                  <Map size={48} color="#4f46e5" style={{ marginBottom: 16 }} />
+                  <Title level={3} style={{ color: '#4f46e5', margin: 0 }}>
+                    Lộ trình
+                  </Title>
+                </Card>
+              </Link>
+            </Col>
+
             <Col xs={24} sm={12} md={8}>
               <Link to="/flashcards" style={{ textDecoration: 'none' }}>
                 <Card

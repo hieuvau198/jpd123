@@ -2,7 +2,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Typography, Card } from 'antd';
-import { Database, Users, Calendar, Layers, TrendingUp } from 'lucide-react';
+import { Database, Users, Calendar, Layers, TrendingUp, Map } from 'lucide-react';
 
 const { Title } = Typography;
 
@@ -14,6 +14,14 @@ const ADMIN_SECTIONS = [
     icon: Database,
     accentColor: '#1890ff',
     bgTint: '#e6f4ff',
+  },
+  {
+    key: 'roadmaps',
+    title: 'Lộ trình học',
+    path: '/admin/roadmaps',
+    icon: Map,
+    accentColor: '#4f46e5',
+    bgTint: '#eef2ff',
   },
   {
     key: 'users',

@@ -205,6 +205,75 @@ const CATALOG_CONFIGS = {
         type: 'document',
       }),
   },
+  roadmaps: {
+    select: [
+      'code',
+      'title',
+      'shortTitle',
+      'description',
+      'subject',
+      'grade',
+      'targetScore',
+      'estimatedDuration',
+      'tags',
+      'status',
+      'order',
+      'isPublic',
+      'nodes',
+      'createdAt',
+      'created_at',
+      'updatedAt',
+    ],
+    mapDoc: (id, data) => {
+      const countTree = (nodes = [], depth = 1) => {
+        let nodeCount = 0;
+        let taskCount = 0;
+        let maxDepth = 0;
+        if (!Array.isArray(nodes)) return { nodeCount, taskCount, maxDepth };
+        nodes.forEach((node) => {
+          if (!node || typeof node !== 'object') return;
+          nodeCount += 1;
+          if (depth > maxDepth) maxDepth = depth;
+          if (Array.isArray(node.tasks)) taskCount += node.tasks.length;
+          if (Array.isArray(node.children) && node.children.length > 0) {
+            const sub = countTree(node.children, depth + 1);
+            nodeCount += sub.nodeCount;
+            taskCount += sub.taskCount;
+            if (sub.maxDepth > maxDepth) maxDepth = sub.maxDepth;
+          }
+        });
+        return { nodeCount, taskCount, maxDepth };
+      };
+
+      const stats = countTree(data.nodes || []);
+      const entry = pickBaseMetadata(id, data, {
+        type: 'roadmap',
+        nodeCount: stats.nodeCount,
+        taskCount: stats.taskCount,
+        maxDepth: stats.maxDepth,
+        phaseCount: Array.isArray(data.nodes) ? data.nodes.length : 0,
+      });
+      if (data.code !== undefined) entry.code = data.code;
+      if (data.shortTitle !== undefined) entry.shortTitle = data.shortTitle;
+      if (data.description !== undefined) entry.description = data.description;
+      if (data.targetScore !== undefined) entry.targetScore = data.targetScore;
+      if (data.estimatedDuration !== undefined) entry.estimatedDuration = data.estimatedDuration;
+      if (data.status !== undefined) entry.status = data.status;
+      if (data.order !== undefined) entry.order = Number(data.order) || 0;
+      if (data.isPublic !== undefined) entry.isPublic = Boolean(data.isPublic);
+      return entry;
+    },
+    postProcess: (items) =>
+      items.sort((a, b) => {
+        const orderDiff = (Number(a?.order) || 0) - (Number(b?.order) || 0);
+        if (orderDiff !== 0) return orderDiff;
+        return String(a?.title || a?.id || '').localeCompare(
+          String(b?.title || b?.id || ''),
+          'vi',
+          { numeric: true, sensitivity: 'base' }
+        );
+      }),
+  },
   content_tags: {
     select: null,
     mapDoc: (id, data) => ({
