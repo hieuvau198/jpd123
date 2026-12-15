@@ -1,6 +1,10 @@
 import crypto from 'node:crypto';
 import { cert, getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
+import {
+  attachVocabSummary,
+  buildVocabSummary,
+} from '../src/shared/utils/vocabSummaryUtils.js';
 
 const ALLOWED_COLLECTIONS = new Set([
   'flashcards',
@@ -129,7 +133,7 @@ export default async function handler(req, res) {
     ? body.action.trim().toLowerCase()
     : 'import';
 
-  if (!['import', 'list', 'delete'].includes(action)) {
+  if (!['import', 'list', 'get', 'delete', 'rebuild_vocab_summary'].includes(action)) {
     return res.status(400).json({
       ok: false,
       error: `Unsupported action "${action}"`,
@@ -148,9 +152,27 @@ export default async function handler(req, res) {
     const allFields = Boolean(body?.allFields);
     const requestedFields = Array.isArray(body?.fields) && body.fields.length > 0
       ? body.fields.filter((f) => typeof f === 'string' && f.trim())
-      : ['id', 'title', 'name', 'grade', 'subject', 'groupId', 'groupTitle', 'tags', 'type', 'createdAt', 'updatedAt'];
+      : [
+          'id',
+          'title',
+          'name',
+          'grade',
+          'subject',
+          'groupId',
+          'groupTitle',
+          'tags',
+          'type',
+          'wordCount',
+          'groupCount',
+          'createdAt',
+          'updatedAt',
+        ];
 
-    const snapshot = await db.collection(collectionName).get();
+    const colRef = db.collection(collectionName);
+    const selectFields = requestedFields.filter((f) => f !== 'id');
+    const snapshot = !allFields && selectFields.length > 0
+      ? await colRef.select(...selectFields).get()
+      : await colRef.get();
     const listItems = [];
     snapshot.forEach((docSnap) => {
       const data = docSnap.data() || {};
@@ -173,6 +195,112 @@ export default async function handler(req, res) {
       collection: collectionName,
       total: listItems.length,
       items: listItems,
+    });
+  }
+
+  if (action === 'get') {
+    const ids = Array.isArray(body?.ids)
+      ? body.ids.map((id) => (typeof id === 'string' ? id.trim() : '')).filter((id) => id && !id.includes('/'))
+      : [];
+    if (ids.length === 0) {
+      return res.status(400).json({ ok: false, error: '"ids" must be a non-empty array of valid document IDs' });
+    }
+    if (ids.length > 50) {
+      return res.status(400).json({ ok: false, error: 'Maximum 50 ids per get request' });
+    }
+
+    const requestedFields = Array.isArray(body?.fields) && body.fields.length > 0
+      ? body.fields.filter((f) => typeof f === 'string' && f.trim())
+      : null;
+
+    const refs = ids.map((id) => db.collection(collectionName).doc(id));
+    const snaps = await db.getAll(...refs);
+    const items = [];
+    const missingIds = [];
+
+    snaps.forEach((snap, idx) => {
+      if (!snap.exists) {
+        missingIds.push(ids[idx]);
+        return;
+      }
+      const data = snap.data() || {};
+      if (!requestedFields) {
+        items.push({ ...data, id: snap.id });
+        return;
+      }
+      const entry = { id: snap.id };
+      for (const field of requestedFields) {
+        if (field !== 'id' && data[field] !== undefined) {
+          entry[field] = data[field];
+        }
+      }
+      items.push(entry);
+    });
+
+    return res.status(200).json({
+      ok: true,
+      action: 'get',
+      collection: collectionName,
+      total: items.length,
+      ...(missingIds.length > 0 ? { missingIds } : {}),
+      items,
+    });
+  }
+
+  if (action === 'rebuild_vocab_summary') {
+    if (collectionName !== 'flashcards') {
+      return res.status(400).json({
+        ok: false,
+        error: 'action "rebuild_vocab_summary" is only supported for collection "flashcards"',
+      });
+    }
+
+    const force = Boolean(body?.force);
+    const snapshot = await db.collection('flashcards').get();
+    const pendingUpdates = [];
+    let skipped = 0;
+
+    snapshot.forEach((docSnap) => {
+      const data = docSnap.data() || {};
+      const hasValidSummary = Boolean(
+        data.vocabSummary &&
+          typeof data.vocabSummary.wordCount === 'number' &&
+          Array.isArray(data.vocabSummary.words) &&
+          typeof data.wordCount === 'number'
+      );
+      if (hasValidSummary && !force) {
+        skipped += 1;
+        return;
+      }
+      const vocabSummary = buildVocabSummary(data);
+      pendingUpdates.push({
+        ref: docSnap.ref,
+        payload: {
+          wordCount: vocabSummary.wordCount,
+          groupCount: vocabSummary.groupCount,
+          vocabSummary,
+        },
+      });
+    });
+
+    const BATCH_LIMIT = 400;
+    for (let i = 0; i < pendingUpdates.length; i += BATCH_LIMIT) {
+      const batch = db.batch();
+      const slice = pendingUpdates.slice(i, i + BATCH_LIMIT);
+      slice.forEach(({ ref, payload }) => {
+        batch.set(ref, payload, { merge: true });
+      });
+      await batch.commit();
+    }
+
+    return res.status(200).json({
+      ok: true,
+      action: 'rebuild_vocab_summary',
+      collection: 'flashcards',
+      totalScanned: snapshot.size,
+      updated: pendingUpdates.length,
+      skipped,
+      force,
     });
   }
 
@@ -287,12 +415,19 @@ export default async function handler(req, res) {
         continue;
       }
 
-      const payload = {
+      const basePayload = {
         ...item,
         id: docId,
         updatedAt: nowIso,
         ...(existingSnap.exists ? {} : { createdAt: item.createdAt || nowIso }),
       };
+
+      const shouldAttachSummary =
+        collectionName === 'flashcards' &&
+        (!(existingSnap.exists && merge) ||
+          Array.isArray(item.words) ||
+          Array.isArray(item.questions));
+      const payload = shouldAttachSummary ? attachVocabSummary(basePayload) : basePayload;
 
       if (existingSnap.exists && merge) {
         await docRef.set(payload, { merge: true });

@@ -89,11 +89,30 @@ const CATALOG_CONFIGS = {
     },
   },
   flashcards: {
-    select: ['title', 'grade', 'subject', 'tags', 'type', 'createdAt', 'created_at', 'updatedAt'],
-    mapDoc: (id, data) =>
-      pickBaseMetadata(id, data, {
+    select: [
+      'title',
+      'description',
+      'grade',
+      'subject',
+      'tags',
+      'type',
+      'wordCount',
+      'groupCount',
+      'createdAt',
+      'created_at',
+      'updatedAt',
+    ],
+    mapDoc: (id, data) => {
+      const entry = pickBaseMetadata(id, data, {
         type: data.type || 'flashcard',
-      }),
+      });
+      if (typeof data.description === 'string' && data.description.trim()) {
+        entry.description = data.description.trim();
+      }
+      if (typeof data.wordCount === 'number') entry.wordCount = data.wordCount;
+      if (typeof data.groupCount === 'number') entry.groupCount = data.groupCount;
+      return entry;
+    },
   },
   quizzes: {
     select: ['title', 'grade', 'subject', 'tags', 'createdAt', 'created_at', 'updatedAt'],

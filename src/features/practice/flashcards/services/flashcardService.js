@@ -24,6 +24,7 @@ import {
 } from '@/shared/utils/cacheManager';
 import { itemMatchesDynamicTag } from '@/shared/services/tagService';
 import { clearCatalogCache, getCatalog } from '@/shared/services/catalogService';
+import { attachVocabSummary } from '@/shared/utils/vocabSummaryUtils';
 
 const COLLECTION_NAME = 'flashcards';
 const IDB_PREFIX = 'col:flashcards:';
@@ -358,12 +359,12 @@ export const saveFlashcardSet = async (data, { overwrite = false } = {}) => {
     }
     const existing = exists ? docSnap.data() : null;
     const now = new Date().toISOString();
-    const payload = {
+    const payload = attachVocabSummary({
       ...data,
       type: data.type || 'flashcard',
       ...(existing?.createdAt && !data.createdAt ? { createdAt: existing.createdAt } : {}),
       ...(exists ? { updatedAt: now } : {}),
-    };
+    });
     await setDoc(docRef, payload);
     
     // Data changed, invalidate the cache so fresh data is fetched next time
@@ -385,7 +386,12 @@ export const updateFlashcardSet = async (id, data) => {
     const targetId = id || data?.id;
     if (!targetId) throw new Error("Flashcard data must have an 'id' field.");
     const docRef = doc(db, COLLECTION_NAME, targetId);
-    const payload = { ...data, id: targetId, type: data.type || 'flashcard' };
+    const payload = attachVocabSummary({
+      ...data,
+      id: targetId,
+      type: data.type || 'flashcard',
+      updatedAt: new Date().toISOString(),
+    });
     await setDoc(docRef, payload);
     clearFlashcardCache();
     return { success: true, message: 'Updated successfully' };
