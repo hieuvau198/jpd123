@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Button, Drawer, Badge, Modal } from 'antd';
+import { Button, Drawer, Modal } from 'antd';
 import {
   ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Send,
   LayoutGrid,
@@ -13,6 +15,8 @@ import {
   Moon,
   Maximize2,
   Minimize2,
+  Trophy,
+  ChevronsUpDown,
 } from 'lucide-react';
 import {
   flattenExamQuestions,
@@ -20,12 +24,14 @@ import {
   gradeExam,
   renderRichText,
 } from './examUtils';
+import useIsMobile from '@/shared/hooks/useIsMobile';
 import MultipleChoiceQuestion from './questions/MultipleChoiceQuestion';
 import FillBlankQuestion from './questions/FillBlankQuestion';
 import FindErrorQuestion from './questions/FindErrorQuestion';
 import SentenceRewriteQuestion from './questions/SentenceRewriteQuestion';
 import SentenceReorderQuestion from './questions/SentenceReorderQuestion';
 import ReadingSectionView from './questions/ReadingSectionView';
+import CollapsibleQuestionItem from './questions/CollapsibleQuestionItem';
 import ExamHeaderBar from './ExamHeaderBar';
 import ExamQuestionNavigator from './ExamQuestionNavigator';
 import ExamActionModals from './ExamActionModals';
@@ -56,6 +62,7 @@ const ExamSession = ({ data, onHome }) => {
   const sections = data?.sections || [];
   const durationMinutes = Number(data?.duration_minutes) || 0;
   const totalDurationSeconds = durationMinutes > 0 ? durationMinutes * 60 : 0;
+  const isCompactLayout = useIsMobile(1280);
 
   const [isLightMode, setIsLightMode] = useState(() => {
     const saved = localStorage.getItem('exam_theme');
@@ -71,6 +78,11 @@ const ExamSession = ({ data, onHome }) => {
   const [navDrawerOpen, setNavDrawerOpen] = useState(false);
   const [reviewFilter, setReviewFilter] = useState('all');
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [activeMobileSectionIdx, setActiveMobileSectionIdx] = useState(0);
+  const [focusRequest, setFocusRequest] = useState(null);
+  // Optional compact accordion mode for non-reading sections on mobile
+  const [compactSectionMap, setCompactSectionMap] = useState({});
+  const [openCompactQuestionId, setOpenCompactQuestionId] = useState(null);
   const timeoutTriggeredRef = useRef(false);
 
   const {
@@ -113,6 +125,33 @@ const ExamSession = ({ data, onHome }) => {
       ),
     [flatQuestions, answers]
   );
+
+  const visibleSections = useMemo(() => {
+    return sections
+      .map((sec, idx) => {
+        const secItems = questionsBySection[idx] || [];
+        const filteredItems =
+          submitted && reviewFilter === 'wrong'
+            ? secItems.filter((it) => !gradeResult?.resultsById?.[it.qId]?.isCorrect)
+            : secItems;
+        return { sec, idx, secItems, filteredItems };
+      })
+      .filter((entry) => {
+        if (submitted && reviewFilter === 'wrong') {
+          return entry.filteredItems.length > 0;
+        }
+        return true;
+      });
+  }, [sections, questionsBySection, submitted, reviewFilter, gradeResult]);
+
+  // Keep activeMobileSectionIdx valid when filtering wrong answers
+  useEffect(() => {
+    if (visibleSections.length === 0) return;
+    const stillVisible = visibleSections.some((v) => v.idx === activeMobileSectionIdx);
+    if (!stillVisible) {
+      setActiveMobileSectionIdx(visibleSections[0].idx);
+    }
+  }, [visibleSections, activeMobileSectionIdx]);
 
   useEffect(() => {
     if (submitted) return;
@@ -164,13 +203,34 @@ const ExamSession = ({ data, onHome }) => {
     setShowTimeoutModal(false);
     setReviewFilter('all');
     setElapsedSeconds(0);
+    setActiveMobileSectionIdx(0);
+    setCompactSectionMap({});
+    setOpenCompactQuestionId(null);
     timeoutTriggeredRef.current = false;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSelectMobileSection = (targetIdx) => {
+    setActiveMobileSectionIdx(targetIdx);
+    setOpenCompactQuestionId(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const scrollToQuestion = (item) => {
     setNavDrawerOpen(false);
     if (!item) return;
+
+    if (isCompactLayout) {
+      setActiveMobileSectionIdx(item.sectionIndex);
+      setOpenCompactQuestionId(item.qId);
+      setFocusRequest({ qId: item.qId, number: item.number, seq: Date.now() });
+      setTimeout(() => {
+        const el = document.getElementById(`exam-q-${item.number}`);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 80);
+      return;
+    }
+
     const el = document.getElementById(`exam-q-${item.number}`);
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
@@ -180,7 +240,13 @@ const ExamSession = ({ data, onHome }) => {
   const isTimeLow = remainingSeconds !== null && remainingSeconds > 0 && remainingSeconds <= 300;
   const isTimeExpired = remainingSeconds !== null && remainingSeconds === 0;
 
-  const renderSingleQuestion = (item) => {
+  const timerDisplay = submitted
+    ? formatTimer(elapsedSeconds)
+    : remainingSeconds !== null
+    ? formatTimer(remainingSeconds)
+    : formatTimer(elapsedSeconds);
+
+  const renderSingleQuestion = (item, embedded = false) => {
     const res = gradeResult?.resultsById?.[item.qId];
     const commonProps = {
       key: item.qId,
@@ -191,6 +257,7 @@ const ExamSession = ({ data, onHome }) => {
       submitted,
       result: res,
       isLightMode,
+      embedded,
     };
 
     switch (item.type) {
@@ -207,8 +274,6 @@ const ExamSession = ({ data, onHome }) => {
         return <MultipleChoiceQuestion {...commonProps} />;
     }
   };
-
-  const visibleSections = sections.map((sec, idx) => ({ sec, idx }));
 
   const navigatorProps = {
     sections,
@@ -248,229 +313,496 @@ const ExamSession = ({ data, onHome }) => {
     onReset: handleReset,
   };
 
+  // On mobile/tablet (< xl), render only the active section to keep scrolling effortless
+  const renderedSections = isCompactLayout
+    ? visibleSections.filter((v) => v.idx === activeMobileSectionIdx)
+    : visibleSections;
+
+  const activeVisiblePos = visibleSections.findIndex((v) => v.idx === activeMobileSectionIdx);
+  const prevVisibleSection = activeVisiblePos > 0 ? visibleSections[activeVisiblePos - 1] : null;
+  const nextVisibleSection =
+    activeVisiblePos >= 0 && activeVisiblePos < visibleSections.length - 1
+      ? visibleSections[activeVisiblePos + 1]
+      : null;
+
+  const hasSectionChips = visibleSections.length > 1;
+  const mobileStickyTopClass = hasSectionChips ? 'top-[88px]' : 'top-[46px]';
+
   return (
     <div
-      className={`w-full min-h-screen pb-24 pt-14 transition-colors duration-300 ${
+      className={`w-full min-h-screen pb-16 xl:pb-24 pt-14 transition-colors duration-300 ${
         isLightMode ? 'bg-slate-100 text-slate-800' : 'bg-[#020617] text-slate-100'
       }`}
     >
+      {/* MOBILE / TABLET (< xl) STICKY TOP BAR + HORIZONTAL SECTION CHIPS */}
+      <div
+        className={`sticky top-0 z-30 xl:hidden border-b backdrop-blur-md transition-colors ${
+          isLightMode
+            ? 'bg-white/95 border-slate-200/90 shadow-xs'
+            : 'bg-[#070b24]/95 border-slate-800/90 shadow-md'
+        }`}
+      >
+        {/* Row 1: Compact Back + Timer + Progress + Sheet + Submit */}
+        <div className="h-[46px] px-2.5 sm:px-4 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <button
+              type="button"
+              onClick={handleBack}
+              aria-label="Quay lại"
+              className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+                isLightMode
+                  ? 'bg-white border-slate-200 text-slate-700 active:bg-slate-100'
+                  : 'bg-slate-900 border-slate-700 text-slate-200 active:bg-slate-800'
+              }`}
+            >
+              <ArrowLeft size={16} />
+            </button>
+
+            <div
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border font-mono text-xs font-bold shrink-0 ${
+                submitted
+                  ? isLightMode
+                    ? 'bg-slate-100 border-slate-200 text-slate-600'
+                    : 'bg-slate-900 border-slate-700 text-slate-300'
+                  : isTimeExpired
+                  ? 'bg-rose-100 border-rose-400 text-rose-700 animate-pulse'
+                  : isTimeLow
+                  ? 'bg-amber-100 border-amber-400 text-amber-800'
+                  : isLightMode
+                  ? 'bg-indigo-50 border-indigo-200 text-indigo-700'
+                  : 'bg-[#0c1236] border-cyan-500/40 text-cyan-300'
+              }`}
+            >
+              <Clock size={12} />
+              <span>{timerDisplay}</span>
+            </div>
+
+            <span
+              className={`text-xs font-bold px-1.5 truncate ${
+                isLightMode ? 'text-slate-600' : 'text-slate-300'
+              }`}
+            >
+              {answeredCount}/{totalQuestions}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setNavDrawerOpen(true)}
+              aria-label="Phiếu câu hỏi"
+              className={`h-8 px-2.5 rounded-lg border inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer transition-colors ${
+                isLightMode
+                  ? 'bg-slate-50 border-slate-200 text-slate-700 active:bg-slate-100'
+                  : 'bg-slate-900 border-slate-700 text-slate-200 active:bg-slate-800'
+              }`}
+            >
+              <LayoutGrid size={14} className="text-indigo-500" />
+              <span>Phiếu</span>
+            </button>
+
+            {!submitted ? (
+              <button
+                type="button"
+                onClick={() => setShowSubmitConfirm(true)}
+                className="h-8 px-3 rounded-lg bg-emerald-600 active:bg-emerald-700 text-white border-none text-xs font-bold inline-flex items-center gap-1 cursor-pointer shadow-xs"
+              >
+                <Send size={13} />
+                <span>Nộp</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowResultModal(true)}
+                className="h-8 px-2.5 rounded-lg bg-amber-500 active:bg-amber-600 text-white border-none text-xs font-bold inline-flex items-center gap-1 cursor-pointer shadow-xs"
+              >
+                <Trophy size={13} />
+                <span>{gradeResult?.scoreOutOf10}đ</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Row 2: Horizontal Scrollable Section Chips */}
+        {hasSectionChips && (
+          <div
+            className={`h-[42px] px-2.5 sm:px-4 flex items-center gap-1.5 overflow-x-auto border-t ${
+              isLightMode ? 'border-slate-100' : 'border-slate-800/80'
+            }`}
+            style={{ scrollbarWidth: 'none' }}
+          >
+            {visibleSections.map(({ sec, idx, secItems }) => {
+              const isActive = idx === activeMobileSectionIdx;
+              const secAnswered = secItems.reduce(
+                (acc, it) =>
+                  acc + (isQuestionAnswered(it.question, it.type, answers[it.qId]) ? 1 : 0),
+                0
+              );
+              const isDone = secItems.length > 0 && secAnswered === secItems.length;
+              const shortLabel =
+                sec.shortTitle || SECTION_TYPE_LABELS[sec.type] || `Phần ${idx + 1}`;
+
+              return (
+                <button
+                  key={sec.id || idx}
+                  type="button"
+                  onClick={() => handleSelectMobileSection(idx)}
+                  className={`shrink-0 h-7 px-2.5 rounded-full text-xs font-semibold border inline-flex items-center gap-1.5 cursor-pointer transition-all ${
+                    isActive
+                      ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                      : isDone && !submitted
+                      ? isLightMode
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                        : 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
+                      : isLightMode
+                      ? 'bg-slate-100/80 border-slate-200 text-slate-600'
+                      : 'bg-slate-900 border-slate-700 text-slate-300'
+                  }`}
+                >
+                  <span>
+                    P{idx + 1} · {shortLabel}
+                  </span>
+                  <span
+                    className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${
+                      isActive
+                        ? 'bg-white/20 text-white'
+                        : isLightMode
+                        ? 'bg-white text-slate-500'
+                        : 'bg-slate-800 text-slate-400'
+                    }`}
+                  >
+                    {secAnswered}/{secItems.length}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
       <div className="xl:flex xl:items-start">
         <ExamHeaderBar {...headerBarProps} />
 
-        <div className="flex-1 min-w-0 max-w-7xl mx-auto px-4 pt-4 xl:pt-6">
-        {submitted && gradeResult && (
-          <div
-            className={`mb-6 p-4 sm:p-5 rounded-2xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 ${
-              isLightMode
-                ? 'bg-white border-emerald-200 shadow-sm'
-                : 'bg-[#070f2b] border-emerald-500/40'
-            }`}
-          >
-            <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex flex-col items-center justify-center text-emerald-600">
-                <span className="text-xl font-black leading-none">{gradeResult.scoreOutOf10}</span>
-                <span className="text-[10px] font-bold uppercase">/ 10 đ</span>
-              </div>
-              <div>
-                <div className="font-bold text-base sm:text-lg flex items-center gap-2">
-                  <FileCheck2 size={18} className="text-emerald-500" />
-                  <span>Đã nộp bài • Đạt {gradeResult.scorePercent}%</span>
+        <div className="flex-1 min-w-0 max-w-7xl mx-auto px-0 sm:px-4 pt-2 sm:pt-4 xl:pt-6">
+          {/* Submitted Result Summary Strip */}
+          {submitted && gradeResult && (
+            <div
+              className={`mb-3 sm:mb-6 mx-2.5 sm:mx-0 p-3.5 sm:p-5 rounded-xl sm:rounded-2xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
+                isLightMode
+                  ? 'bg-white border-emerald-200 shadow-xs'
+                  : 'bg-[#070f2b] border-emerald-500/40'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex flex-col items-center justify-center text-emerald-600 shrink-0">
+                  <span className="text-lg sm:text-xl font-black leading-none">
+                    {gradeResult.scoreOutOf10}
+                  </span>
+                  <span className="text-[10px] font-bold uppercase">/ 10 đ</span>
                 </div>
-                <div className="text-xs sm:text-sm text-slate-500 flex flex-wrap gap-3 mt-1">
-                  <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold">
-                    <CheckCircle2 size={14} /> Đúng: {gradeResult.totalCorrect}
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-rose-600 font-semibold">
-                    <XCircle size={14} /> Sai: {gradeResult.totalWrong}
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <Clock size={14} /> Thời gian: {formatTimer(elapsedSeconds)}
-                  </span>
+                <div>
+                  <div className="font-bold text-sm sm:text-lg flex items-center gap-1.5">
+                    <FileCheck2 size={16} className="text-emerald-500 shrink-0" />
+                    <span>Đã nộp • {gradeResult.scorePercent}%</span>
+                  </div>
+                  <div className="text-xs sm:text-sm text-slate-500 flex flex-wrap gap-2.5 mt-0.5">
+                    <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold">
+                      <CheckCircle2 size={13} /> Đúng: {gradeResult.totalCorrect}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-rose-600 font-semibold">
+                      <XCircle size={13} /> Sai: {gradeResult.totalWrong}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Clock size={13} /> {formatTimer(elapsedSeconds)}
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setReviewFilter('all')}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-                  reviewFilter === 'all'
-                    ? 'bg-indigo-600 border-indigo-600 text-white'
-                    : isLightMode
-                    ? 'bg-slate-100 border-slate-200 text-slate-600'
-                    : 'bg-slate-900 border-slate-700 text-slate-300'
-                }`}
-              >
-                Tất cả ({gradeResult.totalQuestions})
-              </button>
-              <button
-                type="button"
-                onClick={() => setReviewFilter('wrong')}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-                  reviewFilter === 'wrong'
-                    ? 'bg-rose-600 border-rose-600 text-white'
-                    : isLightMode
-                    ? 'bg-slate-100 border-slate-200 text-slate-600'
-                    : 'bg-slate-900 border-slate-700 text-slate-300'
-                }`}
-              >
-                Chỉ câu sai ({gradeResult.totalWrong})
-              </button>
-            </div>
-          </div>
-        )}
-
-        {!submitted && data?.description && (
-          <div
-            className={`mb-6 p-4 rounded-2xl border text-sm leading-relaxed flex items-start gap-3 ${
-              isLightMode
-                ? 'bg-indigo-50/70 border-indigo-200 text-indigo-950'
-                : 'bg-[#09123b] border-cyan-900/60 text-slate-200'
-            }`}
-          >
-            <BookOpen size={18} className="text-indigo-500 shrink-0 mt-0.5" />
-            <div>{renderRichText(data.description)}</div>
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-          <div className="xl:col-span-9 flex flex-col gap-8">
-            {visibleSections.map(({ sec, idx }) => {
-              const secItems = questionsBySection[idx] || [];
-              const filteredItems =
-                submitted && reviewFilter === 'wrong'
-                  ? secItems.filter((it) => !gradeResult?.resultsById?.[it.qId]?.isCorrect)
-                  : secItems;
-
-              if (submitted && reviewFilter === 'wrong' && filteredItems.length === 0) {
-                return null;
-              }
-
-              const isReadingSection =
-                sec.type === 'reading_cloze' || sec.type === 'reading_comprehension';
-
-              return (
-                <section
-                  key={sec.id || idx}
-                  className={`rounded-2xl border p-4 sm:p-6 shadow-sm ${
-                    isLightMode
-                      ? 'bg-white/80 border-slate-200'
-                      : 'bg-[#05081f] border-slate-800/90'
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setReviewFilter('all')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+                    reviewFilter === 'all'
+                      ? 'bg-indigo-600 border-indigo-600 text-white'
+                      : isLightMode
+                      ? 'bg-slate-100 border-slate-200 text-slate-600'
+                      : 'bg-slate-900 border-slate-700 text-slate-300'
                   }`}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-200/80 dark:border-slate-800">
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="px-2.5 py-0.5 rounded-md bg-indigo-600 text-white text-xs font-bold uppercase tracking-wider">
-                          Phần {idx + 1}
-                        </span>
-                        <span
-                          className={`px-2.5 py-0.5 rounded-md text-xs font-semibold border ${
-                            isLightMode
-                              ? 'bg-slate-100 border-slate-200 text-slate-600'
-                              : 'bg-slate-900 border-slate-700 text-cyan-300'
+                  Tất cả ({gradeResult.totalQuestions})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReviewFilter('wrong')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+                    reviewFilter === 'wrong'
+                      ? 'bg-rose-600 border-rose-600 text-white'
+                      : isLightMode
+                      ? 'bg-slate-100 border-slate-200 text-slate-600'
+                      : 'bg-slate-900 border-slate-700 text-slate-300'
+                  }`}
+                >
+                  Chỉ câu sai ({gradeResult.totalWrong})
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Exam description: shown inline on desktop; moved to Info Drawer on mobile */}
+          {!submitted && data?.description && (
+            <div
+              className={`hidden xl:flex mb-6 p-4 rounded-2xl border text-sm leading-relaxed items-start gap-3 ${
+                isLightMode
+                  ? 'bg-indigo-50/70 border-indigo-200 text-indigo-950'
+                  : 'bg-[#09123b] border-cyan-900/60 text-slate-200'
+              }`}
+            >
+              <BookOpen size={18} className="text-indigo-500 shrink-0 mt-0.5" />
+              <div>{renderRichText(data.description)}</div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+            <div className="xl:col-span-9 flex flex-col gap-4 sm:gap-8">
+              {renderedSections.map(({ sec, idx, secItems, filteredItems }) => {
+                const isReadingSection =
+                  sec.type === 'reading_cloze' || sec.type === 'reading_comprehension';
+                const canToggleCompact =
+                  isCompactLayout && !isReadingSection && filteredItems.length > 4;
+                const isCompactNonReading = Boolean(compactSectionMap[idx]);
+
+                return (
+                  <section
+                    key={sec.id || idx}
+                    className={`sm:rounded-2xl sm:border sm:p-6 sm:shadow-sm ${
+                      isLightMode
+                        ? 'sm:bg-white/80 sm:border-slate-200'
+                        : 'sm:bg-[#05081f] sm:border-slate-800/90'
+                    }`}
+                  >
+                    {/* Section Header */}
+                    <div
+                      className={`px-3.5 sm:px-0 pb-2.5 sm:pb-4 mb-2 sm:mb-5 border-b ${
+                        isLightMode ? 'border-slate-200/80' : 'border-slate-800'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[11px] font-bold uppercase tracking-wider">
+                            Phần {idx + 1}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
+                              isLightMode
+                                ? 'bg-white sm:bg-slate-100 border-slate-200 text-slate-600'
+                                : 'bg-slate-900 border-slate-700 text-cyan-300'
+                            }`}
+                          >
+                            {SECTION_TYPE_LABELS[sec.type] || 'Bài tập'}
+                          </span>
+                        </div>
+
+                        {canToggleCompact && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCompactSectionMap((prev) => ({
+                                ...prev,
+                                [idx]: !prev[idx],
+                              }));
+                              setOpenCompactQuestionId(null);
+                            }}
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold border cursor-pointer ${
+                              isLightMode
+                                ? 'bg-white border-slate-300 text-indigo-700 active:bg-indigo-50'
+                                : 'bg-slate-900 border-slate-700 text-cyan-300 active:bg-slate-800'
+                            }`}
+                          >
+                            <ChevronsUpDown size={12} />
+                            <span>{isCompactNonReading ? 'Mở tất cả' : 'Thu gọn'}</span>
+                          </button>
+                        )}
+                      </div>
+
+                      <h2 className="text-base sm:text-xl font-bold m-0 leading-snug">
+                        {sec.title}
+                      </h2>
+                      {sec.instructions && (
+                        <p
+                          className={`text-xs sm:text-sm mt-1 mb-0 ${
+                            isLightMode ? 'text-slate-600' : 'text-slate-400'
                           }`}
                         >
-                          {SECTION_TYPE_LABELS[sec.type] || 'Bài tập'}
-                        </span>
-                      </div>
-                      <h2 className="text-lg sm:text-xl font-bold m-0">{sec.title}</h2>
-                      {sec.instructions && (
-                        <p className={`text-sm mt-1 mb-0 ${isLightMode ? 'text-slate-600' : 'text-slate-400'}`}>
                           {renderRichText(sec.instructions)}
                         </p>
                       )}
                     </div>
-                  </div>
 
-                  {isReadingSection ? (
-                    <ReadingSectionView
-                      section={sec}
-                      sectionQuestions={secItems}
-                      answers={answers}
-                      onAnswerChange={handleAnswerChange}
-                      submitted={submitted}
-                      resultsById={gradeResult?.resultsById || {}}
-                      reviewFilter={reviewFilter}
-                      isLightMode={isLightMode}
-                    />
+                    {isReadingSection ? (
+                      <ReadingSectionView
+                        section={sec}
+                        sectionQuestions={secItems}
+                        answers={answers}
+                        onAnswerChange={handleAnswerChange}
+                        submitted={submitted}
+                        resultsById={gradeResult?.resultsById || {}}
+                        reviewFilter={reviewFilter}
+                        isLightMode={isLightMode}
+                        focusRequest={focusRequest}
+                        mobileStickyTopClass={mobileStickyTopClass}
+                      />
+                    ) : isCompactNonReading ? (
+                      <div
+                        className={`border-y sm:border sm:rounded-xl overflow-hidden divide-y ${
+                          isLightMode
+                            ? 'border-slate-200 divide-slate-200/80 bg-white'
+                            : 'border-slate-800 divide-slate-800/80 bg-[#060b26]'
+                        }`}
+                      >
+                        {filteredItems.map((item, itemIdx) => {
+                          const isOpen = openCompactQuestionId === item.qId;
+                          const supportsEmbedded =
+                            item.type === 'multiple_choice' || item.type === 'fill_blank';
+                          return (
+                            <CollapsibleQuestionItem
+                              key={item.qId}
+                              item={item}
+                              value={answers[item.qId]}
+                              submitted={submitted}
+                              result={gradeResult?.resultsById?.[item.qId]}
+                              isLightMode={isLightMode}
+                              isOpen={isOpen}
+                              onToggle={() =>
+                                setOpenCompactQuestionId((prev) =>
+                                  prev === item.qId ? null : item.qId
+                                )
+                              }
+                              hasPrev={itemIdx > 0}
+                              hasNext={itemIdx < filteredItems.length - 1}
+                              onPrev={() =>
+                                setOpenCompactQuestionId(filteredItems[itemIdx - 1].qId)
+                              }
+                              onNext={() =>
+                                setOpenCompactQuestionId(filteredItems[itemIdx + 1].qId)
+                              }
+                              scrollMarginClass="scroll-mt-28"
+                            >
+                              {renderSingleQuestion(item, supportsEmbedded)}
+                            </CollapsibleQuestionItem>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="px-2.5 sm:px-0 flex flex-col gap-3 sm:gap-4">
+                        {filteredItems.map((item) => renderSingleQuestion(item, false))}
+                      </div>
+                    )}
+                  </section>
+                );
+              })}
+
+              {/* Mobile Section Prev / Next Footer */}
+              {isCompactLayout && visibleSections.length > 0 && (
+                <div className="px-3 sm:px-0 pt-1 pb-2 flex items-center justify-between gap-2">
+                  {prevVisibleSection ? (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectMobileSection(prevVisibleSection.idx)}
+                      className={`h-10 px-3.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                        isLightMode
+                          ? 'bg-white border-slate-200 text-slate-700 active:bg-slate-100'
+                          : 'bg-slate-900 border-slate-700 text-slate-200 active:bg-slate-800'
+                      }`}
+                    >
+                      <ChevronLeft size={15} />
+                      <span>Phần {prevVisibleSection.idx + 1}</span>
+                    </button>
                   ) : (
-                    <div className="flex flex-col gap-4">{filteredItems.map(renderSingleQuestion)}</div>
+                    <div />
                   )}
-                </section>
-              );
-            })}
 
-            {submitted && reviewFilter === 'wrong' && gradeResult?.totalWrong === 0 && (
-              <div
-                className={`p-10 rounded-2xl border text-center ${
-                  isLightMode
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                    : 'bg-[#063024] border-emerald-500/40 text-emerald-200'
-                }`}
-              >
-                <CheckCircle2 size={40} className="mx-auto mb-3 text-emerald-500" />
-                <div className="text-lg font-bold">Xuất sắc! Bạn không làm sai câu nào!</div>
-              </div>
-            )}
+                  {nextVisibleSection ? (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectMobileSection(nextVisibleSection.idx)}
+                      className="h-10 px-4 rounded-xl bg-indigo-600 active:bg-indigo-700 text-white border-none text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
+                    >
+                      <span>Tiếp: Phần {nextVisibleSection.idx + 1}</span>
+                      <ChevronRight size={15} />
+                    </button>
+                  ) : !submitted ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowSubmitConfirm(true)}
+                      className="h-10 px-4 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white border-none text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
+                    >
+                      <Send size={14} />
+                      <span>Nộp bài ({answeredCount}/{totalQuestions})</span>
+                    </button>
+                  ) : null}
+                </div>
+              )}
 
-            {!submitted && (
-              <div
-                className={`p-5 rounded-2xl border flex flex-col sm:flex-row items-center justify-between gap-4 ${
-                  isLightMode
-                    ? 'bg-white border-slate-200 shadow-sm'
-                    : 'bg-[#070c26] border-slate-800'
-                }`}
-              >
-                <div className="text-sm text-center sm:text-left">
-                  <div className="font-bold text-base">Hoàn thành bài thi?</div>
-                  <div className={isLightMode ? 'text-slate-500' : 'text-slate-400'}>
-                    Bạn đã trả lời <strong>{answeredCount}/{totalQuestions}</strong> câu hỏi. Hãy kiểm tra kỹ trước khi nộp bài.
+              {submitted && reviewFilter === 'wrong' && gradeResult?.totalWrong === 0 && (
+                <div
+                  className={`mx-3 sm:mx-0 p-8 sm:p-10 rounded-2xl border text-center ${
+                    isLightMode
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      : 'bg-[#063024] border-emerald-500/40 text-emerald-200'
+                  }`}
+                >
+                  <CheckCircle2 size={40} className="mx-auto mb-3 text-emerald-500" />
+                  <div className="text-base sm:text-lg font-bold">
+                    Xuất sắc! Bạn không làm sai câu nào!
                   </div>
                 </div>
-                <Button
-                  type="primary"
-                  size="large"
-                  icon={<Send size={16} />}
-                  onClick={() => setShowSubmitConfirm(true)}
-                  className="!h-12 !px-8 !rounded-xl !font-bold !bg-emerald-600 hover:!bg-emerald-500 !border-none shadow-md"
+              )}
+
+              {/* Desktop Bottom Submit Banner */}
+              {!submitted && (
+                <div
+                  className={`hidden xl:flex p-5 rounded-2xl border flex-col sm:flex-row items-center justify-between gap-4 ${
+                    isLightMode
+                      ? 'bg-white border-slate-200 shadow-sm'
+                      : 'bg-[#070c26] border-slate-800'
+                  }`}
                 >
-                  Nộp bài ngay
-                </Button>
-              </div>
-            )}
-          </div>
-
-          <aside className="hidden xl:block xl:col-span-3 sticky top-20">
-            <div
-              className={`rounded-2xl border p-4 shadow-sm ${
-                isLightMode ? 'bg-white border-slate-200' : 'bg-[#05081f] border-slate-800'
-              }`}
-            >
-              <div className="flex items-center gap-2 font-bold text-sm mb-3 pb-2.5 border-b border-slate-200/70 dark:border-slate-800">
-                <LayoutGrid size={16} className="text-indigo-500" />
-                <span>Phiếu câu hỏi</span>
-              </div>
-              <ExamQuestionNavigator {...navigatorProps} />
+                  <div className="text-sm text-center sm:text-left">
+                    <div className="font-bold text-base">Hoàn thành bài thi?</div>
+                    <div className={isLightMode ? 'text-slate-500' : 'text-slate-400'}>
+                      Bạn đã trả lời <strong>{answeredCount}/{totalQuestions}</strong> câu hỏi. Hãy kiểm tra kỹ trước khi nộp bài.
+                    </div>
+                  </div>
+                  <Button
+                    type="primary"
+                    size="large"
+                    icon={<Send size={16} />}
+                    onClick={() => setShowSubmitConfirm(true)}
+                    className="!h-12 !px-8 !rounded-xl !font-bold !bg-emerald-600 hover:!bg-emerald-500 !border-none shadow-md"
+                  >
+                    Nộp bài ngay
+                  </Button>
+                </div>
+              )}
             </div>
-          </aside>
-        </div>
-        </div>
-      </div>
 
-      <div className="fixed bottom-5 right-5 z-40 xl:hidden">
-        <Badge count={`${answeredCount}/${totalQuestions}`} color="#4f46e5" offset={[-6, 4]}>
-          <Button
-            type="primary"
-            size="large"
-            icon={<LayoutGrid size={18} />}
-            onClick={() => setNavDrawerOpen(true)}
-            className="!h-12 !px-4 !rounded-full !bg-indigo-600 hover:!bg-indigo-500 !border-2 !border-white shadow-2xl font-bold"
-          >
-            Thông tin & Phiếu câu hỏi
-          </Button>
-        </Badge>
+            <aside className="hidden xl:block xl:col-span-3 sticky top-20">
+              <div
+                className={`rounded-2xl border p-4 shadow-sm ${
+                  isLightMode ? 'bg-white border-slate-200' : 'bg-[#05081f] border-slate-800'
+                }`}
+              >
+                <div className="flex items-center gap-2 font-bold text-sm mb-3 pb-2.5 border-b border-slate-200/70 dark:border-slate-800">
+                  <LayoutGrid size={16} className="text-indigo-500" />
+                  <span>Phiếu câu hỏi</span>
+                </div>
+                <ExamQuestionNavigator {...navigatorProps} />
+              </div>
+            </aside>
+          </div>
+        </div>
       </div>
 
       <Drawer
@@ -518,6 +850,11 @@ const ExamSession = ({ data, onHome }) => {
             <div className="font-bold text-sm text-slate-800 leading-snug">
               {data?.title || 'Đề thi'}
             </div>
+            {data?.description && (
+              <div className="mt-2 p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200/80 text-xs text-indigo-950 leading-relaxed">
+                {renderRichText(data.description)}
+              </div>
+            )}
             <div
               className={`mt-2 flex items-center justify-between px-3 py-2 rounded-xl border font-mono font-bold text-sm ${
                 submitted
@@ -533,13 +870,7 @@ const ExamSession = ({ data, onHome }) => {
                 <Clock size={14} />
                 {totalDurationSeconds > 0 && !submitted ? 'Thời gian còn lại' : 'Thời gian đã làm'}
               </span>
-              <span>
-                {submitted
-                  ? formatTimer(elapsedSeconds)
-                  : remainingSeconds !== null
-                  ? formatTimer(remainingSeconds)
-                  : formatTimer(elapsedSeconds)}
-              </span>
+              <span>{timerDisplay}</span>
             </div>
           </div>
 

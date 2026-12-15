@@ -11,6 +11,7 @@ const MultipleChoiceQuestion = ({
   submitted,
   result,
   isLightMode = true,
+  embedded = false,
 }) => {
   const options = question.options || [];
   const correctId = question.correct_answer || question.correct_option_id;
@@ -30,35 +31,45 @@ const MultipleChoiceQuestion = ({
       : 'border-rose-500/70'
     : '';
 
+  const hasPrompt = Boolean(String(question.prompt || '').trim());
+
   return (
     <div
-      id={`exam-q-${qNumber}`}
-      className={`rounded-xl border p-4 sm:p-5 transition-all scroll-mt-28 ${cardBg} ${statusBorder}`}
+      id={embedded ? undefined : `exam-q-${qNumber}`}
+      className={
+        embedded
+          ? 'transition-all'
+          : `rounded-xl border p-4 sm:p-5 transition-all scroll-mt-28 ${cardBg} ${statusBorder}`
+      }
     >
       {/* Question prompt */}
-      <div className="flex items-start gap-3 mb-4">
-        <span
-          className={`shrink-0 inline-flex items-center justify-center min-w-[32px] h-8 px-2 rounded-lg text-sm font-bold ${
-            submitted
-              ? result?.isCorrect
-                ? 'bg-emerald-500 text-white'
-                : 'bg-rose-500 text-white'
-              : value
-              ? 'bg-indigo-600 text-white'
-              : isLightMode
-              ? 'bg-slate-100 text-slate-700'
-              : 'bg-slate-800 text-slate-300'
-          }`}
-        >
-          {qNumber}
-        </span>
-        <div className="flex-1 text-base sm:text-[17px] font-medium leading-relaxed">
-          {renderRichText(question.prompt)}
+      {(!embedded || hasPrompt) && (
+        <div className={`flex items-start gap-3 ${embedded ? 'mb-3' : 'mb-4'}`}>
+          {!embedded && (
+            <span
+              className={`shrink-0 inline-flex items-center justify-center min-w-[32px] h-8 px-2 rounded-lg text-sm font-bold ${
+                submitted
+                  ? result?.isCorrect
+                    ? 'bg-emerald-500 text-white'
+                    : 'bg-rose-500 text-white'
+                  : value
+                  ? 'bg-indigo-600 text-white'
+                  : isLightMode
+                  ? 'bg-slate-100 text-slate-700'
+                  : 'bg-slate-800 text-slate-300'
+              }`}
+            >
+              {qNumber}
+            </span>
+          )}
+          <div className={`flex-1 font-medium leading-relaxed ${embedded ? 'text-[15px]' : 'text-base sm:text-[17px]'}`}>
+            {renderRichText(question.prompt)}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Options */}
-      <div className={`grid gap-2.5 ${isShortOptions ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
+      <div className={`grid ${embedded ? 'gap-2' : 'gap-2.5'} ${isShortOptions ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
         {options.map((opt) => {
           const isSelected = value === opt.id;
           const isCorrectOpt = opt.id === correctId;
