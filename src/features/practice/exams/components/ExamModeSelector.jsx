@@ -4,9 +4,11 @@ import {
   Clock,
   FileText,
   Layers,
-  BookOpen,
+  ClipboardCheck,
+  Dumbbell,
+  ChevronRight,
 } from 'lucide-react';
-import { flattenExamQuestions, renderRichText, SECTION_TYPE_LABELS } from './examUtils';
+import { flattenExamQuestions, SECTION_TYPE_LABELS } from './examUtils';
 
 const ExamModeSelector = ({ data, onSelectMode, onHome }) => {
   const sections = data?.sections || [];
@@ -15,81 +17,97 @@ const ExamModeSelector = ({ data, onSelectMode, onHome }) => {
   const durationMinutes = Number(data?.duration_minutes) || 0;
 
   return (
-    <div className="min-h-screen pt-20 pb-16 px-4 sm:px-6 max-w-5xl mx-auto">
-      {/* Back button */}
-      <div className="mb-6">
+    <div className="min-h-screen pt-16 pb-12 px-3.5 sm:px-6 max-w-2xl mx-auto">
+      {/* Compact Back button */}
+      <div className="mb-4">
         <button
           type="button"
           onClick={onHome}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-sm font-semibold border border-white/20 backdrop-blur-md transition-all cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-bold border border-white/20 backdrop-blur-md transition-all cursor-pointer"
         >
-          <ArrowLeft size={16} />
-          <span>Quay lại danh sách Đề thi</span>
+          <ArrowLeft size={15} />
+          <span>Quay lại</span>
         </button>
       </div>
 
-      {/* Exam overview card */}
-      <div className="rounded-3xl bg-white/95 backdrop-blur-md border border-white/70 shadow-2xl p-6 sm:p-8 mb-8">
-        <div className="flex flex-wrap items-center gap-2 mb-3">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold">
+      {/* Compact Exam Header */}
+      <div className="mb-4 px-0.5">
+        <h1 className="text-xl sm:text-2xl font-extrabold text-white m-0 leading-snug">
+          {data?.shortTitle || data?.title || 'Đề thi'}
+        </h1>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-xs sm:text-sm text-white/85 font-semibold">
+          <span className="inline-flex items-center gap-1">
             <FileText size={13} />
-            {totalQuestions} câu hỏi
+            {totalQuestions} câu
           </span>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-700 text-xs font-bold">
+          <span className="inline-flex items-center gap-1">
             <Layers size={13} />
             {sections.length} phần
           </span>
           {durationMinutes > 0 && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
+            <span className="inline-flex items-center gap-1">
               <Clock size={13} />
               {durationMinutes} phút
             </span>
           )}
         </div>
-
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 m-0 leading-tight">
-          {data?.title || 'Đề thi'}
-        </h1>
-
-        {data?.description && (
-          <div className="mt-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-slate-600 text-sm leading-relaxed flex items-start gap-2.5">
-            <BookOpen size={17} className="text-indigo-500 shrink-0 mt-0.5" />
-            <div>{renderRichText(data.description)}</div>
-          </div>
-        )}
-
-        {sections.length > 0 && (
-          <div className="mt-4 flex flex-wrap gap-1.5">
-            {sections.map((sec, idx) => (
-              <span
-                key={sec.id || idx}
-                className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-medium"
-              >
-                P{idx + 1}: {SECTION_TYPE_LABELS[sec.type] || sec.title} ({sec.questions?.length || 0})
-              </span>
-            ))}
-          </div>
-        )}
       </div>
 
-      {/* Mode Buttons */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 max-w-xl mx-auto">
+      {/* Primary Mode Action Cards (immediately above the fold on mobile) */}
+      <div className="flex flex-col gap-3 mb-5">
         <button
           type="button"
           onClick={() => onSelectMode('real')}
-          className="w-full py-3.5 px-4 sm:px-6 rounded-xl bg-white/95 hover:bg-white text-indigo-700 font-bold text-base sm:text-lg shadow-lg hover:shadow-xl transition-all duration-200 cursor-pointer border border-white/80 hover:-translate-y-0.5 whitespace-nowrap"
+          className="w-full p-4 rounded-2xl bg-white border-2 border-indigo-200 hover:border-indigo-500 active:scale-[0.99] shadow-md text-left flex items-center gap-3.5 transition-all cursor-pointer"
         >
-          Thi thực tế
+          <div className="w-12 h-12 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+            <ClipboardCheck size={22} />
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="text-base font-extrabold text-slate-900">Thi thực tế</div>
+            <div className="text-xs text-slate-500 mt-0.5 truncate">
+              Làm trọn đề có bấm giờ và chấm điểm cuối bài
+            </div>
+          </div>
+          <ChevronRight size={20} className="text-indigo-500 shrink-0" />
         </button>
 
         <button
           type="button"
           onClick={() => onSelectMode('practice')}
-          className="w-full py-3.5 px-4 sm:px-6 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-bold text-base sm:text-lg shadow-lg hover:shadow-xl transition-all duration-200 cursor-pointer border border-sky-300/40 hover:-translate-y-0.5 whitespace-nowrap"
+          className="w-full p-4 rounded-2xl bg-white border-2 border-sky-200 hover:border-sky-500 active:scale-[0.99] shadow-md text-left flex items-center gap-3.5 transition-all cursor-pointer"
         >
-          Luyện tập
+          <div className="w-12 h-12 rounded-xl bg-sky-500 text-white flex items-center justify-center shrink-0 shadow-xs">
+            <Dumbbell size={22} />
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="text-base font-extrabold text-slate-900">Luyện tập</div>
+            <div className="text-xs text-slate-500 mt-0.5 truncate">
+              Làm từng câu, xem giải thích ngay và ôn lại câu sai
+            </div>
+          </div>
+          <ChevronRight size={20} className="text-sky-500 shrink-0" />
         </button>
       </div>
+
+      {/* Compact Exam Structure Overview */}
+      {sections.length > 0 && (
+        <div className="rounded-2xl bg-white/95 border border-white/70 shadow-sm overflow-hidden divide-y divide-slate-100">
+          {sections.map((sec, idx) => (
+            <div
+              key={sec.id || idx}
+              className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs sm:text-sm"
+            >
+              <span className="font-semibold text-slate-700 truncate">
+                P{idx + 1}: {sec.shortTitle || SECTION_TYPE_LABELS[sec.type] || sec.title}
+              </span>
+              <span className="shrink-0 text-xs font-bold text-slate-500">
+                {sec.questions?.length || 0} câu
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 };

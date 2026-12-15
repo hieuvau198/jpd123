@@ -1,6 +1,13 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Button, Modal } from 'antd';
-import { ArrowLeft, BookOpen, Dumbbell, Sun, Moon, Layers, CheckCircle2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  BookOpen,
+  Dumbbell,
+  Sun,
+  Moon,
+  ChevronRight,
+} from 'lucide-react';
 import { detectQuizModes } from '@/features/practice/quizzes/services/quizService';
 import {
   useStudyingExitGuard,
@@ -14,7 +21,6 @@ import PracticeModeView from './practice/PracticeModeView';
 
 const ExerciseSession = ({ data, onHome }) => {
   const { hasLearn, hasPractice } = detectQuizModes(data);
-  // null = Mode selection screen right when opening the exercise
   const [activeMode, setActiveMode] = useState(null);
 
   const [isLightMode, setIsLightMode] = useState(() => {
@@ -43,6 +49,17 @@ const ExerciseSession = ({ data, onHome }) => {
   useEffect(() => {
     setActiveMode(null);
   }, [data?.id]);
+
+  // Hide global NavBar while actively doing Learn / Practice mode to prevent scroll jitter
+  useEffect(() => {
+    if (!activeMode) return undefined;
+    document.body.setAttribute('data-hide-navbar', 'true');
+    window.dispatchEvent(new Event('navbarVisibilityChange'));
+    return () => {
+      document.body.removeAttribute('data-hide-navbar');
+      window.dispatchEvent(new Event('navbarVisibilityChange'));
+    };
+  }, [activeMode]);
 
   useEffect(() => {
     return () => {
@@ -82,28 +99,30 @@ const ExerciseSession = ({ data, onHome }) => {
     return 0;
   }, [data]);
 
-  // MODE SELECTION SCREEN (shown immediately when clicking an exercise)
+  // MODE SELECTION SCREEN (compact, mobile-first, 1-tap full-row cards)
   if (!activeMode) {
+    const displayTitle = data?.shortTitle || data?.title || 'Bài tập';
+
     return (
       <div
-        className={`w-full min-h-screen min-h-[100dvh] font-sans pb-16 pt-16 px-4 transition-colors duration-300 ${
+        className={`w-full min-h-screen min-h-[100dvh] font-sans pb-12 pt-16 px-3.5 sm:px-6 transition-colors duration-300 ${
           isLightMode ? 'bg-slate-100 text-slate-800' : 'bg-[#030719] text-slate-100'
         }`}
       >
-        <div className="max-w-3xl mx-auto flex flex-col gap-6">
-          {/* Top compact back & theme row */}
-          <div className="flex items-center justify-between gap-3">
+        <div className="max-w-2xl mx-auto flex flex-col gap-4">
+          {/* Compact Top Bar */}
+          <div className="flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={onHome}
-              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-sm font-bold transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                 isLightMode
-                  ? 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
-                  : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-cyan-400'
+                  ? 'bg-white border-slate-200 text-slate-700 active:bg-slate-100'
+                  : 'bg-slate-900 border-slate-700 text-slate-200 active:bg-slate-800'
               }`}
             >
-              <ArrowLeft size={16} />
-              <span>Danh sách bài tập</span>
+              <ArrowLeft size={15} />
+              <span>Quay lại</span>
             </button>
 
             <button
@@ -112,194 +131,152 @@ const ExerciseSession = ({ data, onHome }) => {
               title={isLightMode ? 'Chuyển sang nền tối' : 'Chuyển sang nền sáng'}
               className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-all cursor-pointer ${
                 isLightMode
-                  ? 'bg-amber-50 border-amber-300 text-amber-700 hover:bg-amber-100'
-                  : 'bg-slate-900 border-cyan-500/40 text-yellow-300 hover:border-cyan-400'
+                  ? 'bg-amber-50 border-amber-300 text-amber-700'
+                  : 'bg-slate-900 border-cyan-500/40 text-yellow-300'
               }`}
             >
               {isLightMode ? <Moon size={16} /> : <Sun size={16} />}
             </button>
           </div>
 
-          {/* Exercise Info */}
-          <div className="text-center flex flex-col items-center gap-2 pt-2">
+          {/* Compact Title Block */}
+          <div className="px-0.5 pt-1">
             {data?.subject && (
               <span
-                className={`px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider border ${
+                className={`inline-block mb-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider ${
                   isLightMode
-                    ? 'bg-indigo-50 border-indigo-200 text-indigo-700'
-                    : 'bg-indigo-950/60 border-indigo-500/40 text-cyan-300'
+                    ? 'bg-indigo-100 text-indigo-700'
+                    : 'bg-indigo-950/80 text-cyan-300'
                 }`}
               >
                 {data.subject}
               </span>
             )}
             <h1
-              className={`text-2xl sm:text-3xl font-extrabold m-0 leading-snug ${
+              className={`text-xl sm:text-2xl font-extrabold m-0 leading-snug ${
                 isLightMode ? 'text-slate-900' : 'text-white'
               }`}
             >
-              {data?.title || 'Bài tập'}
+              {displayTitle}
             </h1>
             {data?.description && (
               <p
-                className={`text-sm sm:text-base m-0 max-w-xl leading-relaxed ${
-                  isLightMode ? 'text-slate-600' : 'text-slate-300'
+                className={`text-xs sm:text-sm m-0 mt-1.5 leading-relaxed line-clamp-2 ${
+                  isLightMode ? 'text-slate-500' : 'text-slate-400'
                 }`}
               >
                 {data.description}
               </p>
             )}
-            <p
-              className={`text-xs sm:text-sm font-semibold m-0 mt-1 ${
-                isLightMode ? 'text-indigo-600' : 'text-cyan-300'
-              }`}
-            >
-              Chọn chế độ để bắt đầu (tự động mở toàn màn hình)
-            </p>
           </div>
 
-          {/* 2 Mode Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5 pt-2">
-            {/* Learn Mode Card */}
+          {/* 2 Compact Full-Row Action Cards */}
+          <div className="flex flex-col gap-3 mt-1">
+            {/* Learn Mode */}
             <button
               type="button"
               disabled={!hasLearn}
               onClick={() => hasLearn && handleSelectMode('learn')}
-              className={`p-6 rounded-2xl border-2 text-left transition-all flex flex-col gap-4 ${
+              className={`w-full p-4 sm:p-5 rounded-2xl border-2 text-left transition-all flex items-center gap-3.5 ${
                 hasLearn
                   ? isLightMode
-                    ? 'bg-white border-indigo-200 hover:border-indigo-500 hover:shadow-lg cursor-pointer'
-                    : 'bg-[#08102d] border-indigo-500/40 hover:border-cyan-400 hover:shadow-lg cursor-pointer'
+                    ? 'bg-white border-indigo-200 hover:border-indigo-500 active:scale-[0.99] shadow-xs cursor-pointer'
+                    : 'bg-[#08102d] border-indigo-500/40 hover:border-cyan-400 active:scale-[0.99] cursor-pointer'
                   : isLightMode
-                  ? 'bg-slate-50 border-slate-200 opacity-55 cursor-not-allowed'
-                  : 'bg-[#060b21] border-slate-800 opacity-50 cursor-not-allowed'
+                  ? 'bg-slate-50 border-slate-200 opacity-50 cursor-not-allowed'
+                  : 'bg-[#060b21] border-slate-800 opacity-45 cursor-not-allowed'
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <div
-                  className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
-                    hasLearn
-                      ? 'bg-indigo-600 text-white shadow-sm'
-                      : isLightMode
-                      ? 'bg-slate-200 text-slate-400'
-                      : 'bg-slate-800 text-slate-500'
-                  }`}
-                >
-                  <BookOpen size={24} />
-                </div>
-                {hasLearn ? (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">
-                    <CheckCircle2 size={13} />
-                    Sẵn sàng
-                  </span>
-                ) : (
-                  <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-200/80 dark:bg-slate-800 text-slate-500">
-                    Chưa có dữ liệu
-                  </span>
-                )}
+              <div
+                className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
+                  hasLearn
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : isLightMode
+                    ? 'bg-slate-200 text-slate-400'
+                    : 'bg-slate-800 text-slate-500'
+                }`}
+              >
+                <BookOpen size={22} />
               </div>
 
-              <div className="flex flex-col gap-1.5">
+              <div className="flex-1 min-w-0">
                 <div
-                  className={`text-lg sm:text-xl font-extrabold ${
+                  className={`text-base sm:text-lg font-extrabold leading-tight ${
                     isLightMode ? 'text-slate-900' : 'text-white'
                   }`}
                 >
                   Chế độ Học
                 </div>
-                <p
-                  className={`text-xs sm:text-sm m-0 leading-relaxed ${
-                    isLightMode ? 'text-slate-600' : 'text-slate-300'
+                <div
+                  className={`text-xs sm:text-sm mt-1 truncate ${
+                    isLightMode ? 'text-slate-500' : 'text-slate-400'
                   }`}
                 >
-                  Học lý thuyết trực quan theo từng trạm kiến thức nhỏ và làm câu hỏi củng cố ngay.
-                </p>
+                  {hasLearn && learnSummary
+                    ? `${learnSummary.stages} trạm kiến thức · ${learnSummary.questions} câu hỏi`
+                    : 'Chưa có dữ liệu'}
+                </div>
               </div>
 
-              {hasLearn && learnSummary && (
-                <div
-                  className={`mt-auto pt-3 border-t text-xs font-bold flex items-center gap-1.5 ${
-                    isLightMode
-                      ? 'border-slate-100 text-indigo-700'
-                      : 'border-slate-800 text-cyan-300'
-                  }`}
-                >
-                  <Layers size={14} />
-                  <span>
-                    {learnSummary.stages} trạm học • {learnSummary.questions} câu hỏi
-                  </span>
-                </div>
+              {hasLearn && (
+                <ChevronRight
+                  size={20}
+                  className={isLightMode ? 'text-indigo-500 shrink-0' : 'text-cyan-400 shrink-0'}
+                />
               )}
             </button>
 
-            {/* Practice Mode Card */}
+            {/* Practice Mode */}
             <button
               type="button"
               disabled={!hasPractice}
               onClick={() => hasPractice && handleSelectMode('practice')}
-              className={`p-6 rounded-2xl border-2 text-left transition-all flex flex-col gap-4 ${
+              className={`w-full p-4 sm:p-5 rounded-2xl border-2 text-left transition-all flex items-center gap-3.5 ${
                 hasPractice
                   ? isLightMode
-                    ? 'bg-white border-amber-200 hover:border-amber-500 hover:shadow-lg cursor-pointer'
-                    : 'bg-[#08102d] border-amber-500/40 hover:border-amber-400 hover:shadow-lg cursor-pointer'
+                    ? 'bg-white border-amber-200 hover:border-amber-500 active:scale-[0.99] shadow-xs cursor-pointer'
+                    : 'bg-[#08102d] border-amber-500/40 hover:border-amber-400 active:scale-[0.99] cursor-pointer'
                   : isLightMode
-                  ? 'bg-slate-50 border-slate-200 opacity-55 cursor-not-allowed'
-                  : 'bg-[#060b21] border-slate-800 opacity-50 cursor-not-allowed'
+                  ? 'bg-slate-50 border-slate-200 opacity-50 cursor-not-allowed'
+                  : 'bg-[#060b21] border-slate-800 opacity-45 cursor-not-allowed'
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <div
-                  className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
-                    hasPractice
-                      ? 'bg-amber-500 text-white shadow-sm'
-                      : isLightMode
-                      ? 'bg-slate-200 text-slate-400'
-                      : 'bg-slate-800 text-slate-500'
-                  }`}
-                >
-                  <Dumbbell size={24} />
-                </div>
-                {hasPractice ? (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">
-                    <CheckCircle2 size={13} />
-                    Sẵn sàng
-                  </span>
-                ) : (
-                  <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-200/80 dark:bg-slate-800 text-slate-500">
-                    Chưa có dữ liệu
-                  </span>
-                )}
+              <div
+                className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
+                  hasPractice
+                    ? 'bg-amber-500 text-white shadow-xs'
+                    : isLightMode
+                    ? 'bg-slate-200 text-slate-400'
+                    : 'bg-slate-800 text-slate-500'
+                }`}
+              >
+                <Dumbbell size={22} />
               </div>
 
-              <div className="flex flex-col gap-1.5">
+              <div className="flex-1 min-w-0">
                 <div
-                  className={`text-lg sm:text-xl font-extrabold ${
+                  className={`text-base sm:text-lg font-extrabold leading-tight ${
                     isLightMode ? 'text-slate-900' : 'text-white'
                   }`}
                 >
                   Chế độ Thực hành
                 </div>
-                <p
-                  className={`text-xs sm:text-sm m-0 leading-relaxed ${
-                    isLightMode ? 'text-slate-600' : 'text-slate-300'
+                <div
+                  className={`text-xs sm:text-sm mt-1 truncate ${
+                    isLightMode ? 'text-slate-500' : 'text-slate-400'
                   }`}
                 >
-                  Làm bài vận dụng tổng hợp, theo dõi đúng/sai từng câu và ôn lại các câu làm sai
-                  trước khi chốt điểm.
-                </p>
+                  {hasPractice && practiceCount > 0
+                    ? `${practiceCount} câu hỏi vận dụng · ôn lại câu sai`
+                    : 'Chưa có dữ liệu'}
+                </div>
               </div>
 
-              {hasPractice && practiceCount > 0 && (
-                <div
-                  className={`mt-auto pt-3 border-t text-xs font-bold flex items-center gap-1.5 ${
-                    isLightMode
-                      ? 'border-slate-100 text-amber-700'
-                      : 'border-slate-800 text-amber-300'
-                  }`}
-                >
-                  <Dumbbell size={14} />
-                  <span>{practiceCount} câu hỏi thực hành</span>
-                </div>
+              {hasPractice && (
+                <ChevronRight
+                  size={20}
+                  className={isLightMode ? 'text-amber-500 shrink-0' : 'text-amber-400 shrink-0'}
+                />
               )}
             </button>
           </div>
@@ -308,14 +285,14 @@ const ExerciseSession = ({ data, onHome }) => {
     );
   }
 
-  // FULLSCREEN DISTRACTION-FREE EXERCISE VIEW (NO TOP TASKBAR/HEADER)
+  // FULLSCREEN DISTRACTION-FREE EXERCISE VIEW
   return (
     <div
-      className={`fixed inset-0 z-[60] overflow-y-auto font-sans pb-12 pt-3 sm:pt-4 transition-colors duration-300 ${
+      className={`fixed inset-0 z-[60] overflow-y-auto font-sans transition-colors duration-300 ${
         isLightMode ? 'bg-slate-100 text-slate-800' : 'bg-[#030719] text-slate-100'
       }`}
     >
-      <div className="w-full">
+      <div className="w-full min-h-full flex flex-col">
         {activeMode === 'learn' ? (
           <LearnModeView
             data={data}

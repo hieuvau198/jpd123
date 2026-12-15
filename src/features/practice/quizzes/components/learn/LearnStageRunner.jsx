@@ -10,8 +10,6 @@ import {
   AlertCircle,
   Eye,
   EyeOff,
-  Target,
-  Sparkles,
   Sun,
   Moon,
   Maximize2,
@@ -40,7 +38,6 @@ const LearnStageRunner = ({
   canFullscreen = false,
   onToggleFullscreen,
 }) => {
-  // Start at first uncompleted stage, or stage 0
   const initialStageIndex = useMemo(() => {
     const idx = stages.findIndex((s) => !completedStageIds.includes(s.id));
     return idx >= 0 ? idx : 0;
@@ -55,8 +52,8 @@ const LearnStageRunner = ({
   const [currentAnswer, setCurrentAnswer] = useState(null);
   const [checked, setChecked] = useState(false);
   const [currentGrade, setCurrentGrade] = useState(null);
-  const [stageRecords, setStageRecords] = useState([]); // [{ question, gradeResult }]
-  const [stageScoreMap, setStageScoreMap] = useState({}); // { [stageId]: { correct, total } }
+  const [stageRecords, setStageRecords] = useState([]);
+  const [stageScoreMap, setStageScoreMap] = useState({});
   const [showTheoryPeek, setShowTheoryPeek] = useState(false);
 
   const currentStage = stages[stageIdx];
@@ -173,7 +170,7 @@ const LearnStageRunner = ({
 
   if (!stages.length) {
     return (
-      <div className="max-w-3xl mx-auto px-4 py-12 text-center">
+      <div className="max-w-2xl mx-auto px-4 py-12 text-center">
         <p className={isLightMode ? 'text-slate-600' : 'text-slate-300'}>
           Chưa có trạm học nào trong dữ liệu bài tập này.
         </p>
@@ -196,7 +193,7 @@ const LearnStageRunner = ({
     const overallScore = totalQs > 0 ? Math.round((totalCorrect / totalQs) * 100) : 100;
 
     return (
-      <div className="w-full">
+      <div className="w-full py-6">
         <SessionResult
           score={overallScore}
           practiceId={quizId}
@@ -226,179 +223,225 @@ const LearnStageRunner = ({
     (currentQuestion?.type === 'reading_comprehension' ||
       currentQuestion?.type === 'sentence_order');
 
+  const questionProgressPercent =
+    questions.length > 0
+      ? Math.round(((questionIdx + (checked ? 1 : 0)) / questions.length) * 100)
+      : 0;
+
   return (
-    <div
-      className={`${
-        isWideQuestion ? 'max-w-6xl' : 'max-w-4xl'
-      } mx-auto px-4 py-6 flex flex-col gap-6 transition-all`}
-    >
-      {/* Top Bar: Roadmap Stepper + Back to Theory */}
+    <div className="w-full min-h-full flex flex-col">
+      {/* SINGLE STICKY OPAQUE TOP BAR */}
       <div
-        className={`rounded-2xl border p-4 flex flex-col gap-3 ${
+        className={`sticky top-0 z-30 border-b transition-colors ${
           isLightMode
-            ? 'bg-white border-slate-200 shadow-2xs'
-            : 'bg-[#08102d] border-slate-800'
+            ? 'bg-white border-slate-200 shadow-xs'
+            : 'bg-[#070b24] border-slate-800 shadow-md'
         }`}
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-indigo-600 dark:text-cyan-400">
-            <Sparkles size={16} />
-            <span>
-              Lộ trình học: Trạm {stageIdx + 1} / {stages.length}
-            </span>
+        {/* Row 1: Back + Context + Theory Toggle + Theme */}
+        <div
+          className={`${
+            isWideQuestion ? 'max-w-6xl' : 'max-w-4xl'
+          } mx-auto px-2.5 sm:px-4 h-[48px] flex items-center justify-between gap-2`}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            {onHome && (
+              <button
+                type="button"
+                onClick={onHome}
+                aria-label="Thoát"
+                className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 cursor-pointer ${
+                  isLightMode
+                    ? 'bg-white border-slate-200 text-slate-700 active:bg-slate-100'
+                    : 'bg-slate-900 border-slate-700 text-slate-200 active:bg-slate-800'
+                }`}
+              >
+                <ArrowLeft size={16} />
+              </button>
+            )}
+
+            <div className="min-w-0 flex items-center gap-1.5">
+              <span className="text-xs sm:text-sm font-extrabold text-indigo-600 dark:text-cyan-400 shrink-0">
+                Trạm {stageIdx + 1}/{stages.length}
+              </span>
+              {phase === 'questions' && questions.length > 0 && (
+                <span
+                  className={`text-xs font-bold px-2 py-0.5 rounded-md ${
+                    isLightMode
+                      ? 'bg-slate-100 text-slate-700'
+                      : 'bg-slate-800 text-slate-200'
+                  }`}
+                >
+                  Câu {questionIdx + 1}/{questions.length}
+                </span>
+              )}
+            </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={onBackToTheory}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-                isLightMode
-                  ? 'bg-slate-50 border-slate-200 text-slate-700 hover:border-indigo-400 hover:text-indigo-700'
-                  : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-400 hover:text-cyan-300'
-              }`}
-            >
-              <BookOpen size={14} />
-              <span>Lý thuyết</span>
-            </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {phase === 'questions' && theoryPages.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => setShowTheoryPeek((prev) => !prev)}
+                className={`h-8 px-2.5 rounded-lg text-xs font-bold border inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                  showTheoryPeek
+                    ? 'bg-indigo-600 text-white border-indigo-600'
+                    : isLightMode
+                    ? 'bg-indigo-50 border-indigo-200 text-indigo-700'
+                    : 'bg-indigo-950/70 border-indigo-500/40 text-cyan-300'
+                }`}
+              >
+                {showTheoryPeek ? <EyeOff size={13} /> : <Eye size={13} />}
+                <span>Lý thuyết</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onBackToTheory}
+                className={`h-8 px-2.5 rounded-lg text-xs font-bold border inline-flex items-center gap-1 cursor-pointer ${
+                  isLightMode
+                    ? 'bg-slate-50 border-slate-200 text-slate-700'
+                    : 'bg-slate-900 border-slate-700 text-slate-300'
+                }`}
+              >
+                <BookOpen size={13} />
+                <span>Tổng quan</span>
+              </button>
+            )}
+
             {canFullscreen && onToggleFullscreen && (
               <button
                 type="button"
                 onClick={onToggleFullscreen}
                 title={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
-                className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-all cursor-pointer ${
+                className={`hidden sm:flex w-8 h-8 rounded-lg border items-center justify-center cursor-pointer ${
                   isLightMode
-                    ? 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
-                    : 'bg-slate-900 border-slate-700 text-cyan-300 hover:border-cyan-400'
+                    ? 'bg-slate-50 border-slate-200 text-slate-600'
+                    : 'bg-slate-900 border-slate-700 text-cyan-300'
                 }`}
               >
                 {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
               </button>
             )}
+
             {onToggleTheme && (
               <button
                 type="button"
                 onClick={onToggleTheme}
                 title={isLightMode ? 'Chuyển sang nền tối' : 'Chuyển sang nền sáng'}
-                className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-all cursor-pointer ${
+                className={`w-8 h-8 rounded-lg border flex items-center justify-center cursor-pointer ${
                   isLightMode
-                    ? 'bg-amber-50 border-amber-300 text-amber-700 hover:bg-amber-100'
-                    : 'bg-slate-900 border-cyan-500/40 text-yellow-300 hover:border-cyan-400'
+                    ? 'bg-amber-50 border-amber-300 text-amber-700'
+                    : 'bg-slate-900 border-cyan-500/40 text-yellow-300'
                 }`}
               >
                 {isLightMode ? <Moon size={14} /> : <Sun size={14} />}
               </button>
             )}
-            {onHome && (
-              <button
-                type="button"
-                onClick={onHome}
-                title="Thoát"
-                className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-all cursor-pointer ${
-                  isLightMode
-                    ? 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
-                    : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500'
-                }`}
-              >
-                <ArrowLeft size={14} />
-              </button>
-            )}
           </div>
         </div>
 
-        {/* Stage Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-          {stages.map((st, idx) => {
-            const isCompleted = completedStageIds.includes(st.id);
-            const isCurrent = idx === stageIdx;
-            const isUnlocked = idx <= highestUnlockedIdx || isCompleted || isCurrent;
+        {/* Row 2: Horizontal Stage Chips */}
+        {stages.length > 1 && (
+          <div
+            className={`${
+              isWideQuestion ? 'max-w-6xl' : 'max-w-4xl'
+            } mx-auto px-2.5 sm:px-4 h-[40px] flex items-center gap-1.5 overflow-x-auto border-t ${
+              isLightMode ? 'border-slate-100' : 'border-slate-800/80'
+            }`}
+            style={{ scrollbarWidth: 'none' }}
+          >
+            {stages.map((st, idx) => {
+              const isCompleted = completedStageIds.includes(st.id);
+              const isCurrent = idx === stageIdx;
+              const isUnlocked = idx <= highestUnlockedIdx || isCompleted || isCurrent;
 
-            let pillClass = isLightMode
-              ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
-              : 'bg-slate-900/60 border-slate-800 text-slate-600 cursor-not-allowed';
+              let pillClass = isLightMode
+                ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
+                : 'bg-slate-900/60 border-slate-800 text-slate-600 cursor-not-allowed';
 
-            if (isCurrent) {
-              pillClass =
-                'bg-indigo-600 border-indigo-600 text-white font-bold shadow-sm cursor-pointer';
-            } else if (isCompleted) {
-              pillClass = isLightMode
-                ? 'bg-emerald-50 border-emerald-300 text-emerald-800 font-semibold hover:bg-emerald-100 cursor-pointer'
-                : 'bg-emerald-950/50 border-emerald-500/50 text-emerald-300 font-semibold hover:bg-emerald-900/50 cursor-pointer';
-            } else if (isUnlocked) {
-              pillClass = isLightMode
-                ? 'bg-white border-indigo-300 text-indigo-700 font-semibold hover:bg-indigo-50 cursor-pointer'
-                : 'bg-[#0c1642] border-cyan-500/40 text-cyan-200 font-semibold cursor-pointer';
-            }
+              if (isCurrent) {
+                pillClass = 'bg-indigo-600 border-indigo-600 text-white font-bold cursor-pointer';
+              } else if (isCompleted) {
+                pillClass = isLightMode
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-700 font-semibold cursor-pointer'
+                  : 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300 font-semibold cursor-pointer';
+              } else if (isUnlocked) {
+                pillClass = isLightMode
+                  ? 'bg-white border-indigo-200 text-indigo-700 font-semibold cursor-pointer'
+                  : 'bg-[#0c1642] border-cyan-500/40 text-cyan-200 font-semibold cursor-pointer';
+              }
 
-            return (
-              <button
-                key={st.id || idx}
-                type="button"
-                disabled={!isUnlocked}
-                onClick={() => isUnlocked && enterStage(idx, 'theory')}
-                className={`shrink-0 px-3.5 py-2 rounded-xl border text-xs sm:text-sm flex items-center gap-1.5 transition-all ${pillClass}`}
-              >
-                {isCompleted ? (
-                  <CheckCircle2 size={14} className={isCurrent ? 'text-emerald-300' : 'text-emerald-500'} />
-                ) : !isUnlocked ? (
-                  <Lock size={13} />
-                ) : null}
-                <span>Trạm {idx + 1}</span>
-              </button>
-            );
-          })}
-        </div>
+              return (
+                <button
+                  key={st.id || idx}
+                  type="button"
+                  disabled={!isUnlocked}
+                  onClick={() => isUnlocked && enterStage(idx, 'theory')}
+                  className={`shrink-0 h-7 px-2.5 rounded-full border text-xs inline-flex items-center gap-1 transition-all ${pillClass}`}
+                >
+                  {isCompleted ? (
+                    <CheckCircle2
+                      size={12}
+                      className={isCurrent ? 'text-emerald-300' : 'text-emerald-500'}
+                    />
+                  ) : !isUnlocked ? (
+                    <Lock size={11} />
+                  ) : null}
+                  <span>Trạm {idx + 1}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Thin Progress Line during Questions */}
+        {phase === 'questions' && (
+          <div className="w-full h-1 bg-slate-200 dark:bg-slate-800">
+            <div
+              className="h-full bg-indigo-600 transition-all duration-300"
+              style={{ width: `${questionProgressPercent}%` }}
+            />
+          </div>
+        )}
       </div>
 
-      {/* PHASE 1: STAGE THEORY */}
-      {phase === 'theory' && currentStage && (
-        <div
-          className={`rounded-2xl border p-6 sm:p-8 shadow-sm flex flex-col gap-5 ${
-            isLightMode
-              ? 'bg-white border-slate-200'
-              : 'bg-[#08102d] border-slate-800'
-          }`}
-        >
-          <div className="flex flex-col gap-2 pb-4 border-b border-slate-200/70 dark:border-slate-800">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-indigo-600 text-white">
-                Giai đoạn {stageIdx + 1} / {stages.length}
-              </span>
-              <span
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border ${
-                  isLightMode
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                    : 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300'
+      {/* MAIN CONTENT */}
+      <div
+        className={`flex-1 w-full ${
+          isWideQuestion ? 'max-w-6xl' : 'max-w-4xl'
+        } mx-auto px-3 sm:px-4 py-3 sm:py-5`}
+      >
+        {/* PHASE 1: STAGE THEORY */}
+        {phase === 'theory' && currentStage && (
+          <div
+            className={`rounded-2xl border p-4 sm:p-7 flex flex-col gap-4 ${
+              isLightMode
+                ? 'bg-white border-slate-200 shadow-xs'
+                : 'bg-[#08102d] border-slate-800'
+            }`}
+          >
+            <div className="flex flex-col gap-1 pb-3 border-b border-slate-200/70 dark:border-slate-800">
+              <h2
+                className={`text-lg sm:text-xl font-extrabold m-0 leading-snug ${
+                  isLightMode ? 'text-slate-900' : 'text-white'
                 }`}
               >
-                <Target size={13} />
-                Chốt trạm: ≥ {passThreshold}%
-              </span>
+                {currentStage.title}
+              </h2>
+              {currentStage.goal && (
+                <p
+                  className={`text-xs sm:text-sm m-0 ${
+                    isLightMode ? 'text-slate-500' : 'text-slate-400'
+                  }`}
+                >
+                  {currentStage.goal}
+                </p>
+              )}
             </div>
 
-            <h2
-              className={`text-xl sm:text-2xl font-extrabold m-0 mt-1 ${
-                isLightMode ? 'text-slate-900' : 'text-white'
-              }`}
-            >
-              {currentStage.title}
-            </h2>
-
-            {currentStage.goal && (
-              <p
-                className={`text-sm sm:text-base m-0 ${
-                  isLightMode ? 'text-slate-600' : 'text-slate-300'
-                }`}
-              >
-                <strong>Mục tiêu:</strong> {currentStage.goal}
-              </p>
-            )}
-          </div>
-
-          {/* Multi-page theory stepper (shown only when stage has > 1 theory page) */}
-          {hasMultipleTheoryPages && (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 flex-wrap">
+            {hasMultipleTheoryPages && (
+              <div className="flex items-center gap-1.5 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
                 {theoryPages.map((pg, pIdx) => {
                   const isActive = pIdx === theoryPageIdx;
                   const isVisited = pIdx < theoryPageIdx;
@@ -407,16 +450,16 @@ const LearnStageRunner = ({
                       key={pg.id || pIdx}
                       type="button"
                       onClick={() => setTheoryPageIdx(pIdx)}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+                      className={`shrink-0 px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer transition-all ${
                         isActive
-                          ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                          ? 'bg-indigo-600 border-indigo-600 text-white'
                           : isVisited
                           ? isLightMode
-                            ? 'bg-emerald-50 border-emerald-300 text-emerald-700 hover:bg-emerald-100'
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
                             : 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
                           : isLightMode
-                          ? 'bg-slate-50 border-slate-200 text-slate-600 hover:border-indigo-300'
-                          : 'bg-slate-900 border-slate-700 text-slate-400 hover:border-slate-500'
+                          ? 'bg-slate-50 border-slate-200 text-slate-600'
+                          : 'bg-slate-900 border-slate-700 text-slate-400'
                       }`}
                     >
                       Trang {pIdx + 1}
@@ -424,197 +467,283 @@ const LearnStageRunner = ({
                   );
                 })}
               </div>
-              <span
-                className={`text-xs font-semibold ${
-                  isLightMode ? 'text-slate-500' : 'text-slate-400'
-                }`}
-              >
-                Lý thuyết {theoryPageIdx + 1} / {theoryPages.length}
-              </span>
-            </div>
-          )}
-
-          {/* Optional page title / subtitle */}
-          {activeTheoryPage && (activeTheoryPage.title || activeTheoryPage.subtitle) && (
-            <div className="flex flex-col gap-1">
-              {activeTheoryPage.title && (
-                <h3
-                  className={`text-base sm:text-lg font-extrabold m-0 ${
-                    isLightMode ? 'text-indigo-700' : 'text-cyan-300'
-                  }`}
-                >
-                  {activeTheoryPage.title}
-                </h3>
-              )}
-              {activeTheoryPage.subtitle && (
-                <p
-                  className={`text-xs sm:text-sm m-0 ${
-                    isLightMode ? 'text-slate-500' : 'text-slate-400'
-                  }`}
-                >
-                  {activeTheoryPage.subtitle}
-                </p>
-              )}
-            </div>
-          )}
-
-          <div className="flex flex-col gap-4">
-            {(activeTheoryPage?.blocks || []).map((block, bIdx) => (
-              <TheoryBlockRenderer key={bIdx} block={block} isLightMode={isLightMode} />
-            ))}
-          </div>
-
-          <div className="pt-4 border-t border-slate-200/70 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              {hasMultipleTheoryPages && theoryPageIdx > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setTheoryPageIdx((prev) => Math.max(0, prev - 1))}
-                  className={`px-5 py-3 rounded-xl border font-bold text-sm sm:text-base flex items-center gap-2 cursor-pointer transition-all ${
-                    isLightMode
-                      ? 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
-                      : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-slate-500'
-                  }`}
-                >
-                  <ArrowLeft size={17} />
-                  <span>Trang trước</span>
-                </button>
-              )}
-            </div>
-
-            {!isLastTheoryPage ? (
-              <button
-                type="button"
-                onClick={() => setTheoryPageIdx((prev) => Math.min(theoryPages.length - 1, prev + 1))}
-                className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-base shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer border-none"
-              >
-                <span>Kế tiếp ({theoryPageIdx + 2}/{theoryPages.length})</span>
-                <ArrowRight size={18} />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleStartStageQuestions}
-                className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-indigo-600 bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 text-white font-extrabold text-base shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer border-none"
-              >
-                <span>Bắt đầu câu hỏi Trạm {stageIdx + 1} ({questions.length} câu)</span>
-                <ArrowRight size={18} />
-              </button>
             )}
-          </div>
-        </div>
-      )}
 
-      {/* PHASE 2: STAGE QUESTIONS */}
-      {phase === 'questions' && currentStage && currentQuestion && (
-        <div className="flex flex-col gap-4">
-          {/* Progress Bar + Peek Theory Toggle */}
-          <div
-            className={`rounded-xl border p-4 flex flex-col gap-2.5 ${
-              isLightMode
-                ? 'bg-white border-slate-200'
-                : 'bg-[#08102d] border-slate-800'
-            }`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="font-bold text-sm sm:text-base truncate">
-                {currentStage.title}
-              </div>
-
-              {theoryPages.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setShowTheoryPeek((prev) => !prev)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-                    showTheoryPeek
-                      ? 'bg-indigo-600 text-white border-indigo-600'
-                      : isLightMode
-                      ? 'bg-indigo-50 border-indigo-200 text-indigo-700 hover:bg-indigo-100'
-                      : 'bg-indigo-950/60 border-indigo-500/40 text-cyan-300'
-                  }`}
-                >
-                  {showTheoryPeek ? <EyeOff size={14} /> : <Eye size={14} />}
-                  <span>{showTheoryPeek ? 'Ẩn lý thuyết trạm' : 'Xem lại lý thuyết trạm'}</span>
-                </button>
-              )}
-            </div>
-
-            <div className="w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all duration-300"
-                style={{
-                  width: `${Math.round(((questionIdx + (checked ? 1 : 0)) / questions.length) * 100)}%`,
-                }}
-              />
-            </div>
-          </div>
-
-          {/* Collapsible Theory Peek */}
-          {showTheoryPeek && theoryPages.length > 0 && (
-            <div
-              className={`rounded-2xl border p-5 flex flex-col gap-3 ${
-                isLightMode
-                  ? 'bg-indigo-50/40 border-indigo-200'
-                  : 'bg-[#0b153c] border-indigo-700/50'
-              }`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-cyan-300">
-                  Lý thuyết cần nhớ — Trạm {stageIdx + 1}
-                </div>
-                {hasMultipleTheoryPages && (
-                  <div className="flex items-center gap-1.5">
-                    {theoryPages.map((pg, pIdx) => (
-                      <button
-                        key={pg.id || pIdx}
-                        type="button"
-                        onClick={() => setPeekPageIdx(pIdx)}
-                        className={`px-2.5 py-1 rounded-md text-xs font-bold border cursor-pointer transition-all ${
-                          peekPageIdx === pIdx
-                            ? 'bg-indigo-600 border-indigo-600 text-white'
-                            : isLightMode
-                            ? 'bg-white border-slate-200 text-slate-600 hover:border-indigo-300'
-                            : 'bg-slate-900 border-slate-700 text-slate-300'
-                        }`}
-                      >
-                        Trang {pIdx + 1}
-                      </button>
-                    ))}
-                  </div>
+            {activeTheoryPage && (activeTheoryPage.title || activeTheoryPage.subtitle) && (
+              <div className="flex flex-col gap-0.5">
+                {activeTheoryPage.title && (
+                  <h3
+                    className={`text-sm sm:text-base font-extrabold m-0 ${
+                      isLightMode ? 'text-indigo-700' : 'text-cyan-300'
+                    }`}
+                  >
+                    {activeTheoryPage.title}
+                  </h3>
+                )}
+                {activeTheoryPage.subtitle && (
+                  <p
+                    className={`text-xs sm:text-sm m-0 ${
+                      isLightMode ? 'text-slate-500' : 'text-slate-400'
+                    }`}
+                  >
+                    {activeTheoryPage.subtitle}
+                  </p>
                 )}
               </div>
-              {activePeekPage?.title && (
-                <div className="text-sm font-bold text-indigo-700 dark:text-cyan-200">
-                  {activePeekPage.title}
-                </div>
-              )}
-              {(activePeekPage?.blocks || []).map((block, bIdx) => (
+            )}
+
+            <div className="flex flex-col gap-3.5">
+              {(activeTheoryPage?.blocks || []).map((block, bIdx) => (
                 <TheoryBlockRenderer key={bIdx} block={block} isLightMode={isLightMode} />
               ))}
             </div>
-          )}
+          </div>
+        )}
 
-          {/* Question Card */}
-          <LearnQuestionCard
-            question={currentQuestion}
-            questionIndex={questionIdx}
-            totalQuestions={questions.length}
-            answer={currentAnswer}
-            onChange={setCurrentAnswer}
-            checked={checked}
-            gradeResult={currentGrade}
-            onSubmitShortcut={handleCheckAnswer}
-            isLightMode={isLightMode}
-          />
+        {/* PHASE 2: STAGE QUESTIONS */}
+        {phase === 'questions' && currentStage && currentQuestion && (
+          <div className="flex flex-col gap-3">
+            {/* On-demand Collapsible Theory Peek */}
+            {showTheoryPeek && theoryPages.length > 0 && (
+              <div
+                className={`rounded-2xl border p-4 flex flex-col gap-3 ${
+                  isLightMode
+                    ? 'bg-indigo-50 border-indigo-200'
+                    : 'bg-[#0b153c] border-indigo-700/50'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-cyan-300">
+                    Lý thuyết Trạm {stageIdx + 1}
+                  </span>
+                  {hasMultipleTheoryPages && (
+                    <div className="flex items-center gap-1">
+                      {theoryPages.map((pg, pIdx) => (
+                        <button
+                          key={pg.id || pIdx}
+                          type="button"
+                          onClick={() => setPeekPageIdx(pIdx)}
+                          className={`px-2 py-0.5 rounded-md text-xs font-bold border cursor-pointer ${
+                            peekPageIdx === pIdx
+                              ? 'bg-indigo-600 border-indigo-600 text-white'
+                              : isLightMode
+                              ? 'bg-white border-slate-200 text-slate-600'
+                              : 'bg-slate-900 border-slate-700 text-slate-300'
+                          }`}
+                        >
+                          {pIdx + 1}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                {activePeekPage?.title && (
+                  <div className="text-sm font-bold text-indigo-800 dark:text-cyan-200">
+                    {activePeekPage.title}
+                  </div>
+                )}
+                {(activePeekPage?.blocks || []).map((block, bIdx) => (
+                  <TheoryBlockRenderer key={bIdx} block={block} isLightMode={isLightMode} />
+                ))}
+              </div>
+            )}
 
-          {/* Action Footer */}
-          <div className="flex justify-end">
-            {!checked ? (
+            <LearnQuestionCard
+              question={currentQuestion}
+              questionIndex={questionIdx}
+              totalQuestions={questions.length}
+              answer={currentAnswer}
+              onChange={setCurrentAnswer}
+              checked={checked}
+              gradeResult={currentGrade}
+              onSubmitShortcut={handleCheckAnswer}
+              isLightMode={isLightMode}
+            />
+          </div>
+        )}
+
+        {/* PHASE 3: MASTERY GATE (STAGE RESULT) */}
+        {phase === 'stage_result' && currentStage && (
+          <div
+            className={`rounded-2xl border p-5 sm:p-8 flex flex-col gap-5 ${
+              isLightMode
+                ? 'bg-white border-slate-200 shadow-xs'
+                : 'bg-[#08102d] border-slate-800'
+            }`}
+          >
+            <div className="text-center flex flex-col items-center gap-2.5">
+              <div
+                className={`w-14 h-14 rounded-2xl flex items-center justify-center ${
+                  stagePassed
+                    ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/70 dark:text-emerald-400'
+                    : 'bg-amber-100 text-amber-600 dark:bg-amber-950/70 dark:text-amber-400'
+                }`}
+              >
+                {stagePassed ? <Trophy size={30} /> : <AlertCircle size={30} />}
+              </div>
+
+              <h2
+                className={`text-xl sm:text-2xl font-extrabold m-0 ${
+                  isLightMode ? 'text-slate-900' : 'text-white'
+                }`}
+              >
+                {stagePassed
+                  ? `Hoàn thành Trạm ${stageIdx + 1}!`
+                  : `Chưa đạt mốc Trạm ${stageIdx + 1}`}
+              </h2>
+
+              <div className="flex items-center gap-2 text-sm sm:text-base font-bold">
+                <span
+                  className={
+                    stagePassed
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-amber-600 dark:text-amber-400'
+                  }
+                >
+                  Đúng {stageCorrectCount}/{stageTotalCount} ({stagePercent}%)
+                </span>
+                <span className="text-slate-400">·</span>
+                <span className={isLightMode ? 'text-slate-500' : 'text-slate-400'}>
+                  Cần ≥ {passThreshold}%
+                </span>
+              </div>
+            </div>
+
+            {wrongStageRecords.length > 0 && (
+              <div className="flex flex-col gap-2.5">
+                <div className="text-xs font-bold uppercase tracking-wider text-rose-500">
+                  Câu cần xem lại ({wrongStageRecords.length})
+                </div>
+                {wrongStageRecords.map((rec, idx) => (
+                  <div
+                    key={rec.question.id || idx}
+                    className={`p-3.5 rounded-xl border text-sm flex flex-col gap-1 ${
+                      isLightMode
+                        ? 'bg-rose-50/70 border-rose-200 text-slate-800'
+                        : 'bg-rose-950/25 border-rose-900/60 text-slate-200'
+                    }`}
+                  >
+                    <div className="font-semibold">
+                      {rec.question.instruction || rec.question.prompt || 'Câu hỏi'}
+                    </div>
+                    {rec.gradeResult?.correctDisplay && (
+                      <div className="text-emerald-700 dark:text-emerald-300 font-bold text-xs sm:text-sm">
+                        Đáp án: {rec.gradeResult.correctDisplay}
+                      </div>
+                    )}
+                    {rec.question.explanation && (
+                      <div className="text-xs opacity-85">{rec.question.explanation}</div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 pt-1">
+              {stagePassed && (
+                <button
+                  type="button"
+                  onClick={handleProceedNextStage}
+                  className="h-11 px-6 rounded-xl bg-indigo-600 active:bg-indigo-700 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 cursor-pointer border-none"
+                >
+                  <span>
+                    {stageIdx + 1 < stages.length
+                      ? `Sang Trạm ${stageIdx + 2}`
+                      : 'Hoàn thành bài học'}
+                  </span>
+                  <ArrowRight size={16} />
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={handleStartStageQuestions}
+                className={`h-11 px-5 rounded-xl border font-bold text-sm flex items-center justify-center gap-2 cursor-pointer ${
+                  stagePassed
+                    ? isLightMode
+                      ? 'bg-slate-50 border-slate-200 text-slate-700'
+                      : 'bg-slate-900 border-slate-700 text-slate-200'
+                    : 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
+                }`}
+              >
+                <RotateCcw size={15} />
+                <span>Làm lại Trạm {stageIdx + 1}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => enterStage(stageIdx, 'theory')}
+                className={`h-11 px-5 rounded-xl border font-bold text-sm flex items-center justify-center gap-2 cursor-pointer ${
+                  isLightMode
+                    ? 'bg-white border-slate-200 text-slate-700'
+                    : 'bg-slate-900 border-slate-700 text-slate-200'
+                }`}
+              >
+                <BookOpen size={15} />
+                <span>Xem lại lý thuyết</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* STICKY BOTTOM ACTION BAR (thumb-friendly on mobile) */}
+      {(phase === 'theory' || phase === 'questions') && currentStage && (
+        <div
+          className={`sticky bottom-0 z-20 border-t px-3 sm:px-4 py-2.5 transition-colors ${
+            isLightMode ? 'bg-white border-slate-200' : 'bg-[#070b24] border-slate-800'
+          }`}
+        >
+          <div
+            className={`${
+              isWideQuestion ? 'max-w-6xl' : 'max-w-4xl'
+            } mx-auto flex items-center justify-between gap-2.5`}
+          >
+            {phase === 'theory' ? (
+              <>
+                {hasMultipleTheoryPages && theoryPageIdx > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setTheoryPageIdx((prev) => Math.max(0, prev - 1))}
+                    className={`h-11 px-4 rounded-xl border font-bold text-sm flex items-center gap-1.5 cursor-pointer shrink-0 ${
+                      isLightMode
+                        ? 'bg-white border-slate-200 text-slate-700'
+                        : 'bg-slate-900 border-slate-700 text-slate-200'
+                    }`}
+                  >
+                    <ArrowLeft size={15} />
+                    <span>Trước</span>
+                  </button>
+                ) : null}
+
+                {!isLastTheoryPage ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setTheoryPageIdx((prev) => Math.min(theoryPages.length - 1, prev + 1))
+                    }
+                    className="flex-1 sm:flex-none sm:ml-auto h-11 px-6 rounded-xl bg-indigo-600 active:bg-indigo-700 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 cursor-pointer border-none"
+                  >
+                    <span>Tiếp ({theoryPageIdx + 2}/{theoryPages.length})</span>
+                    <ArrowRight size={16} />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleStartStageQuestions}
+                    className="flex-1 sm:flex-none sm:ml-auto h-11 px-6 rounded-xl bg-indigo-600 active:bg-indigo-700 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 cursor-pointer border-none"
+                  >
+                    <span>Làm câu hỏi ({questions.length} câu)</span>
+                    <ArrowRight size={16} />
+                  </button>
+                )}
+              </>
+            ) : !checked ? (
               <button
                 type="button"
                 disabled={!canSubmitLearnQuestion(currentQuestion, currentAnswer)}
                 onClick={handleCheckAnswer}
-                className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-extrabold text-base shadow-md transition-all cursor-pointer border-none"
+                className="w-full sm:w-auto sm:ml-auto h-11 px-7 rounded-xl bg-indigo-600 active:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-sm shadow-sm cursor-pointer border-none"
               >
                 Kiểm tra đáp án
               </button>
@@ -622,150 +751,14 @@ const LearnStageRunner = ({
               <button
                 type="button"
                 onClick={handleNextQuestion}
-                className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-base shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer border-none"
+                className="w-full sm:w-auto sm:ml-auto h-11 px-7 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 cursor-pointer border-none"
               >
                 <span>
                   {questionIdx + 1 < questions.length
                     ? 'Câu tiếp theo'
                     : `Xem kết quả Trạm ${stageIdx + 1}`}
                 </span>
-                <ArrowRight size={18} />
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* PHASE 3: MASTERY GATE (STAGE RESULT) */}
-      {phase === 'stage_result' && currentStage && (
-        <div
-          className={`rounded-2xl border p-6 sm:p-8 shadow-sm flex flex-col gap-6 ${
-            isLightMode
-              ? 'bg-white border-slate-200'
-              : 'bg-[#08102d] border-slate-800'
-          }`}
-        >
-          <div className="text-center flex flex-col items-center gap-3">
-            <div
-              className={`w-16 h-16 rounded-2xl flex items-center justify-center ${
-                stagePassed
-                  ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/70 dark:text-emerald-400'
-                  : 'bg-amber-100 text-amber-600 dark:bg-amber-950/70 dark:text-amber-400'
-              }`}
-            >
-              {stagePassed ? <Trophy size={34} /> : <AlertCircle size={34} />}
-            </div>
-
-            <h2
-              className={`text-2xl sm:text-3xl font-extrabold m-0 ${
-                isLightMode ? 'text-slate-900' : 'text-white'
-              }`}
-            >
-              {stagePassed
-                ? `Xuất sắc! Bạn đã chốt Trạm ${stageIdx + 1}`
-                : `Chưa đạt mốc chốt Trạm ${stageIdx + 1}`}
-            </h2>
-
-            <div className="flex items-center gap-3 text-base sm:text-lg font-bold">
-              <span
-                className={
-                  stagePassed ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
-                }
-              >
-                Đúng {stageCorrectCount} / {stageTotalCount} câu ({stagePercent}%)
-              </span>
-              <span className="text-slate-400">•</span>
-              <span className={isLightMode ? 'text-slate-500' : 'text-slate-400'}>
-                Yêu cầu: ≥ {passThreshold}%
-              </span>
-            </div>
-
-            <p
-              className={`text-sm sm:text-base max-w-xl m-0 ${
-                isLightMode ? 'text-slate-600' : 'text-slate-300'
-              }`}
-            >
-              {stagePassed
-                ? stageIdx + 1 < stages.length
-                  ? 'Bạn đã nắm vững kiến thức trạm này và mở khóa trạm tiếp theo!'
-                  : 'Bạn đã chinh phục thành công toàn bộ các trạm trong bài học này!'
-                : 'Đừng lo! Hãy xem lại các câu làm sai bên dưới, ôn lại lý thuyết ngắn và thử lại để nắm chắc kiến thức trước khi sang trạm mới.'}
-            </p>
-          </div>
-
-          {/* Wrong Questions Review */}
-          {wrongStageRecords.length > 0 && (
-            <div className="flex flex-col gap-3">
-              <div className="text-sm font-bold uppercase tracking-wider text-rose-500">
-                Các câu cần lưu ý ({wrongStageRecords.length} câu):
-              </div>
-              {wrongStageRecords.map((rec, idx) => (
-                <div
-                  key={rec.question.id || idx}
-                  className={`p-4 rounded-xl border text-sm flex flex-col gap-1.5 ${
-                    isLightMode
-                      ? 'bg-rose-50/50 border-rose-200 text-slate-800'
-                      : 'bg-rose-950/20 border-rose-900/60 text-slate-200'
-                  }`}
-                >
-                  <div className="font-semibold">
-                    {rec.question.instruction || rec.question.prompt || 'Câu hỏi'}
-                  </div>
-                  {rec.gradeResult?.correctDisplay && (
-                    <div className="text-emerald-700 dark:text-emerald-300 font-bold">
-                      Đáp án đúng: {rec.gradeResult.correctDisplay}
-                    </div>
-                  )}
-                  {rec.question.explanation && (
-                    <div className="text-xs sm:text-sm opacity-85">{rec.question.explanation}</div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Actions */}
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            <button
-              type="button"
-              onClick={() => enterStage(stageIdx, 'theory')}
-              className={`px-5 py-3 rounded-xl border font-bold text-sm sm:text-base flex items-center gap-2 cursor-pointer transition-all ${
-                isLightMode
-                  ? 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
-                  : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-slate-500'
-              }`}
-            >
-              <BookOpen size={17} />
-              <span>Xem lại lý thuyết trạm</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleStartStageQuestions}
-              className={`px-5 py-3 rounded-xl border font-bold text-sm sm:text-base flex items-center gap-2 cursor-pointer transition-all ${
-                stagePassed
-                  ? isLightMode
-                    ? 'bg-indigo-50 border-indigo-300 text-indigo-700 hover:bg-indigo-100'
-                    : 'bg-indigo-950/60 border-indigo-500/50 text-indigo-200'
-                  : 'bg-indigo-600 border-indigo-600 text-white hover:bg-indigo-500 shadow-md'
-              }`}
-            >
-              <RotateCcw size={17} />
-              <span>Làm lại Trạm {stageIdx + 1}</span>
-            </button>
-
-            {stagePassed && (
-              <button
-                type="button"
-                onClick={handleProceedNextStage}
-                className="px-7 py-3 rounded-xl bg-indigo-600 bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 text-white font-extrabold text-sm sm:text-base shadow-md flex items-center gap-2 cursor-pointer border-none"
-              >
-                <span>
-                  {stageIdx + 1 < stages.length
-                    ? `Sang Trạm ${stageIdx + 2}`
-                    : 'Hoàn thành bài học'}
-                </span>
-                <ArrowRight size={18} />
+                <ArrowRight size={16} />
               </button>
             )}
           </div>

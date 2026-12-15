@@ -1,7 +1,8 @@
 // src/pages/WordList.jsx
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Loader2, Layers, Filter, ChevronLeft, ChevronRight, GraduationCap, RefreshCw } from 'lucide-react';
+import { Loader2, ChevronLeft, ChevronRight, RefreshCw, Search, X } from 'lucide-react';
+import { Input } from 'antd';
 import { getFlashcardCatalog } from '@/features/practice/flashcards/services/flashcardService';
 import { getUserHistory } from '@/shared/services/historyService';
 import {
@@ -14,9 +15,7 @@ import PracticeCard from '@/shared/components/practice/PracticeCard';
 import gradesData from '@/shared/data/grades.json';
 import { safeLocalStorageGet } from '@/shared/utils/storageUtils';
 
-const PAGE_SIZE = 10;
-
-// Remember current page per filter key during the session when returning from detail view
+const PAGE_SIZE = 12;
 const lastPageByFilter = {};
 
 const getPageNumbers = (currentPage, totalPages) => {
@@ -41,17 +40,18 @@ const WordList = () => {
   const [dynamicTags, setDynamicTags] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [userHistory, setUserHistory] = useState({});
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchText, setSearchText] = useState('');
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const selectedGrade = searchParams.get('grade') || '';
+  const selectedGrade = searchParams.get('grade') || 'all';
   const selectedTag = searchParams.get('tag') || '';
   const navigate = useNavigate();
 
   const filterKey = `${selectedGrade}__${selectedTag}`;
 
-  // 1. Load user history & dynamic tags for flashcards
   useEffect(() => {
     const fetchInitial = async () => {
       try {
@@ -83,17 +83,10 @@ const WordList = () => {
     return map;
   }, [dynamicTags]);
 
-  // 2. Load flashcards filtered by selected grade & dynamic tag
   useEffect(() => {
     let cancelled = false;
 
     const fetchWords = async () => {
-      if (!selectedGrade && !selectedTag) {
-        setData([]);
-        setCurrentPage(1);
-        return;
-      }
-
       setLoading(true);
       try {
         const allItems = await getFlashcardCatalog();
@@ -130,21 +123,42 @@ const WordList = () => {
     };
 
     fetchWords();
-
     return () => {
       cancelled = true;
     };
   }, [selectedGrade, selectedTag, dynamicTags, filterKey]);
 
+  const filteredBySearch = useMemo(() => {
+    const q = normalizeText(searchText);
+    if (!q) return data;
+    return data.filter((item) =>
+      normalizeText(`${item.title || ''} ${item.shortTitle || ''}`).includes(q)
+    );
+  }, [data, searchText]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredBySearch.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedData = useMemo(() => {
+    const startIdx = (safePage - 1) * PAGE_SIZE;
+    return filteredBySearch.slice(startIdx, startIdx + PAGE_SIZE);
+  }, [filteredBySearch, safePage]);
+
+  const pageNumbers = useMemo(() => getPageNumbers(safePage, totalPages), [safePage, totalPages]);
+
+  const handlePageChange = (page) => {
+    if (page < 1 || page > totalPages || page === safePage) return;
+    lastPageByFilter[filterKey] = page;
+    setCurrentPage(page);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleSelectGrade = (grade) => {
-    const nextParams = { grade };
     setCurrentPage(1);
-    setSearchParams(nextParams);
+    setSearchParams({ grade });
   };
 
   const handleSelectTag = (tagId) => {
-    const nextParams = {};
-    if (selectedGrade) nextParams.grade = selectedGrade;
+    const nextParams = { grade: selectedGrade };
     if (tagId) nextParams.tag = tagId;
     setCurrentPage(1);
     setSearchParams(nextParams);
@@ -161,44 +175,23 @@ const WordList = () => {
       const nextTags = freshTags || [];
       setDynamicTags(nextTags);
 
-      if (selectedGrade || selectedTag) {
-        let filtered = freshItems || [];
-        if (selectedGrade && selectedGrade !== 'all') {
-          filtered = filtered.filter((item) => itemMatchesGrade(item, selectedGrade));
-        }
-        if (selectedTag && selectedTag !== 'all') {
-          const tagObj =
-            nextTags.find((t) => t.id === selectedTag || t.tagKey === selectedTag) ||
-            selectedTag;
-          filtered = filtered.filter((item) => itemMatchesDynamicTag(item, tagObj));
-        }
-        const sortedRes = sortItemsByTitle(filtered);
-        const nextTotalPages = Math.max(1, Math.ceil(sortedRes.length / PAGE_SIZE));
-        setData(sortedRes);
-        setCurrentPage((prev) => Math.min(prev, nextTotalPages));
+      let filtered = freshItems || [];
+      if (selectedGrade && selectedGrade !== 'all') {
+        filtered = filtered.filter((item) => itemMatchesGrade(item, selectedGrade));
       }
+      if (selectedTag && selectedTag !== 'all') {
+        const tagObj =
+          nextTags.find((t) => t.id === selectedTag || t.tagKey === selectedTag) || selectedTag;
+        filtered = filtered.filter((item) => itemMatchesDynamicTag(item, tagObj));
+      }
+      setData(sortItemsByTitle(filtered));
+      setCurrentPage(1);
     } catch (err) {
-      console.error('Failed to refresh flashcards in WordList:', err);
+      console.error('Failed to refresh flashcards:', err);
     } finally {
       setRefreshing(false);
     }
   };
-
-  const totalPages = Math.max(1, Math.ceil(data.length / PAGE_SIZE));
-
-  const paginatedData = useMemo(() => {
-    const startIndex = (currentPage - 1) * PAGE_SIZE;
-    return data.slice(startIndex, startIndex + PAGE_SIZE);
-  }, [data, currentPage]);
-
-  const handlePageChange = (page) => {
-    const clamped = Math.max(1, Math.min(page, totalPages));
-    setCurrentPage(clamped);
-    lastPageByFilter[filterKey] = clamped;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const pageNumbers = getPageNumbers(currentPage, totalPages);
 
   const buildDetailQuery = () => {
     const qs = new URLSearchParams();
@@ -209,174 +202,205 @@ const WordList = () => {
   };
 
   return (
-    <div className="mt-12 min-h-screen p-4 sm:p-8 max-w-7xl mx-auto">
-      {/* Header Section */}
-      <div className="flex flex-col gap-5 mb-8">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h2 className="text-3xl sm:text-4xl font-bold text-white drop-shadow-md flex items-center gap-3">
-              <Layers className="text-yellow-300" />
-              Từ vựng
-            </h2>
-          </div>
-        </div>
-
-        {/* Grade Filter Area */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 text-white/80 mr-2">
-            <GraduationCap size={18} />
-            <span className="text-sm font-medium">Khối:</span>
-          </div>
+    <div className="min-h-screen max-w-6xl mx-auto px-3 sm:px-6 pt-16 pb-12">
+      {/* Compact Header */}
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <h1 className="text-[20px] sm:text-2xl font-bold text-white m-0">Từ vựng</h1>
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => handleSelectGrade('all')}
-            className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all cursor-pointer border
-              ${
-                selectedGrade === 'all'
-                  ? 'bg-yellow-400 border-yellow-300 text-black shadow-lg scale-105'
-                  : 'bg-white/15 border-white/25 text-white hover:bg-white/25'
-              }`}
+            onClick={() => {
+              setSearchOpen((prev) => {
+                if (prev) setSearchText('');
+                return !prev;
+              });
+            }}
+            aria-label="Tìm bộ từ vựng"
+            className={`w-9 h-9 rounded-full border backdrop-blur-md flex items-center justify-center cursor-pointer transition-colors ${
+              searchOpen || searchText
+                ? 'bg-white text-slate-900 border-white'
+                : 'bg-white/18 text-white border-white/25'
+            }`}
           >
-            Tất cả
+            {searchOpen ? <X size={15} /> : <Search size={15} />}
           </button>
-          {gradesData.map((grade) => (
-            <button
-              key={grade}
-              type="button"
-              onClick={() => handleSelectGrade(grade)}
-              className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all cursor-pointer border
-                ${
-                  selectedGrade === grade
-                    ? 'bg-yellow-400 border-yellow-300 text-black shadow-lg scale-105'
-                    : 'bg-white/15 border-white/25 text-white hover:bg-white/25'
-                }`}
-            >
-              {grade}
-            </button>
-          ))}
           <button
             type="button"
             onClick={handleRefresh}
             disabled={refreshing}
-            title="Làm mới dữ liệu"
-            aria-label="Làm mới dữ liệu"
-            className="p-2 rounded-full transition-all cursor-pointer border bg-white/15 border-white/25 text-white hover:bg-white/25 disabled:opacity-60"
+            aria-label="Làm mới"
+            className="w-9 h-9 rounded-full bg-white/18 text-white border border-white/25 backdrop-blur-md flex items-center justify-center cursor-pointer disabled:opacity-60"
           >
-            <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
+            <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
           </button>
         </div>
-
-        {/* Dynamic Tag Filter Area */}
-        {visibleTags.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 text-white/80 mr-2">
-              <Filter size={16} />
-              <span className="text-sm font-medium">Tag:</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => handleSelectTag('')}
-              className={`px-3.5 py-1 rounded-full text-xs sm:text-sm font-medium transition-all cursor-pointer border
-                ${
-                  !selectedTag
-                    ? 'bg-sky-400 border-sky-300 text-slate-950 shadow-md'
-                    : 'bg-white/10 border-white/20 text-white/90 hover:bg-white/20'
-                }`}
-            >
-              Tất cả tag
-            </button>
-            {visibleTags.map((tag) => (
-              <button
-                key={tag.id}
-                type="button"
-                onClick={() => handleSelectTag(tag.id)}
-                className={`px-3.5 py-1 rounded-full text-xs sm:text-sm font-medium transition-all cursor-pointer border
-                  ${
-                    selectedTag === tag.id
-                      ? 'bg-sky-400 border-sky-300 text-slate-950 shadow-md scale-105'
-                      : 'bg-white/10 border-white/20 text-white/90 hover:bg-white/20'
-                  }`}
-              >
-                {tag.name}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
-      {loading ? (
-        <div className="flex justify-center items-center h-64">
-          <Loader2 className="w-12 h-12 text-white animate-spin opacity-80" />
+      {/* Expandable Search */}
+      {searchOpen && (
+        <div className="mb-2.5">
+          <Input
+            autoFocus
+            allowClear
+            size="large"
+            prefix={<Search size={15} className="text-slate-400" />}
+            placeholder="Tìm bộ từ vựng..."
+            value={searchText}
+            onChange={(e) => {
+              setSearchText(e.target.value);
+              setCurrentPage(1);
+            }}
+            style={{ borderRadius: 14 }}
+          />
         </div>
-      ) : !selectedGrade && !selectedTag ? (
-        <div className="flex justify-center items-center h-64 text-white/70 text-lg text-center">
-          Hãy chọn khối lớp ở trên để xem danh sách từ vựng.
+      )}
+
+      {/* Horizontal Grade Chips */}
+      <div
+        className="flex items-center gap-1.5 overflow-x-auto pb-2"
+        style={{ scrollbarWidth: 'none' }}
+      >
+        <button
+          type="button"
+          onClick={() => handleSelectGrade('all')}
+          className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer transition-all ${
+            selectedGrade === 'all'
+              ? 'bg-yellow-400 border-yellow-300 text-slate-950 shadow-xs'
+              : 'bg-white/15 border-white/25 text-white'
+          }`}
+        >
+          Tất cả
+        </button>
+        {gradesData.map((grade) => (
+          <button
+            key={grade}
+            type="button"
+            onClick={() => handleSelectGrade(grade)}
+            className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer transition-all ${
+              selectedGrade === grade
+                ? 'bg-yellow-400 border-yellow-300 text-slate-950 shadow-xs'
+                : 'bg-white/15 border-white/25 text-white'
+            }`}
+          >
+            {grade}
+          </button>
+        ))}
+      </div>
+
+      {/* Horizontal Tag Chips */}
+      {visibleTags.length > 0 && (
+        <div
+          className="flex items-center gap-1.5 overflow-x-auto pb-3"
+          style={{ scrollbarWidth: 'none' }}
+        >
+          <button
+            type="button"
+            onClick={() => handleSelectTag('')}
+            className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold border cursor-pointer transition-all ${
+              !selectedTag
+                ? 'bg-sky-400 border-sky-300 text-slate-950'
+                : 'bg-white/12 border-white/20 text-white/90'
+            }`}
+          >
+            Tất cả chủ đề
+          </button>
+          {visibleTags.map((tag) => (
+            <button
+              key={tag.id}
+              type="button"
+              onClick={() => handleSelectTag(tag.id)}
+              className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold border cursor-pointer transition-all ${
+                selectedTag === tag.id
+                  ? 'bg-sky-400 border-sky-300 text-slate-950'
+                  : 'bg-white/12 border-white/20 text-white/90'
+              }`}
+            >
+              {tag.name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* List Content */}
+      {loading ? (
+        <div className="flex justify-center items-center h-52">
+          <Loader2 className="w-9 h-9 text-white animate-spin opacity-80" />
+        </div>
+      ) : paginatedData.length === 0 ? (
+        <div className="rounded-2xl bg-white/95 p-8 text-center text-slate-500 text-sm shadow-sm mt-1">
+          Chưa có bộ từ vựng nào cho mục này.
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {paginatedData.length > 0 ? (
-              paginatedData.map((item) => (
-                <PracticeCard
-                  key={item.id}
-                  practice={item}
-                  tagLabelMap={tagLabelMap}
-                  userProgress={userHistory[item.id]}
-                  onClick={() => navigate(`/flashcard/${item.id}${buildDetailQuery()}`)}
-                />
-              ))
-            ) : (
-              <div className="col-span-full text-center py-12 text-white/60">
-                Chưa có bộ từ vựng nào cho mục này.
-              </div>
-            )}
+          {/* Mobile Flat Full-Row List */}
+          <div className="sm:hidden rounded-2xl bg-white shadow-md overflow-hidden divide-y divide-slate-100 mt-1">
+            {paginatedData.map((item) => (
+              <PracticeCard
+                key={item.id}
+                variant="row"
+                practice={item}
+                tagLabelMap={tagLabelMap}
+                userProgress={userHistory[item.id]}
+                onClick={() => navigate(`/flashcard/${item.id}${buildDetailQuery()}`)}
+              />
+            ))}
           </div>
 
-          {data.length > 0 && totalPages > 1 && (
-            <div className="mt-8 flex flex-col items-center gap-4">
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handlePageChange(currentPage - 1)}
-                  disabled={currentPage === 1}
-                  className="flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium bg-white/15 border border-white/25 text-white hover:bg-white/25 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
-                >
-                  <ChevronLeft size={16} />
-                  <span>Trước</span>
-                </button>
+          {/* Desktop Card Grid */}
+          <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 mt-2">
+            {paginatedData.map((item) => (
+              <PracticeCard
+                key={item.id}
+                practice={item}
+                tagLabelMap={tagLabelMap}
+                userProgress={userHistory[item.id]}
+                onClick={() => navigate(`/flashcard/${item.id}${buildDetailQuery()}`)}
+              />
+            ))}
+          </div>
 
-                {pageNumbers.map((page, index) =>
-                  page === '...' ? (
-                    <span key={`ellipsis-${index}`} className="px-2 text-white/60 select-none">
-                      ...
-                    </span>
-                  ) : (
-                    <button
-                      key={page}
-                      type="button"
-                      onClick={() => handlePageChange(page)}
-                      className={`min-w-9 h-9 px-3 rounded-full text-sm font-medium transition-all cursor-pointer border
-                        ${
-                          currentPage === page
-                            ? 'bg-yellow-400 border-yellow-300 text-black font-bold shadow-lg scale-105'
-                            : 'bg-white/15 border-white/25 text-white hover:bg-white/25'
-                        }`}
-                    >
-                      {page}
-                    </button>
-                  )
-                )}
+          {totalPages > 1 && (
+            <div className="mt-6 flex items-center justify-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => handlePageChange(safePage - 1)}
+                disabled={safePage === 1}
+                className="flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-white/15 border border-white/25 text-white disabled:opacity-40 cursor-pointer"
+              >
+                <ChevronLeft size={14} />
+                <span>Trước</span>
+              </button>
 
-                <button
-                  type="button"
-                  onClick={() => handlePageChange(currentPage + 1)}
-                  disabled={currentPage === totalPages}
-                  className="flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium bg-white/15 border border-white/25 text-white hover:bg-white/25 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
-                >
-                  <span>Sau</span>
-                  <ChevronRight size={16} />
-                </button>
-              </div>
+              {pageNumbers.map((page, index) =>
+                page === '...' ? (
+                  <span key={`ellipsis-${index}`} className="px-1.5 text-white/60 text-xs">
+                    ...
+                  </span>
+                ) : (
+                  <button
+                    key={page}
+                    type="button"
+                    onClick={() => handlePageChange(page)}
+                    className={`min-w-8 h-8 px-2.5 rounded-full text-xs font-bold cursor-pointer border ${
+                      safePage === page
+                        ? 'bg-yellow-400 border-yellow-300 text-slate-950'
+                        : 'bg-white/15 border-white/25 text-white'
+                    }`}
+                  >
+                    {page}
+                  </button>
+                )
+              )}
+
+              <button
+                type="button"
+                onClick={() => handlePageChange(safePage + 1)}
+                disabled={safePage === totalPages}
+                className="flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-white/15 border border-white/25 text-white disabled:opacity-40 cursor-pointer"
+              >
+                <span>Sau</span>
+                <ChevronRight size={14} />
+              </button>
             </div>
           )}
         </>

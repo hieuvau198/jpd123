@@ -1,7 +1,8 @@
 // src/pages/QuizList.jsx
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Loader2, Library, Filter, GraduationCap, RefreshCw } from 'lucide-react';
+import { Loader2, RefreshCw, Search, X } from 'lucide-react';
+import { Input } from 'antd';
 import { getQuizCatalog } from '@/features/practice/quizzes/services/quizService';
 import { getUserHistory } from '@/shared/services/historyService';
 import {
@@ -18,15 +19,16 @@ const QuizList = () => {
   const [data, setData] = useState([]);
   const [dynamicTags, setDynamicTags] = useState([]);
   const [userHistory, setUserHistory] = useState({});
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchText, setSearchText] = useState('');
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const selectedGrade = searchParams.get('grade') || '';
+  const selectedGrade = searchParams.get('grade') || 'all';
   const selectedTag = searchParams.get('tag') || '';
   const navigate = useNavigate();
 
-  // 1. Load user history & dynamic tags for quizzes
   useEffect(() => {
     const fetchInitial = async () => {
       try {
@@ -58,16 +60,10 @@ const QuizList = () => {
     return map;
   }, [dynamicTags]);
 
-  // 2. Load quizzes filtered by selected grade & dynamic tag
   useEffect(() => {
     let cancelled = false;
 
     const fetchQuizzes = async () => {
-      if (!selectedGrade && !selectedTag) {
-        setData([]);
-        return;
-      }
-
       setLoading(true);
       try {
         const allItems = await getQuizCatalog();
@@ -84,8 +80,7 @@ const QuizList = () => {
           filtered = filtered.filter((item) => itemMatchesDynamicTag(item, tagObj));
         }
 
-        const sortedRes = sortItemsByTitle(filtered);
-        setData(sortedRes);
+        setData(sortItemsByTitle(filtered));
       } catch (error) {
         console.error('Error fetching quizzes:', error);
         if (!cancelled) setData([]);
@@ -100,13 +95,20 @@ const QuizList = () => {
     };
   }, [selectedGrade, selectedTag, dynamicTags]);
 
+  const displayedData = useMemo(() => {
+    const q = normalizeText(searchText);
+    if (!q) return data;
+    return data.filter((item) =>
+      normalizeText(`${item.title || ''} ${item.shortTitle || ''}`).includes(q)
+    );
+  }, [data, searchText]);
+
   const handleSelectGrade = (grade) => {
     setSearchParams({ grade });
   };
 
   const handleSelectTag = (tagId) => {
-    const nextParams = {};
-    if (selectedGrade) nextParams.grade = selectedGrade;
+    const nextParams = { grade: selectedGrade };
     if (tagId) nextParams.tag = tagId;
     setSearchParams(nextParams);
   };
@@ -122,19 +124,16 @@ const QuizList = () => {
       const nextTags = freshTags || [];
       setDynamicTags(nextTags);
 
-      if (selectedGrade || selectedTag) {
-        let filtered = freshItems || [];
-        if (selectedGrade && selectedGrade !== 'all') {
-          filtered = filtered.filter((item) => itemMatchesGrade(item, selectedGrade));
-        }
-        if (selectedTag && selectedTag !== 'all') {
-          const tagObj =
-            nextTags.find((t) => t.id === selectedTag || t.tagKey === selectedTag) ||
-            selectedTag;
-          filtered = filtered.filter((item) => itemMatchesDynamicTag(item, tagObj));
-        }
-        setData(sortItemsByTitle(filtered));
+      let filtered = freshItems || [];
+      if (selectedGrade && selectedGrade !== 'all') {
+        filtered = filtered.filter((item) => itemMatchesGrade(item, selectedGrade));
       }
+      if (selectedTag && selectedTag !== 'all') {
+        const tagObj =
+          nextTags.find((t) => t.id === selectedTag || t.tagKey === selectedTag) || selectedTag;
+        filtered = filtered.filter((item) => itemMatchesDynamicTag(item, tagObj));
+      }
+      setData(sortItemsByTitle(filtered));
     } catch (error) {
       console.error('Error refreshing quizzes:', error);
     } finally {
@@ -151,113 +150,150 @@ const QuizList = () => {
   };
 
   return (
-    <div className="min-h-screen p-4 sm:p-8 max-w-7xl mx-auto">
-      {/* Header Section */}
-      <div className="flex flex-col gap-5 mb-8">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h2 className="mt-8 text-3xl sm:text-4xl font-bold text-white drop-shadow-md flex items-center gap-3">
-              <Library className="text-yellow-300" />
-              Bài tập
-            </h2>
-          </div>
-        </div>
-
-        {/* Grade Filter Area */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 text-white/80 mr-2">
-            <GraduationCap size={18} />
-            <span className="text-sm font-medium">Khối:</span>
-          </div>
+    <div className="min-h-screen max-w-6xl mx-auto px-3 sm:px-6 pt-16 pb-12">
+      {/* Compact Header */}
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <h1 className="text-[20px] sm:text-2xl font-bold text-white m-0">Bài tập</h1>
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => handleSelectGrade('all')}
-            className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all cursor-pointer border
-              ${
-                selectedGrade === 'all'
-                  ? 'bg-yellow-400 border-yellow-300 text-black shadow-lg scale-105'
-                  : 'bg-white/15 border-white/25 text-white hover:bg-white/25'
-              }`}
+            onClick={() => {
+              setSearchOpen((prev) => {
+                if (prev) setSearchText('');
+                return !prev;
+              });
+            }}
+            aria-label="Tìm bài tập"
+            className={`w-9 h-9 rounded-full border backdrop-blur-md flex items-center justify-center cursor-pointer transition-colors ${
+              searchOpen || searchText
+                ? 'bg-white text-slate-900 border-white'
+                : 'bg-white/18 text-white border-white/25'
+            }`}
           >
-            Tất cả
+            {searchOpen ? <X size={15} /> : <Search size={15} />}
           </button>
-          {gradesData.map((grade) => (
-            <button
-              key={grade}
-              type="button"
-              onClick={() => handleSelectGrade(grade)}
-              className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all cursor-pointer border
-                ${
-                  selectedGrade === grade
-                    ? 'bg-yellow-400 border-yellow-300 text-black shadow-lg scale-105'
-                    : 'bg-white/15 border-white/25 text-white hover:bg-white/25'
-                }`}
-            >
-              {grade}
-            </button>
-          ))}
           <button
             type="button"
             onClick={handleRefresh}
             disabled={refreshing}
-            title="Làm mới dữ liệu"
-            aria-label="Làm mới dữ liệu"
-            className="p-2 rounded-full transition-all cursor-pointer border bg-white/15 border-white/25 text-white hover:bg-white/25 disabled:opacity-60"
+            aria-label="Làm mới"
+            className="w-9 h-9 rounded-full bg-white/18 text-white border border-white/25 backdrop-blur-md flex items-center justify-center cursor-pointer disabled:opacity-60"
           >
-            <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
+            <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
           </button>
         </div>
-
-        {/* Dynamic Tag Filter Area */}
-        {visibleTags.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 text-white/80 mr-2">
-              <Filter size={16} />
-              <span className="text-sm font-medium">Tag:</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => handleSelectTag('')}
-              className={`px-3.5 py-1 rounded-full text-xs sm:text-sm font-medium transition-all cursor-pointer border
-                ${
-                  !selectedTag
-                    ? 'bg-emerald-400 border-emerald-300 text-slate-950 shadow-md'
-                    : 'bg-white/10 border-white/20 text-white/90 hover:bg-white/20'
-                }`}
-            >
-              Tất cả tag
-            </button>
-            {visibleTags.map((tag) => (
-              <button
-                key={tag.id}
-                type="button"
-                onClick={() => handleSelectTag(tag.id)}
-                className={`px-3.5 py-1 rounded-full text-xs sm:text-sm font-medium transition-all cursor-pointer border
-                  ${
-                    selectedTag === tag.id
-                      ? 'bg-emerald-400 border-emerald-300 text-slate-950 shadow-md scale-105'
-                      : 'bg-white/10 border-white/20 text-white/90 hover:bg-white/20'
-                  }`}
-              >
-                {tag.name}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
-      {loading ? (
-        <div className="flex justify-center items-center h-64">
-          <Loader2 className="w-12 h-12 text-white animate-spin opacity-80" />
+      {/* Expandable Search */}
+      {searchOpen && (
+        <div className="mb-2.5">
+          <Input
+            autoFocus
+            allowClear
+            size="large"
+            prefix={<Search size={15} className="text-slate-400" />}
+            placeholder="Tìm bài tập..."
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            style={{ borderRadius: 14 }}
+          />
         </div>
-      ) : !selectedGrade && !selectedTag ? (
-        <div className="flex justify-center items-center h-64 text-white/70 text-lg text-center">
-          Hãy chọn khối lớp ở trên để xem danh sách bài tập.
+      )}
+
+      {/* Horizontal Grade Chips */}
+      <div
+        className="flex items-center gap-1.5 overflow-x-auto pb-2"
+        style={{ scrollbarWidth: 'none' }}
+      >
+        <button
+          type="button"
+          onClick={() => handleSelectGrade('all')}
+          className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer transition-all ${
+            selectedGrade === 'all'
+              ? 'bg-yellow-400 border-yellow-300 text-slate-950 shadow-xs'
+              : 'bg-white/15 border-white/25 text-white'
+          }`}
+        >
+          Tất cả
+        </button>
+        {gradesData.map((grade) => (
+          <button
+            key={grade}
+            type="button"
+            onClick={() => handleSelectGrade(grade)}
+            className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer transition-all ${
+              selectedGrade === grade
+                ? 'bg-yellow-400 border-yellow-300 text-slate-950 shadow-xs'
+                : 'bg-white/15 border-white/25 text-white'
+            }`}
+          >
+            {grade}
+          </button>
+        ))}
+      </div>
+
+      {/* Horizontal Tag Chips */}
+      {visibleTags.length > 0 && (
+        <div
+          className="flex items-center gap-1.5 overflow-x-auto pb-3"
+          style={{ scrollbarWidth: 'none' }}
+        >
+          <button
+            type="button"
+            onClick={() => handleSelectTag('')}
+            className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold border cursor-pointer transition-all ${
+              !selectedTag
+                ? 'bg-emerald-400 border-emerald-300 text-slate-950'
+                : 'bg-white/12 border-white/20 text-white/90'
+            }`}
+          >
+            Tất cả chủ đề
+          </button>
+          {visibleTags.map((tag) => (
+            <button
+              key={tag.id}
+              type="button"
+              onClick={() => handleSelectTag(tag.id)}
+              className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold border cursor-pointer transition-all ${
+                selectedTag === tag.id
+                  ? 'bg-emerald-400 border-emerald-300 text-slate-950'
+                  : 'bg-white/12 border-white/20 text-white/90'
+              }`}
+            >
+              {tag.name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* List Content */}
+      {loading ? (
+        <div className="flex justify-center items-center h-52">
+          <Loader2 className="w-9 h-9 text-white animate-spin opacity-80" />
+        </div>
+      ) : displayedData.length === 0 ? (
+        <div className="rounded-2xl bg-white/95 p-8 text-center text-slate-500 text-sm shadow-sm mt-1">
+          Chưa có bài tập nào cho mục này.
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {data.length > 0 ? (
-            data.map((item) => (
+        <>
+          {/* Mobile Flat Full-Row List */}
+          <div className="sm:hidden rounded-2xl bg-white shadow-md overflow-hidden divide-y divide-slate-100 mt-1">
+            {displayedData.map((item) => (
+              <PracticeCard
+                key={item.id}
+                variant="row"
+                practice={item}
+                tagLabelMap={tagLabelMap}
+                userProgress={userHistory[item.id]}
+                onClick={() => navigate(`/practice/${item.id}${buildDetailQuery()}`)}
+              />
+            ))}
+          </div>
+
+          {/* Desktop Card Grid */}
+          <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 mt-2">
+            {displayedData.map((item) => (
               <PracticeCard
                 key={item.id}
                 practice={item}
@@ -265,13 +301,9 @@ const QuizList = () => {
                 userProgress={userHistory[item.id]}
                 onClick={() => navigate(`/practice/${item.id}${buildDetailQuery()}`)}
               />
-            ))
-          ) : (
-            <div className="col-span-full text-center py-12 text-white/60">
-              Chưa có bài tập nào cho mục này.
-            </div>
-          )}
-        </div>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );
