@@ -204,7 +204,7 @@ const ReadingSectionView = ({
   };
 
   const passageBoxClass = isLightMode
-    ? 'bg-amber-50/70 border-amber-200 text-slate-800'
+    ? 'bg-amber-50 border-amber-200 text-slate-800'
     : 'bg-[#08102e] border-cyan-900/60 text-slate-100';
 
   const renderQuestionContent = (item, embedded = false) => {
@@ -253,15 +253,15 @@ const ReadingSectionView = ({
 
     return (
       <div className="flex flex-col">
-        {/* Sticky resizable/collapsible Passage Pane */}
+        {/* Sticky resizable/collapsible Passage Pane (fully opaque) */}
         <div
-          className={`sticky ${mobileStickyTopClass} z-20 border-y sm:border sm:rounded-xl overflow-hidden shadow-sm transition-all ${passageBoxClass}`}
+          className={`sticky ${mobileStickyTopClass} z-20 border-b sm:border sm:rounded-xl overflow-hidden shadow-sm transition-all ${passageBoxClass}`}
         >
           {/* Compact Passage Header Bar */}
           <div
             className={`px-3.5 py-2 flex items-center justify-between gap-2 ${
               passageMode !== 'collapsed'
-                ? `border-b ${isLightMode ? 'border-amber-200/80' : 'border-slate-700/70'}`
+                ? `border-b ${isLightMode ? 'border-amber-200' : 'border-slate-700'}`
                 : ''
             }`}
           >
@@ -294,8 +294,8 @@ const ReadingSectionView = ({
                   }
                   className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold border cursor-pointer transition-colors ${
                     isLightMode
-                      ? 'bg-white/80 border-amber-300/80 text-amber-900 active:bg-amber-100'
-                      : 'bg-slate-900/70 border-slate-700 text-amber-300 active:bg-slate-800'
+                      ? 'bg-white border-amber-300 text-amber-900 active:bg-amber-100'
+                      : 'bg-slate-900 border-slate-700 text-amber-300 active:bg-slate-800'
                   }`}
                 >
                   {passageMode === 'expanded' ? (
@@ -320,8 +320,8 @@ const ReadingSectionView = ({
                 aria-label={passageMode === 'collapsed' ? 'Mở bài đọc' : 'Thu gọn bài đọc'}
                 className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold border cursor-pointer transition-colors ${
                   isLightMode
-                    ? 'bg-white/80 border-amber-300/80 text-amber-900 active:bg-amber-100'
-                    : 'bg-slate-900/70 border-slate-700 text-amber-300 active:bg-slate-800'
+                    ? 'bg-white border-amber-300 text-amber-900 active:bg-amber-100'
+                    : 'bg-slate-900 border-slate-700 text-amber-300 active:bg-slate-800'
                 }`}
               >
                 {passageMode === 'collapsed' ? (
@@ -351,12 +351,12 @@ const ReadingSectionView = ({
 
         {/* Questions List Strip */}
         <div
-          className={`px-3.5 py-2 mt-2 flex items-center justify-between gap-2 text-xs font-semibold ${
+          className={`px-3.5 py-2 flex items-center justify-between gap-2 text-xs font-semibold ${
             isLightMode ? 'text-slate-600' : 'text-slate-400'
           }`}
         >
           <span>
-            Câu hỏi ({answeredInSection}/{visibleQuestions.length}) · Chạm để mở
+            Câu hỏi ({answeredInSection}/{visibleQuestions.length})
           </span>
 
           {visibleQuestions.length > 1 && (

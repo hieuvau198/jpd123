@@ -135,15 +135,7 @@ const CollapsibleQuestionItem = ({
             >
               {answerBadge}
             </span>
-          ) : (
-            <span
-              className={`text-[11px] font-medium ${
-                isLightMode ? 'text-slate-400' : 'text-slate-500'
-              }`}
-            >
-              Chưa chọn
-            </span>
-          )}
+          ) : null}
 
           <ChevronDown
             size={16}

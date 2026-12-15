@@ -336,10 +336,10 @@ const ExamSession = ({ data, onHome }) => {
     >
       {/* MOBILE / TABLET (< xl) STICKY TOP BAR + HORIZONTAL SECTION CHIPS */}
       <div
-        className={`sticky top-0 z-30 xl:hidden border-b backdrop-blur-md transition-colors ${
+        className={`sticky top-0 z-30 xl:hidden border-b transition-colors ${
           isLightMode
-            ? 'bg-white/95 border-slate-200/90 shadow-xs'
-            : 'bg-[#070b24]/95 border-slate-800/90 shadow-md'
+            ? 'bg-white border-slate-200 shadow-xs'
+            : 'bg-[#070b24] border-slate-800 shadow-md'
         }`}
       >
         {/* Row 1: Compact Back + Timer + Progress + Sheet + Submit */}
@@ -483,11 +483,11 @@ const ExamSession = ({ data, onHome }) => {
       <div className="xl:flex xl:items-start">
         <ExamHeaderBar {...headerBarProps} />
 
-        <div className="flex-1 min-w-0 max-w-7xl mx-auto px-0 sm:px-4 pt-2 sm:pt-4 xl:pt-6">
+        <div className="flex-1 min-w-0 max-w-7xl mx-auto px-0 sm:px-4 pt-0 sm:pt-4 xl:pt-6">
           {/* Submitted Result Summary Strip */}
           {submitted && gradeResult && (
             <div
-              className={`mb-3 sm:mb-6 mx-2.5 sm:mx-0 p-3.5 sm:p-5 rounded-xl sm:rounded-2xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
+              className={`mt-2.5 sm:mt-0 mb-3 sm:mb-6 mx-2.5 sm:mx-0 p-3.5 sm:p-5 rounded-xl sm:rounded-2xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
                 isLightMode
                   ? 'bg-white border-emerald-200 shadow-xs'
                   : 'bg-[#070f2b] border-emerald-500/40'
@@ -578,67 +578,71 @@ const ExamSession = ({ data, onHome }) => {
                     key={sec.id || idx}
                     className={`sm:rounded-2xl sm:border sm:p-6 sm:shadow-sm ${
                       isLightMode
-                        ? 'sm:bg-white/80 sm:border-slate-200'
+                        ? 'sm:bg-white sm:border-slate-200'
                         : 'sm:bg-[#05081f] sm:border-slate-800/90'
                     }`}
                   >
-                    {/* Section Header */}
-                    <div
-                      className={`px-3.5 sm:px-0 pb-2.5 sm:pb-4 mb-2 sm:mb-5 border-b ${
-                        isLightMode ? 'border-slate-200/80' : 'border-slate-800'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2 mb-1">
-                        <div className="flex items-center gap-1.5">
+                    {/* Section Header: Desktop only (on mobile, section chips already identify the section; instructions are omitted to maximize content space) */}
+                    {!isCompactLayout ? (
+                      <div
+                        className={`pb-4 mb-5 border-b ${
+                          isLightMode ? 'border-slate-200/80' : 'border-slate-800'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5 mb-1">
                           <span className="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[11px] font-bold uppercase tracking-wider">
                             Phần {idx + 1}
                           </span>
                           <span
                             className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
                               isLightMode
-                                ? 'bg-white sm:bg-slate-100 border-slate-200 text-slate-600'
+                                ? 'bg-slate-100 border-slate-200 text-slate-600'
                                 : 'bg-slate-900 border-slate-700 text-cyan-300'
                             }`}
                           >
                             {SECTION_TYPE_LABELS[sec.type] || 'Bài tập'}
                           </span>
                         </div>
-
-                        {canToggleCompact && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setCompactSectionMap((prev) => ({
-                                ...prev,
-                                [idx]: !prev[idx],
-                              }));
-                              setOpenCompactQuestionId(null);
-                            }}
-                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold border cursor-pointer ${
-                              isLightMode
-                                ? 'bg-white border-slate-300 text-indigo-700 active:bg-indigo-50'
-                                : 'bg-slate-900 border-slate-700 text-cyan-300 active:bg-slate-800'
+                        <h2 className="text-xl font-bold m-0 leading-snug">{sec.title}</h2>
+                        {sec.instructions && (
+                          <p
+                            className={`text-sm mt-1 mb-0 ${
+                              isLightMode ? 'text-slate-600' : 'text-slate-400'
                             }`}
                           >
-                            <ChevronsUpDown size={12} />
-                            <span>{isCompactNonReading ? 'Mở tất cả' : 'Thu gọn'}</span>
-                          </button>
+                            {renderRichText(sec.instructions)}
+                          </p>
                         )}
                       </div>
-
-                      <h2 className="text-base sm:text-xl font-bold m-0 leading-snug">
-                        {sec.title}
-                      </h2>
-                      {sec.instructions && (
-                        <p
-                          className={`text-xs sm:text-sm mt-1 mb-0 ${
-                            isLightMode ? 'text-slate-600' : 'text-slate-400'
+                    ) : canToggleCompact ? (
+                      <div className="px-3 py-2 flex items-center justify-between gap-2">
+                        <span
+                          className={`text-xs font-semibold ${
+                            isLightMode ? 'text-slate-500' : 'text-slate-400'
                           }`}
                         >
-                          {renderRichText(sec.instructions)}
-                        </p>
-                      )}
-                    </div>
+                          {filteredItems.length} câu hỏi
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCompactSectionMap((prev) => ({
+                              ...prev,
+                              [idx]: !prev[idx],
+                            }));
+                            setOpenCompactQuestionId(null);
+                          }}
+                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold border cursor-pointer ${
+                            isLightMode
+                              ? 'bg-white border-slate-300 text-indigo-700 active:bg-indigo-50'
+                              : 'bg-slate-900 border-slate-700 text-cyan-300 active:bg-slate-800'
+                          }`}
+                        >
+                          <ChevronsUpDown size={12} />
+                          <span>{isCompactNonReading ? 'Mở tất cả' : 'Thu gọn'}</span>
+                        </button>
+                      </div>
+                    ) : null}
 
                     {isReadingSection ? (
                       <ReadingSectionView
@@ -695,7 +699,7 @@ const ExamSession = ({ data, onHome }) => {
                         })}
                       </div>
                     ) : (
-                      <div className="px-2.5 sm:px-0 flex flex-col gap-3 sm:gap-4">
+                      <div className="px-2.5 pt-2.5 sm:px-0 sm:pt-0 flex flex-col gap-3 sm:gap-4">
                         {filteredItems.map((item) => renderSingleQuestion(item, false))}
                       </div>
                     )}
