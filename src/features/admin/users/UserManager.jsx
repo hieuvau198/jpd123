@@ -1,5 +1,5 @@
 // src/components/admin/UserManager/UserManager.jsx
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Button,
@@ -9,30 +9,48 @@ import {
   Popconfirm,
   message,
   Typography,
-  Tooltip
+  Tooltip,
 } from 'antd';
-import { UserPlus, Edit2, Trash2, Users, Search, History, Calendar, ArrowLeft, Coins } from 'lucide-react';
+import {
+  UserPlus,
+  Edit2,
+  Trash2,
+  Users,
+  Search,
+  History,
+  Calendar,
+  ArrowLeft,
+  Coins,
+  AlertCircle,
+} from 'lucide-react';
+import dayjs from 'dayjs';
 import {
   getAllUsers,
   createUser,
   updateUser,
   deleteUsers,
-  getAllGroups
+  getAllGroups,
 } from '@/shared/services/userService';
 import { getAllHistories } from '@/shared/services/historyService';
 import { getAllSubjects } from '@/shared/services/subjectService';
+import { getAllCourses } from '@/shared/services/courseService';
+import { getAllClasses } from '@/shared/services/classService';
+import { getAllDefaultSlots } from '@/shared/services/slotService';
+import { getAllPaymentMethods } from '@/shared/services/paymentMethodService';
+import { formatCurrency } from '@/shared/utils/currencyUtils';
 import gradesData from '@/shared/data/grades.json';
 import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 import UserFilter from './UserFilter';
 import UserModal from './UserModal';
 import UserHistoryModal from './UserHistoryModal';
+import StudentQuickDetailPanel from './StudentQuickDetailPanel';
 import StudentScheduleModal from '@/features/admin/schedule/StudentScheduleModal';
 
 const { Title, Text } = Typography;
 
 const normalizeVietnamese = (str) => {
   if (!str) return '';
-  return str
+  return String(str)
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/đ/g, 'd')
@@ -41,17 +59,47 @@ const normalizeVietnamese = (str) => {
     .trim();
 };
 
+const getUserStatusMeta = (record) => {
+  const isInactive = record.status === 'inactive';
+  const role = record.role || 'Student';
+  if (role === 'Teacher') {
+    return isInactive
+      ? { label: 'Đã nghỉ dạy', color: 'default' }
+      : { label: 'Đang dạy', color: 'success' };
+  }
+  if (role === 'Admin') {
+    return isInactive
+      ? { label: 'Ngưng hoạt động', color: 'default' }
+      : { label: 'Đang hoạt động', color: 'success' };
+  }
+  return isInactive
+    ? { label: 'Đã nghỉ', color: 'default' }
+    : { label: 'Đang học', color: 'success' };
+};
+
 const UserManager = () => {
   const navigate = useNavigate();
+  const detailPanelRef = useRef(null);
+
   const [users, setUsers] = useState([]);
   const [groups, setGroups] = useState([]);
   const [subjects, setSubjects] = useState([]);
+  const [courses, setCourses] = useState([]);
+  const [classes, setClasses] = useState([]);
+  const [defaultSlots, setDefaultSlots] = useState([]);
+  const [paymentMethods, setPaymentMethods] = useState([]);
   const [loading, setLoading] = useState(false);
+
+  // Filters
   const [searchTerm, setSearchTerm] = useState('');
   const [sortBy, setSortBy] = useState(undefined);
   const [selectedGrades, setSelectedGrades] = useState([]);
   const [selectedRole, setSelectedRole] = useState(undefined);
   const [selectedStatus, setSelectedStatus] = useState(undefined);
+  const [onlyUnpaid3m, setOnlyUnpaid3m] = useState(false);
+
+  // Selection & delete mode
+  const [selectedUserId, setSelectedUserId] = useState(null);
   const [isDeleteMode, setIsDeleteMode] = useState(false);
   const [selectedRowKeys, setSelectedRowKeys] = useState([]);
 
@@ -62,18 +110,30 @@ const UserManager = () => {
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const [selectedUserForHistory, setSelectedUserForHistory] = useState(null);
 
-  // Modal quản lý lịch học
   const [scheduleModalVisible, setScheduleModalVisible] = useState(false);
   const [selectedStudentForSchedule, setSelectedStudentForSchedule] = useState(null);
 
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [usersList, groupsList, historiesMap, subjectsList] = await Promise.all([
+      const [
+        usersList,
+        groupsList,
+        historiesMap,
+        subjectsList,
+        coursesList,
+        classesList,
+        dSlotsList,
+        methodsList,
+      ] = await Promise.all([
         getAllUsers(),
         getAllGroups(),
         getAllHistories(),
-        getAllSubjects()
+        getAllSubjects(),
+        getAllCourses(),
+        getAllClasses(),
+        getAllDefaultSlots(),
+        getAllPaymentMethods(),
       ]);
 
       const enrichedUsers = usersList.map((user) => {
@@ -82,7 +142,10 @@ const UserManager = () => {
         Object.values(practices).forEach((practice) => {
           const raw = practice?.lastAccessed;
           if (raw) {
-            const ms = typeof raw?.toDate === 'function' ? raw.toDate().getTime() : new Date(raw).getTime();
+            const ms =
+              typeof raw?.toDate === 'function'
+                ? raw.toDate().getTime()
+                : new Date(raw).getTime();
             if (!Number.isNaN(ms) && ms > latestMs) {
               latestMs = ms;
             }
@@ -90,15 +153,19 @@ const UserManager = () => {
         });
         return {
           ...user,
-          lastAttemptMs: latestMs
+          lastAttemptMs: latestMs,
         };
       });
 
       setUsers(enrichedUsers);
       setGroups(groupsList);
       setSubjects(subjectsList);
-    } catch (error) {
-      message.error('Failed to load user management data');
+      setCourses(coursesList);
+      setClasses(classesList);
+      setDefaultSlots(dSlotsList);
+      setPaymentMethods(methodsList);
+    } catch {
+      message.error('Không thể tải dữ liệu quản lý người dùng');
     } finally {
       setLoading(false);
     }
@@ -107,6 +174,82 @@ const UserManager = () => {
   useEffect(() => {
     fetchData();
   }, []);
+
+  const teachers = useMemo(() => users.filter((u) => u.role === 'Teacher'), [users]);
+  const receivers = useMemo(
+    () => users.filter((u) => u.role === 'Admin' || u.role === 'Teacher'),
+    [users]
+  );
+  const studentsMap = useMemo(() => {
+    const map = {};
+    users.forEach((u) => {
+      if (u.id) map[u.id] = u;
+      if (u.username && !map[u.username]) map[u.username] = u;
+    });
+    return map;
+  }, [users]);
+
+  const selectedUser = useMemo(
+    () => (selectedUserId ? users.find((u) => u.id === selectedUserId) || null : null),
+    [users, selectedUserId]
+  );
+
+  // Precompute per-student quick summary (current month classes + unpaid 3m tuition)
+  const studentQuickSummaryMap = useMemo(() => {
+    const now = dayjs().startOf('month');
+    const currentYm = now.format('YYYY-MM');
+    const recent3 = new Set([
+      currentYm,
+      now.subtract(1, 'month').format('YYYY-MM'),
+      now.subtract(2, 'month').format('YYYY-MM'),
+    ]);
+
+    const summary = {};
+    (classes || []).forEach((cls) => {
+      const sids = Array.isArray(cls.studentIds) ? cls.studentIds : [];
+      if (sids.length === 0) return;
+      const ym =
+        cls.startDate && dayjs(cls.startDate).isValid()
+          ? dayjs(cls.startDate).format('YYYY-MM')
+          : 'unknown';
+      const isCurrent = ym === currentYm;
+      const isRecent3 = recent3.has(ym) || ym === 'unknown';
+      const defaultTuition = Number(cls.defaultTuition) || 0;
+      const records = cls.tuitionRecords || {};
+
+      sids.forEach((sid) => {
+        if (!summary[sid]) {
+          summary[sid] = {
+            currentMonthCount: 0,
+            recent3ClassCount: 0,
+            unpaid3mCount: 0,
+            unpaid3mAmount: 0,
+          };
+        }
+        if (isCurrent) summary[sid].currentMonthCount += 1;
+        if (isRecent3) {
+          summary[sid].recent3ClassCount += 1;
+          const st = records[sid]?.status || 'unpaid';
+          if (st === 'unpaid') {
+            summary[sid].unpaid3mCount += 1;
+            summary[sid].unpaid3mAmount += defaultTuition;
+          }
+        }
+      });
+    });
+
+    return summary;
+  }, [classes]);
+
+  const totalUnpaidStudentsCount = useMemo(
+    () =>
+      users.filter(
+        (u) =>
+          (u.role || 'Student') === 'Student' &&
+          (studentQuickSummaryMap[u.id]?.unpaid3mCount || 0) > 0
+      ).length,
+    [users, studentQuickSummaryMap]
+  );
 
   // Handlers for User Modal
   const handleOpenUserModal = (user = null) => {
@@ -117,22 +260,27 @@ const UserManager = () => {
   const handleSaveUser = async (values) => {
     setLoading(true);
     try {
+      let createdId = null;
       if (editingUser) {
         await updateUser(editingUser.id, values);
-        message.success('User updated successfully');
+        message.success('Đã cập nhật người dùng');
       } else {
         const res = await createUser(values);
+        createdId = res?.id || null;
         message.success(
           res?.username
             ? `Đã tạo user: ${res.username} (Pass: ${res.password})`
-            : 'User created successfully'
+            : 'Đã tạo người dùng mới'
         );
       }
       setUserModalOpen(false);
       setEditingUser(null);
-      fetchData();
+      await fetchData();
+      if (createdId) {
+        setSelectedUserId(createdId);
+      }
     } catch (error) {
-      message.error(error.message || 'Error saving user');
+      message.error(error.message || 'Lỗi khi lưu người dùng');
     } finally {
       setLoading(false);
     }
@@ -149,10 +297,13 @@ const UserManager = () => {
     try {
       await deleteUsers(selectedRowKeys);
       message.success(`Đã xóa vĩnh viễn ${selectedRowKeys.length} user và dữ liệu liên quan`);
+      if (selectedUserId && selectedRowKeys.includes(selectedUserId)) {
+        setSelectedUserId(null);
+      }
       setIsDeleteMode(false);
       setSelectedRowKeys([]);
       fetchData();
-    } catch (error) {
+    } catch {
       message.error('Xóa user thất bại');
     } finally {
       setLoading(false);
@@ -164,34 +315,38 @@ const UserManager = () => {
     setSelectedGrades([]);
     setSelectedRole(undefined);
     setSelectedStatus(undefined);
+    setOnlyUnpaid3m(false);
   };
 
-  const getUserStatusMeta = (record) => {
-    const isInactive = record.status === 'inactive';
-    const role = record.role || 'Student';
-    if (role === 'Teacher') {
-      return isInactive
-        ? { label: 'Đã nghỉ dạy', color: 'default' }
-        : { label: 'Đang dạy', color: 'success' };
+  const handleSelectRowUser = (record) => {
+    if (isDeleteMode) return;
+    setSelectedUserId(record.id);
+    // On mobile/tablet (< 1024px), scroll smoothly to the detail panel rendered below
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setTimeout(() => {
+        detailPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
     }
-    if (role === 'Admin') {
-      return isInactive
-        ? { label: 'Ngưng hoạt động', color: 'default' }
-        : { label: 'Đang hoạt động', color: 'success' };
-    }
-    return isInactive
-      ? { label: 'Đã nghỉ', color: 'default' }
-      : { label: 'Đang học', color: 'success' };
   };
 
   const filteredUsers = useMemo(() => {
     const cleanSearch = normalizeVietnamese(searchTerm);
+    const digitsOnlySearch = searchTerm.replace(/\D/g, '');
 
     const filtered = users.filter((u) => {
       if (cleanSearch) {
         const normalizedName = normalizeVietnamese(u.name);
         const normalizedUsername = normalizeVietnamese(u.username);
-        if (!normalizedName.includes(cleanSearch) && !normalizedUsername.includes(cleanSearch)) {
+        const phoneStr = String(u.phone || '').replace(/\D/g, '');
+        const parentPhoneStr = String(u.parentPhone || '').replace(/\D/g, '');
+
+        const textMatch =
+          normalizedName.includes(cleanSearch) || normalizedUsername.includes(cleanSearch);
+        const phoneMatch =
+          digitsOnlySearch.length >= 3 &&
+          (phoneStr.includes(digitsOnlySearch) || parentPhoneStr.includes(digitsOnlySearch));
+
+        if (!textMatch && !phoneMatch) {
           return false;
         }
       }
@@ -206,6 +361,11 @@ const UserManager = () => {
 
       if (selectedStatus && (u.status || 'active') !== selectedStatus) {
         return false;
+      }
+
+      if (onlyUnpaid3m) {
+        if ((u.role || 'Student') !== 'Student') return false;
+        if ((studentQuickSummaryMap[u.id]?.unpaid3mCount || 0) === 0) return false;
       }
 
       return true;
@@ -227,158 +387,284 @@ const UserManager = () => {
           return 0;
       }
     });
-  }, [users, searchTerm, selectedGrades, selectedRole, selectedStatus, sortBy]);
+  }, [
+    users,
+    searchTerm,
+    selectedGrades,
+    selectedRole,
+    selectedStatus,
+    onlyUnpaid3m,
+    studentQuickSummaryMap,
+    sortBy,
+  ]);
 
-  const columns = useMemo(
-    () => [
+  const isSplitOpen = Boolean(selectedUser);
+
+  const renderTuitionSummaryCell = (record) => {
+    if ((record.role || 'Student') !== 'Student') {
+      return <Text type="secondary">—</Text>;
+    }
+    const info = studentQuickSummaryMap[record.id];
+    if (!info || info.recent3ClassCount === 0) {
+      return <Text type="secondary" style={{ fontSize: 12 }}>Chưa xếp lớp</Text>;
+    }
+    if (info.unpaid3mCount > 0) {
+      return (
+        <div style={{ lineHeight: 1.3 }}>
+          <Tag color="warning" style={{ margin: 0, fontSize: 11 }}>
+            Thiếu {formatCurrency(info.unpaid3mAmount)}
+          </Tag>
+          <div style={{ fontSize: 11, color: '#8c8c8c', marginTop: 2 }}>
+            {info.currentMonthCount} lớp T{dayjs().month() + 1} • {info.unpaid3mCount} khoản nợ
+          </div>
+        </div>
+      );
+    }
+    return (
+      <div style={{ lineHeight: 1.3 }}>
+        <Tag color="success" style={{ margin: 0, fontSize: 11 }}>
+          Đã đóng đủ
+        </Tag>
+        <div style={{ fontSize: 11, color: '#8c8c8c', marginTop: 2 }}>
+          {info.currentMonthCount} lớp T{dayjs().month() + 1}
+        </div>
+      </div>
+    );
+  };
+
+  // Compact columns when detail panel is open on the right; fuller columns when panel is closed
+  const columns = useMemo(() => {
+    if (isSplitOpen) {
+      return [
+        {
+          title: 'Người dùng',
+          key: 'name',
+          render: (_, record) => {
+            const stMeta = getUserStatusMeta(record);
+            const hasPhone = record.phone && record.phone !== 'Chưa rõ';
+            const hasPPhone = record.parentPhone && record.parentPhone !== 'Chưa rõ';
+            const subLine = [
+              record.role === 'Teacher'
+                ? subjects.find((s) => s.id === record.subjectId)?.name || 'Giáo viên'
+                : record.grade || null,
+              hasPhone ? record.phone : hasPPhone ? `PH: ${record.parentPhone}` : `@${record.username}`,
+            ]
+              .filter(Boolean)
+              .join(' • ');
+            return (
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <Text strong style={{ fontSize: 14, color: '#262626' }}>
+                    {record.name || 'Unnamed'}
+                  </Text>
+                  {record.status === 'inactive' && (
+                    <Tag color={stMeta.color} style={{ margin: 0, fontSize: 10 }}>
+                      {stMeta.label}
+                    </Tag>
+                  )}
+                </div>
+                <div style={{ fontSize: 11, color: '#8c8c8c', marginTop: 2 }}>{subLine}</div>
+              </div>
+            );
+          },
+        },
+        {
+          title: 'Học phí (3T)',
+          key: 'tuitionSummary',
+          align: 'right',
+          width: 145,
+          render: (_, record) => renderTuitionSummaryCell(record),
+        },
+      ];
+    }
+
+    return [
       {
-        title: 'User Details',
+        title: 'Người dùng',
         key: 'name',
-        render: (_, record) => (
-          <Text strong style={{ fontSize: 15, color: '#262626' }}>
-            {record.name || 'Unnamed'}
-          </Text>
-        ),
-        mobileRender: (_, record) => {
-          const stMeta = getUserStatusMeta(record);
-          const teacherSub =
-            record.role === 'Teacher'
-              ? subjects.find((s) => s.id === record.subjectId)
-              : null;
+        render: (_, record) => {
+          const hasPhone = record.phone && record.phone !== 'Chưa rõ';
+          const hasPPhone = record.parentPhone && record.parentPhone !== 'Chưa rõ';
           return (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-              <Text strong style={{ fontSize: 14, color: '#262626', lineHeight: 1.3 }}>
+            <div>
+              <Text strong style={{ fontSize: 14, color: '#262626' }}>
                 {record.name || 'Unnamed'}
               </Text>
-              <span style={{ fontSize: 12, color: '#8c8c8c', lineHeight: 1.2 }}>
+              <div style={{ fontSize: 11, color: '#8c8c8c' }}>
                 @{record.username}
-              </span>
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, marginTop: 2 }}>
-                <Tag
-                  color={record.role === 'Admin' ? 'geekblue' : record.role === 'Teacher' ? 'purple' : 'green'}
-                  style={{ margin: 0, fontSize: 11 }}
-                >
-                  {record.role || 'Student'}
-                </Tag>
-                <Tag color={stMeta.color} style={{ margin: 0, fontSize: 11 }}>
-                  {stMeta.label}
-                </Tag>
-                {record.role === 'Teacher' ? (
-                  <Tag color="cyan" style={{ margin: 0, fontSize: 11 }}>
-                    {teacherSub?.name || 'Chưa rõ môn'}
-                  </Tag>
-                ) : (
-                  record.grade && (
-                    <Tag color="purple" style={{ margin: 0, fontSize: 11 }}>
-                      {record.grade}
-                    </Tag>
-                  )
-                )}
-                <Tag color="gold" style={{ margin: 0, fontSize: 11 }}>
-                  Lvl {record.level || 1} • {record.title || 'Noob'}
-                </Tag>
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 3,
-                    fontSize: 12,
-                    color: '#fa8c16',
-                    fontWeight: 600,
-                  }}
-                >
-                  <Coins size={12} /> {record.personal_coins || 0}
-                </span>
+                {hasPhone ? ` • ${record.phone}` : hasPPhone ? ` • PH: ${record.parentPhone}` : ''}
               </div>
             </div>
           );
         },
       },
       {
-        title: 'Username',
-        dataIndex: 'username',
-        key: 'username',
-      },
-      {
-        title: 'Role',
-        dataIndex: 'role',
-        key: 'role',
-        render: (role) => (
-          <Tag color={role === 'Admin' ? 'geekblue' : role === 'Teacher' ? 'purple' : 'green'}>
-            {role || 'Student'}
-          </Tag>
-        ),
+        title: 'Khối / Môn',
+        dataIndex: 'grade',
+        key: 'grade',
+        width: 115,
+        render: (grade, record) => {
+          if (record.role === 'Teacher') {
+            const sub = subjects.find((s) => s.id === record.subjectId);
+            return <Tag color="cyan">{sub?.name || 'Giáo viên'}</Tag>;
+          }
+          if (record.role === 'Admin') {
+            return <Tag color="geekblue">Admin</Tag>;
+          }
+          return <Tag color="purple">{grade || 'N/A'}</Tag>;
+        },
       },
       {
         title: 'Trạng thái',
         key: 'status',
+        width: 110,
         render: (_, record) => {
           const stMeta = getUserStatusMeta(record);
           return <Tag color={stMeta.color}>{stMeta.label}</Tag>;
         },
       },
       {
-        title: 'Grade / Môn',
-        dataIndex: 'grade',
-        key: 'grade',
-        render: (grade, record) => {
-          if (record.role === 'Teacher') {
-            const sub = subjects.find((s) => s.id === record.subjectId);
-            return <Tag color="cyan">{sub?.name || 'Chưa rõ môn'}</Tag>;
-          }
-          return <Tag color="purple">{grade || 'N/A'}</Tag>;
-        },
+        title: 'Học phí (3T)',
+        key: 'tuitionSummary',
+        width: 165,
+        render: (_, record) => renderTuitionSummaryCell(record),
       },
       {
         title: 'Coins',
         dataIndex: 'personal_coins',
         key: 'coins',
-        render: (coins) => <span style={{ fontWeight: 600, color: '#fa8c16' }}>{coins || 0}</span>,
+        width: 80,
+        align: 'right',
+        render: (coins) => (
+          <span style={{ fontWeight: 600, color: '#fa8c16' }}>{coins || 0}</span>
+        ),
       },
       {
-        title: 'Action',
+        title: 'Thao tác',
         key: 'action',
         width: 110,
-        mobileWidth: 96,
         render: (_, record) => (
-          <Space size="small">
-            {/* Nút Xem lịch sử bài làm */}
+          <Space size={2} onClick={(e) => e.stopPropagation()}>
             <Tooltip title="Xem lịch sử bài làm">
               <Button
                 type="text"
-                icon={<History size={16} color="#1890ff" />}
+                size="small"
+                icon={<History size={15} color="#1890ff" />}
                 onClick={() => {
                   setSelectedUserForHistory(record);
                   setHistoryModalOpen(true);
                 }}
               />
             </Tooltip>
-
-            {/* NÚT QUẢN LÝ LỊCH HỌC: Chỉ có icon, không có chữ */}
             <Tooltip title="Lịch học">
               <Button
                 type="text"
-                icon={<Calendar size={16} color="#722ed1" />}
+                size="small"
+                icon={<Calendar size={15} color="#722ed1" />}
                 onClick={() => {
                   setSelectedStudentForSchedule(record);
                   setScheduleModalVisible(true);
                 }}
               />
             </Tooltip>
-
-            {/* Nút Chỉnh sửa */}
             <Tooltip title="Chỉnh sửa">
               <Button
                 type="text"
-                icon={<Edit2 size={16} />}
+                size="small"
+                icon={<Edit2 size={15} />}
                 onClick={() => handleOpenUserModal(record)}
               />
             </Tooltip>
           </Space>
         ),
       },
+    ];
+  }, [isSplitOpen, subjects, studentQuickSummaryMap]);
+
+  const mobileColumns = useMemo(
+    () => [
+      {
+        title: 'Người dùng',
+        key: 'name',
+        render: (_, record) => {
+          const hasPhone = record.phone && record.phone !== 'Chưa rõ';
+          const hasPPhone = record.parentPhone && record.parentPhone !== 'Chưa rõ';
+          const gradeOrRole =
+            record.role === 'Teacher'
+              ? `GV • ${subjects.find((s) => s.id === record.subjectId)?.name || ''}`
+              : record.role === 'Admin'
+                ? 'Admin'
+                : record.grade || 'Chưa rõ khối';
+          const contact = hasPhone
+            ? record.phone
+            : hasPPhone
+              ? `PH: ${record.parentPhone}`
+              : `@${record.username}`;
+          return (
+            <div className="min-w-0">
+              <div className="flex items-center gap-1 flex-wrap">
+                <Text strong style={{ fontSize: 13, color: '#262626' }}>
+                  {record.name || 'Unnamed'}
+                </Text>
+                {record.status === 'inactive' && (
+                  <Tag color="default" style={{ margin: 0, fontSize: 10 }}>
+                    Đã nghỉ
+                  </Tag>
+                )}
+              </div>
+              <div style={{ fontSize: 11, color: '#8c8c8c', marginTop: 2 }}>
+                {gradeOrRole} • {contact}
+              </div>
+            </div>
+          );
+        },
+      },
+      {
+        title: 'Học phí (3T)',
+        key: 'tuitionSummary',
+        align: 'right',
+        width: 118,
+        render: (_, record) => {
+          if ((record.role || 'Student') !== 'Student') {
+            return (
+              <Tag color={record.role === 'Admin' ? 'geekblue' : 'purple'} style={{ margin: 0 }}>
+                {record.role}
+              </Tag>
+            );
+          }
+          const info = studentQuickSummaryMap[record.id];
+          if (!info || info.recent3ClassCount === 0) {
+            return (
+              <span style={{ fontSize: 11, color: '#8c8c8c' }}>
+                <Coins size={11} style={{ marginRight: 2, verticalAlign: '-1px', color: '#fa8c16' }} />
+                {record.personal_coins || 0}
+              </span>
+            );
+          }
+          if (info.unpaid3mCount > 0) {
+            return (
+              <div style={{ lineHeight: 1.3 }}>
+                <div style={{ fontSize: 11, fontWeight: 600, color: '#d46b08' }}>
+                  Thiếu {formatCurrency(info.unpaid3mAmount)}
+                </div>
+                <div style={{ fontSize: 10, color: '#8c8c8c' }}>
+                  {info.currentMonthCount} lớp T{dayjs().month() + 1}
+                </div>
+              </div>
+            );
+          }
+          return (
+            <div style={{ lineHeight: 1.3 }}>
+              <div style={{ fontSize: 11, fontWeight: 600, color: '#389e0d' }}>Đã đủ</div>
+              <div style={{ fontSize: 10, color: '#8c8c8c' }}>
+                {info.currentMonthCount} lớp T{dayjs().month() + 1}
+              </div>
+            </div>
+          );
+        },
+      },
     ],
-    [subjects]
+    [subjects, studentQuickSummaryMap]
   );
 
   return (
@@ -388,46 +674,74 @@ const UserManager = () => {
           <Button icon={<ArrowLeft size={16} />} onClick={() => navigate('/admin')}>
             Admin
           </Button>
-          <Title level={3} style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8, fontSize: 'clamp(18px, 4vw, 24px)' }}>
-            <Users size={22} color="#1890ff" className="shrink-0" /> User Management
+          <Title
+            level={3}
+            style={{
+              margin: 0,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              fontSize: 'clamp(18px, 4vw, 24px)',
+            }}
+          >
+            <Users size={22} color="#1890ff" className="shrink-0" /> Quản lý Học sinh & User
           </Title>
         </div>
         <Button type="primary" icon={<UserPlus size={16} />} onClick={() => handleOpenUserModal()}>
-          Add User
+          Thêm User
         </Button>
       </div>
 
-        <div style={{ marginBottom: 12 }}>
-          <Input
-            placeholder="Search by name or username"
-            prefix={<Search size={16} style={{ color: '#8c8c8c', marginRight: 4 }} />}
-            allowClear
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            style={{ borderRadius: 8 }}
-            size="middle"
-          />
-        </div>
-
-        <UserFilter
-          sortBy={sortBy}
-          setSortBy={setSortBy}
-          selectedGrades={selectedGrades}
-          setSelectedGrades={setSelectedGrades}
-          selectedRole={selectedRole}
-          setSelectedRole={setSelectedRole}
-          selectedStatus={selectedStatus}
-          setSelectedStatus={setSelectedStatus}
-          gradesData={gradesData}
-          onReset={handleResetFilters}
+      {/* Fast search bar: Name, Username, Phone, Parent Phone */}
+      <div style={{ marginBottom: 10 }}>
+        <Input
+          placeholder="Tìm nhanh theo tên học sinh (không dấu), username, SĐT cá nhân hoặc SĐT phụ huynh..."
+          prefix={<Search size={16} style={{ color: '#8c8c8c', marginRight: 4 }} />}
+          allowClear
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          style={{ borderRadius: 8 }}
+          size="large"
         />
+      </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+      <UserFilter
+        sortBy={sortBy}
+        setSortBy={setSortBy}
+        selectedGrades={selectedGrades}
+        setSelectedGrades={setSelectedGrades}
+        selectedRole={selectedRole}
+        setSelectedRole={setSelectedRole}
+        selectedStatus={selectedStatus}
+        setSelectedStatus={setSelectedStatus}
+        gradesData={gradesData}
+        onReset={handleResetFilters}
+      />
+
+      {/* Quick Action Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type={onlyUnpaid3m ? 'primary' : 'default'}
+            icon={<AlertCircle size={14} />}
+            onClick={() => setOnlyUnpaid3m((prev) => !prev)}
+            style={
+              onlyUnpaid3m
+                ? { background: '#d48806', borderColor: '#d48806' }
+                : undefined
+            }
+          >
+            Còn nợ học phí ({totalUnpaidStudentsCount})
+          </Button>
+
           {!isDeleteMode ? (
             <Button
               danger
-              icon={<Trash2 size={15} />}
-              onClick={() => setIsDeleteMode(true)}
+              icon={<Trash2 size={14} />}
+              onClick={() => {
+                setSelectedUserId(null);
+                setIsDeleteMode(true);
+              }}
             >
               Xóa user
             </Button>
@@ -445,7 +759,7 @@ const UserManager = () => {
                 <Button
                   type="primary"
                   danger
-                  icon={<Trash2 size={15} />}
+                  icon={<Trash2 size={14} />}
                   disabled={selectedRowKeys.length === 0}
                   loading={loading}
                 >
@@ -459,22 +773,73 @@ const UserManager = () => {
           )}
         </div>
 
-        <AdminResponsiveTable
-          dataSource={filteredUsers}
-          columns={columns}
-          rowKey="id"
-          loading={loading}
-          rowSelection={
-            isDeleteMode
-              ? {
-                  selectedRowKeys,
-                  onChange: (keys) => setSelectedRowKeys(keys)
-                }
-              : undefined
-          }
-          pagination={{ pageSize: 8, size: 'small' }}
-          scroll={{ x: 'max-content' }}
-        />
+        <Text type="secondary" style={{ fontSize: 12 }}>
+          Hiển thị {filteredUsers.length} kết quả • Bấm vào học sinh để thao tác nhanh
+        </Text>
+      </div>
+
+      {/* Responsive Master-Detail Grid: Side-by-side on large screens, stacked below on small screens */}
+      <div
+        className={`grid gap-4 items-start ${
+          isSplitOpen
+            ? 'grid-cols-1 lg:grid-cols-[minmax(0,1fr)_480px] xl:grid-cols-[minmax(0,1fr)_540px]'
+            : 'grid-cols-1'
+        }`}
+      >
+        <div className="min-w-0">
+          <AdminResponsiveTable
+            dataSource={filteredUsers}
+            columns={columns}
+            mobileColumns={mobileColumns}
+            rowKey="id"
+            loading={loading}
+            rowSelection={
+              isDeleteMode
+                ? {
+                    selectedRowKeys,
+                    onChange: (keys) => setSelectedRowKeys(keys),
+                  }
+                : undefined
+            }
+            pagination={{ pageSize: 10, size: 'small' }}
+            scroll={{ x: 'max-content' }}
+            onRow={(record) => ({
+              onClick: () => handleSelectRowUser(record),
+              style: {
+                cursor: isDeleteMode ? 'default' : 'pointer',
+                background: selectedUser?.id === record.id ? '#e6f4ff' : undefined,
+              },
+            })}
+          />
+        </div>
+
+        {selectedUser && (
+          <div ref={detailPanelRef} className="min-w-0 lg:sticky lg:top-4">
+            <StudentQuickDetailPanel
+              user={selectedUser}
+              courses={courses}
+              classes={classes}
+              subjects={subjects}
+              teachers={teachers}
+              receivers={receivers}
+              studentsMap={studentsMap}
+              defaultSlots={defaultSlots}
+              paymentMethods={paymentMethods}
+              onClose={() => setSelectedUserId(null)}
+              onOpenEditModal={handleOpenUserModal}
+              onOpenHistoryModal={(u) => {
+                setSelectedUserForHistory(u);
+                setHistoryModalOpen(true);
+              }}
+              onOpenScheduleModal={(u) => {
+                setSelectedStudentForSchedule(u);
+                setScheduleModalVisible(true);
+              }}
+              onRefresh={fetchData}
+            />
+          </div>
+        )}
+      </div>
 
       {/* User Create / Edit Modal */}
       <UserModal
