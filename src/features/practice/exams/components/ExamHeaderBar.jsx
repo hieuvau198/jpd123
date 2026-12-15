@@ -43,7 +43,7 @@ const ExamHeaderBar = ({
 
   return (
     <aside
-      className={`hidden xl:flex flex-col gap-4 w-64 2xl:w-72 shrink-0 sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto border-r p-4 backdrop-blur-md transition-colors ${
+      className={`hidden xl:flex flex-col gap-4 w-64 2xl:w-72 shrink-0 sticky top-0 h-screen overflow-y-auto border-r p-4 backdrop-blur-md transition-colors ${
         isLightMode
           ? 'bg-white/95 border-slate-200 shadow-sm'
           : 'bg-[#070b24]/95 border-cyan-950/80 shadow-lg'

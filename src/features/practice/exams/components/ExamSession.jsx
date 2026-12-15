@@ -99,7 +99,11 @@ const ExamSession = ({ data, onHome }) => {
 
   useEffect(() => {
     requestFullscreenSafe();
+    document.body.setAttribute('data-hide-navbar', 'true');
+    window.dispatchEvent(new Event('navbarVisibilityChange'));
     return () => {
+      document.body.removeAttribute('data-hide-navbar');
+      window.dispatchEvent(new Event('navbarVisibilityChange'));
       exitFullscreenSafe();
     };
   }, []);
@@ -330,7 +334,7 @@ const ExamSession = ({ data, onHome }) => {
 
   return (
     <div
-      className={`w-full min-h-screen pb-16 xl:pb-24 pt-14 transition-colors duration-300 ${
+      className={`w-full min-h-screen pb-16 xl:pb-24 transition-colors duration-300 ${
         isLightMode ? 'bg-slate-100 text-slate-800' : 'bg-[#020617] text-slate-100'
       }`}
     >
@@ -569,9 +573,16 @@ const ExamSession = ({ data, onHome }) => {
               {renderedSections.map(({ sec, idx, secItems, filteredItems }) => {
                 const isReadingSection =
                   sec.type === 'reading_cloze' || sec.type === 'reading_comprehension';
+                const isReorderSection = sec.type === 'sentence_reorder';
                 const canToggleCompact =
-                  isCompactLayout && !isReadingSection && filteredItems.length > 4;
-                const isCompactNonReading = Boolean(compactSectionMap[idx]);
+                  isCompactLayout &&
+                  !isReadingSection &&
+                  (isReorderSection ? filteredItems.length > 1 : filteredItems.length > 4);
+                const defaultCompact = isCompactLayout && isReorderSection;
+                const isCompactNonReading =
+                  compactSectionMap[idx] !== undefined
+                    ? Boolean(compactSectionMap[idx])
+                    : defaultCompact;
 
                 return (
                   <section
@@ -628,7 +639,7 @@ const ExamSession = ({ data, onHome }) => {
                           onClick={() => {
                             setCompactSectionMap((prev) => ({
                               ...prev,
-                              [idx]: !prev[idx],
+                              [idx]: !isCompactNonReading,
                             }));
                             setOpenCompactQuestionId(null);
                           }}
@@ -668,7 +679,9 @@ const ExamSession = ({ data, onHome }) => {
                         {filteredItems.map((item, itemIdx) => {
                           const isOpen = openCompactQuestionId === item.qId;
                           const supportsEmbedded =
-                            item.type === 'multiple_choice' || item.type === 'fill_blank';
+                            item.type === 'multiple_choice' ||
+                            item.type === 'fill_blank' ||
+                            item.type === 'sentence_reorder';
                           return (
                             <CollapsibleQuestionItem
                               key={item.qId}
@@ -690,6 +703,11 @@ const ExamSession = ({ data, onHome }) => {
                               }
                               onNext={() =>
                                 setOpenCompactQuestionId(filteredItems[itemIdx + 1].qId)
+                              }
+                              fallbackLabel={
+                                isReorderSection
+                                  ? `Sắp xếp câu ${item.number}`
+                                  : `Câu hỏi ${item.number}`
                               }
                               scrollMarginClass="scroll-mt-28"
                             >

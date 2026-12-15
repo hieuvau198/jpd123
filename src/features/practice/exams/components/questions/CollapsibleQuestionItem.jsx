@@ -3,7 +3,15 @@ import { ChevronDown, ChevronLeft, ChevronRight, CheckCircle2, XCircle } from 'l
 import { isQuestionAnswered } from '@/features/practice/exams/components/examUtils';
 
 const getPlainPreview = (question, qNumber, fallbackLabel) => {
-  const raw = question?.prompt || question?.original_sentence || '';
+  const raw =
+    question?.prompt ||
+    question?.original_sentence ||
+    question?.meaning ||
+    (Array.isArray(question?.words) && question.words.length > 0
+      ? question.words.join(' / ')
+      : Array.isArray(question?.items) && question.items.length > 0
+      ? question.items.map((it) => it?.text || '').filter(Boolean).join(' · ')
+      : '');
   const cleaned = String(raw)
     .replace(/\\n|\n/g, ' ')
     .replace(/<[^>]*>/g, '')

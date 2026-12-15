@@ -48,7 +48,6 @@ const RoadmapDetail = () => {
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchText, setSearchText] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'ready' | 'incomplete' | 'completed'
   const [infoOpen, setInfoOpen] = useState(false);
 
   const currentUser = useMemo(() => {
@@ -185,15 +184,15 @@ const RoadmapDetail = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const isFilteredMode = Boolean(searchText.trim()) || statusFilter !== 'all';
+  const isFilteredMode = Boolean(searchText.trim());
 
   const filteredNodes = useMemo(() => {
     if (!evaluated || !isFilteredMode) return [];
     return filterEvaluatedNodes(evaluated.nodes, {
       query: searchText,
-      statusFilter,
+      statusFilter: 'all',
     });
-  }, [evaluated, isFilteredMode, searchText, statusFilter]);
+  }, [evaluated, isFilteredMode, searchText]);
 
   const handleOpenTask = useCallback(
     (task) => {
@@ -246,15 +245,7 @@ const RoadmapDetail = () => {
   }
 
   const { summary, nextTask, nextTaskPath } = evaluated;
-  const readyPendingCount = Math.max(0, summary.availableTasks - summary.completedTasks);
   const focusedNode = hasSubLevelPills ? activeSubNode : activePhase;
-
-  const filterChips = [
-    { key: 'all', label: 'Theo tuần' },
-    { key: 'ready', label: `Sẵn sàng (${readyPendingCount})` },
-    { key: 'incomplete', label: 'Chưa xong' },
-    { key: 'completed', label: `Đã xong (${summary.completedTasks})` },
-  ];
 
   return (
     <div className="max-w-3xl mx-auto px-3 sm:px-5 pt-16 pb-14">
@@ -389,27 +380,6 @@ const RoadmapDetail = () => {
             </span>
           </div>
         )}
-      </div>
-
-      {/* Compact Mode / Filter Pill Row */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 mb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {filterChips.map((chip) => {
-          const active = statusFilter === chip.key;
-          return (
-            <button
-              key={chip.key}
-              type="button"
-              onClick={() => setStatusFilter(chip.key)}
-              className={`shrink-0 px-3 py-1.5 rounded-full text-[12px] font-semibold border cursor-pointer transition-all ${
-                active
-                  ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
-                  : 'bg-white/85 text-slate-700 border-white/60 hover:bg-white'
-              }`}
-            >
-              {chip.label}
-            </button>
-          );
-        })}
       </div>
 
       {/* MAIN CONTENT: Filtered Flat View vs Focused Phase/Week View */}

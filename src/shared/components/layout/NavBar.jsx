@@ -7,6 +7,9 @@ export default function NavBar() {
   const [lastScrollY, setLastScrollY] = useState(0);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [hiddenByPage, setHiddenByPage] = useState(
+    () => typeof document !== 'undefined' && document.body.getAttribute('data-hide-navbar') === 'true'
+  );
 
   // Function to check session and update state
   const checkAuth = () => {
@@ -33,6 +36,15 @@ export default function NavBar() {
   };
 
   useEffect(() => {
+    const syncHidden = () => {
+      setHiddenByPage(document.body.getAttribute('data-hide-navbar') === 'true');
+    };
+    syncHidden();
+    window.addEventListener('navbarVisibilityChange', syncHidden);
+    return () => window.removeEventListener('navbarVisibilityChange', syncHidden);
+  }, []);
+
+  useEffect(() => {
     // 1. Initial check when component mounts
     checkAuth();
     // 2. Listen for custom auth events (triggered from Login/Logout)
@@ -48,6 +60,7 @@ export default function NavBar() {
   }, []);
 
   useEffect(() => {
+    if (hiddenByPage) return;
     const handleScroll = () => {
       const currentScrollY = window.scrollY;
       
@@ -62,7 +75,9 @@ export default function NavBar() {
 
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
-  }, [lastScrollY]);
+  }, [lastScrollY, hiddenByPage]);
+
+  if (hiddenByPage) return null;
 
   return (
     <nav

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import HallOfFame from '@/features/home/components/HallOfFame';
 import RecentPracticeRecords from '@/features/home/components/RecentPracticeRecords';
+import StudentRoadmapCard from '@/features/home/components/StudentRoadmapCard';
 
 const { Title } = Typography;
 
@@ -40,14 +41,12 @@ const Home = () => {
     <div
       style={{
         maxWidth: 1200,
-        margin: '40px auto',
-        padding: 20,
+        margin: '0 auto',
+        padding: '64px 16px 24px',
         position: 'relative',
       }}
     >
-      <div style={{ textAlign: 'center', marginBottom: 40, marginTop: 20 }}>
-        <Title level={1}> </Title>
-      </div>
+      <StudentRoadmapCard user={loggedInUser} />
 
       <Row gutter={[32, 32]}>
         {/* CỘT TRÁI (desktop) / DƯỚI (mobile): Hall of Fame & Hoạt động gần đây */}

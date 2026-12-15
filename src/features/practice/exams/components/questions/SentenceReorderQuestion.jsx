@@ -16,6 +16,7 @@ const SentenceReorderQuestion = ({
   submitted,
   result,
   isLightMode = true,
+  embedded = false,
 }) => {
   const isSentenceMode = question.mode === 'sentences';
 
@@ -89,25 +90,31 @@ const SentenceReorderQuestion = ({
 
   return (
     <div
-      id={`exam-q-${qNumber}`}
-      className={`rounded-xl border p-4 sm:p-5 transition-all scroll-mt-28 ${cardBg} ${statusBorder}`}
+      id={embedded ? undefined : `exam-q-${qNumber}`}
+      className={
+        embedded
+          ? 'transition-all'
+          : `rounded-xl border p-4 sm:p-5 transition-all scroll-mt-28 ${cardBg} ${statusBorder}`
+      }
     >
       <div className="flex items-start gap-3">
-        <span
-          className={`shrink-0 inline-flex items-center justify-center min-w-[32px] h-8 px-2 rounded-lg text-sm font-bold ${
-            submitted
-              ? result?.isCorrect
-                ? 'bg-emerald-500 text-white'
-                : 'bg-rose-500 text-white'
-              : hasAnswer
-              ? 'bg-indigo-600 text-white'
-              : isLightMode
-              ? 'bg-slate-100 text-slate-700'
-              : 'bg-slate-800 text-slate-300'
-          }`}
-        >
-          {qNumber}
-        </span>
+        {!embedded && (
+          <span
+            className={`shrink-0 inline-flex items-center justify-center min-w-[32px] h-8 px-2 rounded-lg text-sm font-bold ${
+              submitted
+                ? result?.isCorrect
+                  ? 'bg-emerald-500 text-white'
+                  : 'bg-rose-500 text-white'
+                : hasAnswer
+                ? 'bg-indigo-600 text-white'
+                : isLightMode
+                ? 'bg-slate-100 text-slate-700'
+                : 'bg-slate-800 text-slate-300'
+            }`}
+          >
+            {qNumber}
+          </span>
+        )}
 
         <div className="flex-1 flex flex-col gap-3">
           {question.prompt && (
