@@ -120,7 +120,7 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
   // phase: 'section_intro' | 'practicing' | 'retry_transition' | 'completed'
   const [phase, setPhase] = useState(() => {
     if (practiceQuestions.length === 0) return 'completed';
-    return hasSectionPrep(practiceQuestions[0]?.section) ? 'section_intro' : 'practicing';
+    return 'practicing';
   });
 
   const [currentAnswer, setCurrentAnswer] = useState(() => getInitialAnswer(practiceQuestions[0]));
@@ -232,17 +232,11 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
   }, [currentItem, checked, canCheck, resolvedType, currentAnswer, round]);
 
   const jumpToQuestionIndex = useCallback(
-    (targetIdx, { checkPrep = true } = {}) => {
+    (targetIdx) => {
       if (targetIdx < 0 || targetIdx >= queue.length) return;
       const targetItem = queue[targetIdx];
       if (!targetItem) return;
       if (Object.prototype.hasOwnProperty.call(attemptedInRound, targetItem.qId)) return;
-
-      const shouldShowPrep =
-        checkPrep &&
-        round === 1 &&
-        hasSectionPrep(targetItem.section) &&
-        !seenPrepSections.has(targetItem.sectionIndex);
 
       setCurrentIndex(targetIdx);
       setCurrentAnswer(getInitialAnswer(targetItem));
@@ -251,10 +245,10 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
       setExpandedSectionIdx(targetItem.sectionIndex);
       setPrepModalOpen(false);
       setInfoDrawerOpen(false);
-      setPhase(shouldShowPrep ? 'section_intro' : 'practicing');
-      window.scrollTo({ top: 0, behavior: shouldShowPrep ? 'auto' : 'smooth' });
+      setPhase('practicing');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [queue, attemptedInRound, round, seenPrepSections]
+    [queue, attemptedInRound]
   );
 
   const handleStartSection = useCallback(() => {
@@ -350,10 +344,7 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
     setCurrentAnswer(getInitialAnswer(freshQueue[0]));
     setChecked(false);
     setCurrentResult(null);
-    setPhase(() => {
-      if (freshQueue.length === 0) return 'completed';
-      return hasSectionPrep(freshQueue[0]?.section) ? 'section_intro' : 'practicing';
-    });
+    setPhase(freshQueue.length === 0 ? 'completed' : 'practicing');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
