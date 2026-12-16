@@ -25,7 +25,17 @@ const QuizList = () => {
   const [searchText, setSearchText] = useState('');
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const selectedGrade = searchParams.get('grade') || 'all';
+  const defaultGrade = useMemo(() => {
+    try {
+      const storedUser = JSON.parse(safeLocalStorageGet('userSession', '{}') || '{}');
+      return storedUser?.grade && gradesData.includes(storedUser.grade)
+        ? storedUser.grade
+        : 'all';
+    } catch {
+      return 'all';
+    }
+  }, []);
+  const selectedGrade = searchParams.get('grade') || defaultGrade;
   const selectedTag = searchParams.get('tag') || '';
   const navigate = useNavigate();
 
