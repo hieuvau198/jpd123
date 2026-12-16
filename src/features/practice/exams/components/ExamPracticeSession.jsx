@@ -26,6 +26,7 @@ import {
   flattenExamQuestions,
   formatTimer,
   gradeQuestion,
+  isPhoneticsQuestion,
   isQuestionAnswered,
   renderRichText,
   shuffleArray,
@@ -180,6 +181,14 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
     phase === 'practicing' || phase === 'section_intro' ? queue[currentIndex] : null;
   const currentItem = phase === 'practicing' ? queue[currentIndex] : null;
   const resolvedType = useMemo(() => resolveQuestionType(currentItem), [currentItem]);
+
+  useEffect(() => {
+    return () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, [currentItem?.qId, phase]);
 
   const canCheck = useMemo(() => {
     if (!currentItem || checked) return false;
@@ -555,7 +564,12 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
       case 'reading_cloze':
       case 'reading_comprehension':
       default:
-        return <MultipleChoiceQuestion {...commonProps} />;
+        return (
+          <MultipleChoiceQuestion
+            {...commonProps}
+            enableOptionAudio={isPhoneticsQuestion(currentItem.question, currentItem.section)}
+          />
+        );
     }
   };
 

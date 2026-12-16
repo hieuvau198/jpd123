@@ -1,7 +1,11 @@
 // src/components/exam/questions/MultipleChoiceQuestion.jsx
 import React from 'react';
-import { CheckCircle2, XCircle, Brain } from 'lucide-react';
-import { renderRichText } from '@/features/practice/exams/components/examUtils';
+import { CheckCircle2, XCircle, Brain, Volume2 } from 'lucide-react';
+import {
+  renderRichText,
+  stripRichTextForSpeech,
+} from '@/features/practice/exams/components/examUtils';
+import { speakText } from '@/shared/utils/speechUtils';
 
 const MultipleChoiceQuestion = ({
   question,
@@ -12,6 +16,7 @@ const MultipleChoiceQuestion = ({
   result,
   isLightMode = true,
   embedded = false,
+  enableOptionAudio = false,
 }) => {
   const options = question.options || [];
   const correctId = question.correct_answer || question.correct_option_id;
@@ -32,6 +37,14 @@ const MultipleChoiceQuestion = ({
     : '';
 
   const hasPrompt = Boolean(String(question.prompt || '').trim());
+
+  const handleSpeakOption = (e, optText) => {
+    e.stopPropagation();
+    const cleanText = stripRichTextForSpeech(optText);
+    if (cleanText) {
+      speakText(cleanText, 'en-US');
+    }
+  };
 
   return (
     <div
@@ -73,6 +86,7 @@ const MultipleChoiceQuestion = ({
         {options.map((opt) => {
           const isSelected = value === opt.id;
           const isCorrectOpt = opt.id === correctId;
+          const spokenText = enableOptionAudio ? stripRichTextForSpeech(opt.text) : '';
 
           let btnStyle = isLightMode
             ? 'bg-slate-50/70 border-slate-200 text-slate-700 hover:border-indigo-400 hover:bg-indigo-50/40'
@@ -98,17 +112,9 @@ const MultipleChoiceQuestion = ({
               : 'bg-[#121f5c] border-cyan-400 text-cyan-200 font-semibold shadow-[0_0_10px_rgba(34,211,238,0.18)]';
           }
 
-          return (
-            <button
-              key={opt.id}
-              type="button"
-              disabled={submitted}
-              onClick={() => onChange(opt.id)}
-              className={`w-full px-4 py-3 rounded-xl border text-left transition-all flex items-center justify-between gap-3 text-sm sm:text-base ${
-                submitted ? 'cursor-default' : 'cursor-pointer'
-              } ${btnStyle}`}
-            >
-              <div className="flex items-start gap-2.5 flex-1">
+          const optionInner = (
+            <>
+              <div className="flex items-start gap-2.5 flex-1 min-w-0">
                 <span
                   className={`shrink-0 w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center border mt-0.5 ${
                     submitted && isCorrectOpt
@@ -127,12 +133,70 @@ const MultipleChoiceQuestion = ({
                 <span className="leading-snug">{renderRichText(opt.text)}</span>
               </div>
 
-              {submitted && isCorrectOpt && (
-                <CheckCircle2 size={18} className="text-emerald-500 shrink-0" />
-              )}
-              {submitted && isSelected && !isCorrectOpt && (
-                <XCircle size={18} className="text-rose-500 shrink-0" />
-              )}
+              <div className="flex items-center gap-1.5 shrink-0">
+                {enableOptionAudio && spokenText && (
+                  <button
+                    type="button"
+                    onClick={(e) => handleSpeakOption(e, opt.text)}
+                    title="Nghe phát âm"
+                    aria-label={`Nghe ${spokenText}`}
+                    className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-all cursor-pointer active:scale-95 ${
+                      isLightMode
+                        ? 'bg-white/90 border-slate-200/90 text-slate-600 hover:border-indigo-400 hover:text-indigo-600 hover:bg-indigo-50'
+                        : 'bg-slate-900/80 border-slate-700/80 text-slate-300 hover:border-cyan-400 hover:text-cyan-300 hover:bg-cyan-950/60'
+                    }`}
+                  >
+                    <Volume2 size={15} />
+                  </button>
+                )}
+
+                {submitted && isCorrectOpt && (
+                  <CheckCircle2 size={18} className="text-emerald-500 shrink-0" />
+                )}
+                {submitted && isSelected && !isCorrectOpt && (
+                  <XCircle size={18} className="text-rose-500 shrink-0" />
+                )}
+              </div>
+            </>
+          );
+
+          const sharedClass = `w-full px-4 py-3 rounded-xl border text-left transition-all flex items-center justify-between gap-2.5 text-sm sm:text-base ${
+            submitted ? 'cursor-default' : 'cursor-pointer'
+          } ${btnStyle}`;
+
+          if (enableOptionAudio) {
+            return (
+              <div
+                key={opt.id}
+                role="button"
+                tabIndex={submitted ? -1 : 0}
+                aria-disabled={submitted}
+                onClick={() => {
+                  if (!submitted) onChange(opt.id);
+                }}
+                onKeyDown={(e) => {
+                  if (submitted) return;
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onChange(opt.id);
+                  }
+                }}
+                className={sharedClass}
+              >
+                {optionInner}
+              </div>
+            );
+          }
+
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              disabled={submitted}
+              onClick={() => onChange(opt.id)}
+              className={sharedClass}
+            >
+              {optionInner}
             </button>
           );
         })}

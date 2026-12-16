@@ -152,6 +152,62 @@ export const renderRichText = (content) => {
   });
 };
 
+const PHONETICS_PROMPT_REGEX =
+  /underlined part.*pronounc|differs?.*in pronunciation|pronounced differently|(primary|main)\s+stress|stress\s+pattern|position of.*stress|stressed differently|(phát âm|trọng âm|ngữ âm|âm tiết).*(khác|đúng|chính|vị trí)|(chọn từ|tìm từ).*(phát âm|trọng âm|ngữ âm)/i;
+
+const PHONETICS_SECTION_REGEX =
+  /ngữ âm|phát âm|trọng âm|phonetic|pronunciation|stress/i;
+
+/**
+ * Strip rich-text markup (<u>, **, POS tags) to produce clean text for speech synthesis.
+ */
+export const stripRichTextForSpeech = (content = '') =>
+  String(content || '')
+    .replace(/<[^>]*>/g, '')
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/\\n/g, ' ')
+    .replace(/\s*\((?:n|v|adj|adv|prep|conj|pron|det)\.?\)\s*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/**
+ * Detect whether a multiple-choice exam question is a phonetics (pronunciation / stress) question.
+ */
+export const isPhoneticsQuestion = (question, section) => {
+  if (!question || !Array.isArray(question.options) || question.options.length === 0) {
+    return false;
+  }
+
+  if (
+    question.phonetics === true ||
+    question.enableAudio === true ||
+    question.type === 'phonetics'
+  ) {
+    return true;
+  }
+
+  const underlinedOptionsCount = question.options.filter((opt) =>
+    /<u>/i.test(String(opt?.text || ''))
+  ).length;
+  if (underlinedOptionsCount >= 2) {
+    return true;
+  }
+
+  const prompt = String(question.prompt || '').trim();
+  if (prompt && PHONETICS_PROMPT_REGEX.test(prompt)) {
+    return true;
+  }
+
+  if (!prompt && section) {
+    const sectionMeta = `${section.id || ''} ${section.title || ''} ${section.instruction || ''}`;
+    if (PHONETICS_SECTION_REGEX.test(sectionMeta)) {
+      return true;
+    }
+  }
+
+  return false;
+};
+
 export const SECTION_TYPE_LABELS = {
   multiple_choice: 'Trắc nghiệm',
   fill_blank: 'Điền từ',
