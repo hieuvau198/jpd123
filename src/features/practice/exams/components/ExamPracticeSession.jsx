@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Button, Drawer, Badge, Modal } from 'antd';
 import {
   ArrowLeft,
@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   ClipboardCheck,
   Clock,
   LayoutGrid,
@@ -31,6 +32,7 @@ import {
   renderRichText,
   shuffleArray,
 } from './examUtils';
+import useIsMobile from '@/shared/hooks/useIsMobile';
 import SectionPrepView from './SectionPrepView';
 import MultipleChoiceQuestion from './questions/MultipleChoiceQuestion';
 import FillBlankQuestion from './questions/FillBlankQuestion';
@@ -141,6 +143,12 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [infoDrawerOpen, setInfoDrawerOpen] = useState(false);
   const [prepModalOpen, setPrepModalOpen] = useState(false);
+
+  const isCompactViewport = useIsMobile(1024);
+  // Mobile reading passage height state: 'split' (default) | 'expanded' | 'collapsed'
+  const [passageMode, setPassageMode] = useState('split');
+  const passageScrollRef = useRef(null);
+  const currentBlankRef = useRef(null);
 
   const queueIndexByQId = useMemo(() => {
     const map = {};
@@ -398,20 +406,52 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
       currentItem.sectionType === 'reading_comprehension') &&
     Boolean(currentItem.section?.passage);
 
+  // Reset mobile passage mode to split view when moving to a new reading section
+  useEffect(() => {
+    setPassageMode('split');
+  }, [currentItem?.sectionId]);
+
+  // Smoothly scroll the active cloze blank into view inside the scrollable passage box
+  useEffect(() => {
+    if (
+      !isReadingQuestion ||
+      currentItem?.sectionType !== 'reading_cloze' ||
+      (isCompactViewport && passageMode === 'collapsed')
+    ) {
+      return;
+    }
+    const rafId = requestAnimationFrame(() => {
+      const container = passageScrollRef.current;
+      const blankEl = currentBlankRef.current;
+      if (!container || !blankEl) return;
+      const containerRect = container.getBoundingClientRect();
+      const blankRect = blankEl.getBoundingClientRect();
+      const relativeTop = blankRect.top - containerRect.top + container.scrollTop;
+      const targetScrollTop = Math.max(
+        0,
+        relativeTop - container.clientHeight / 2 + blankRect.height / 2
+      );
+      container.scrollTo({ top: targetScrollTop, behavior: 'smooth' });
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [isReadingQuestion, currentItem?.qId, currentItem?.sectionType, isCompactViewport, passageMode]);
+
   const renderReadingPassage = () => {
     if (!currentItem || !currentItem.section?.passage) return null;
     const section = currentItem.section;
     const isCloze = currentItem.sectionType === 'reading_cloze';
     const passageText = section.passage || '';
+    const passageTitle =
+      section.passage_title || (isCloze ? 'Đoạn văn điền từ' : 'Đoạn văn đọc hiểu');
 
     const passageBoxClass = isLightMode
-      ? 'bg-amber-50/70 border-amber-200 text-slate-800'
+      ? 'bg-amber-50 border-amber-200 text-slate-800'
       : 'bg-[#08102e] border-cyan-900/60 text-slate-100';
 
     const renderBody = () => {
       if (!isCloze) {
         return (
-          <div className="space-y-3 text-base sm:text-[17px] leading-relaxed text-justify">
+          <div className="space-y-3 text-[15px] sm:text-base lg:text-[17px] leading-relaxed text-justify">
             {passageText.split(/\n\s*\n/).map((para, idx) => (
               <p key={idx} className="m-0">
                 {renderRichText(para)}
@@ -425,7 +465,7 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
       const parts = passageText.split(/(\[(?:blank_)?\d+\])/g);
 
       return (
-        <div className="text-base sm:text-[17px] leading-[2.15] text-justify whitespace-pre-wrap">
+        <div className="text-[15px] sm:text-base lg:text-[17px] leading-[2.05] text-justify whitespace-pre-wrap">
           {parts.map((part, idx) => {
             const match = part.match(/^\[(?:blank_)?(\d+)\]$/);
             if (!match) {
@@ -460,7 +500,11 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
               }
 
               return (
-                <span key={idx} className="inline-flex items-center flex-wrap gap-1 mx-1 align-baseline">
+                <span
+                  key={idx}
+                  ref={currentBlankRef}
+                  className="inline-flex items-center flex-wrap gap-1 mx-1 align-baseline"
+                >
                   <span
                     className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border text-sm ${pillStyle}`}
                   >
@@ -509,8 +553,114 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
       );
     };
 
+    // Mobile / Tablet (< 1024px): Sticky resizable/collapsible opaque passage pane matching real exam mode
+    if (isCompactViewport) {
+      const passageBodyMaxHeight =
+        passageMode === 'expanded' ? 'max-h-[68vh]' : 'max-h-[38vh]';
+
+      return (
+        <div
+          className={`sticky top-0 z-20 -mx-4 sm:mx-0 border-y sm:border sm:rounded-xl overflow-hidden shadow-sm transition-all ${passageBoxClass}`}
+        >
+          {/* Compact Passage Header Bar */}
+          <div
+            className={`px-3.5 py-2 flex items-center justify-between gap-2 ${
+              passageMode !== 'collapsed'
+                ? `border-b ${isLightMode ? 'border-amber-200' : 'border-slate-700'}`
+                : ''
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() =>
+                setPassageMode((prev) => (prev === 'collapsed' ? 'split' : 'collapsed'))
+              }
+              className="flex items-center gap-2 min-w-0 flex-1 text-left bg-transparent border-none p-0 cursor-pointer"
+            >
+              <BookOpen
+                size={16}
+                className={`shrink-0 ${isLightMode ? 'text-amber-700' : 'text-amber-400'}`}
+              />
+              <span
+                className={`font-bold text-xs uppercase tracking-wide truncate ${
+                  isLightMode ? 'text-amber-900' : 'text-amber-300'
+                }`}
+              >
+                {passageTitle}
+              </span>
+            </button>
+
+            <div className="shrink-0 flex items-center gap-1">
+              {passageMode !== 'collapsed' && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPassageMode((prev) => (prev === 'expanded' ? 'split' : 'expanded'))
+                  }
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold border cursor-pointer transition-colors ${
+                    isLightMode
+                      ? 'bg-white border-amber-300 text-amber-900 active:bg-amber-100'
+                      : 'bg-slate-900 border-slate-700 text-amber-300 active:bg-slate-800'
+                  }`}
+                >
+                  {passageMode === 'expanded' ? (
+                    <>
+                      <Minimize2 size={12} />
+                      <span>Chia đôi</span>
+                    </>
+                  ) : (
+                    <>
+                      <Maximize2 size={12} />
+                      <span>Mở rộng</span>
+                    </>
+                  )}
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() =>
+                  setPassageMode((prev) => (prev === 'collapsed' ? 'split' : 'collapsed'))
+                }
+                aria-label={passageMode === 'collapsed' ? 'Mở bài đọc' : 'Thu gọn bài đọc'}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold border cursor-pointer transition-colors ${
+                  isLightMode
+                    ? 'bg-white border-amber-300 text-amber-900 active:bg-amber-100'
+                    : 'bg-slate-900 border-slate-700 text-amber-300 active:bg-slate-800'
+                }`}
+              >
+                {passageMode === 'collapsed' ? (
+                  <>
+                    <ChevronDown size={13} />
+                    <span>Xem bài</span>
+                  </>
+                ) : (
+                  <>
+                    <ChevronUp size={13} />
+                    <span>Thu gọn</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Scrollable Passage Content */}
+          {passageMode !== 'collapsed' && (
+            <div
+              ref={passageScrollRef}
+              className={`px-3.5 py-3 overflow-y-auto overscroll-contain ${passageBodyMaxHeight}`}
+            >
+              {renderBody()}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // Desktop (>= 1024px): Sticky left-column passage pane
     return (
       <div
+        ref={passageScrollRef}
         className={`rounded-2xl border p-5 sm:p-6 lg:sticky lg:top-24 lg:max-h-[calc(100vh-130px)] lg:overflow-y-auto ${passageBoxClass}`}
       >
         <div
@@ -527,7 +677,7 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
               isLightMode ? 'text-amber-900' : 'text-amber-300'
             }`}
           >
-            {section.passage_title || (isCloze ? 'Đoạn văn điền từ' : 'Đoạn văn đọc hiểu')}
+            {passageTitle}
           </span>
         </div>
         {renderBody()}
@@ -975,19 +1125,30 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
             </div>
           </div>
 
-          {/* Main Question Area (2-column if reading, single column otherwise) */}
+          {/* Main Question Area (mobile split sticky passage + question; desktop 2-column) */}
           <div
             className={
               isReadingQuestion
-                ? 'grid grid-cols-1 lg:grid-cols-12 gap-5 items-start'
+                ? isCompactViewport
+                  ? 'flex flex-col gap-3'
+                  : 'grid grid-cols-1 lg:grid-cols-12 gap-5 items-start'
                 : 'flex flex-col gap-4'
             }
           >
-            {isReadingQuestion && (
-              <div className="lg:col-span-6">{renderReadingPassage()}</div>
-            )}
+            {isReadingQuestion &&
+              (isCompactViewport ? (
+                renderReadingPassage()
+              ) : (
+                <div className="lg:col-span-6">{renderReadingPassage()}</div>
+              ))}
 
-            <div className={isReadingQuestion ? 'lg:col-span-6 flex flex-col gap-4' : 'flex flex-col gap-4'}>
+            <div
+              className={
+                isReadingQuestion && !isCompactViewport
+                  ? 'lg:col-span-6 flex flex-col gap-4'
+                  : 'flex flex-col gap-4'
+              }
+            >
               {renderCurrentQuestionCard()}
 
               {/* Action Footer */}
