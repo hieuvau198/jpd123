@@ -159,6 +159,28 @@ const buildOptions = (targetItem, groupItems, allItems, field) => {
 };
 
 /**
+ * Map each option word (origin) to its definition (def) so UI can display
+ * meanings of the correct and wrong answers on context questions.
+ */
+const buildOptionMeanings = (targetItem, options, groupItems, allItems) => {
+  const meanings = {};
+  const pool = [...(groupItems || []), ...(allItems || [])];
+
+  options.forEach((opt) => {
+    if (opt === targetItem.origin) {
+      meanings[opt] = targetItem.def;
+    } else {
+      const found = pool.find((w) => w.origin === opt && w.def);
+      if (found) {
+        meanings[opt] = found.def;
+      }
+    }
+  });
+
+  return meanings;
+};
+
+/**
  * Generate the question queue for a practice sub-phase:
  * - 'origin_to_def': show origin -> choose def
  * - 'def_to_origin': show def -> choose origin
@@ -198,6 +220,7 @@ export const buildSubPhaseQuestions = (groupItems, allItems, subPhase, groupInde
     const itemsWithContext = groupItems.filter((item) => item.contexts && item.contexts.length > 0);
     return shuffleArray(itemsWithContext).map((item) => {
       const firstContext = item.contexts[0];
+      const options = buildOptions(item, groupItems, allItems, 'origin');
       return {
         questionKey: `g${groupIndex}_context_${item.id}`,
         wordId: item.id,
@@ -206,7 +229,8 @@ export const buildSubPhaseQuestions = (groupItems, allItems, subPhase, groupInde
         prompt: firstContext.text,
         promptMeaning: firstContext.meaning || '',
         correctAnswer: item.origin,
-        options: buildOptions(item, groupItems, allItems, 'origin'),
+        options,
+        optionDefs: buildOptionMeanings(item, options, groupItems, allItems),
         isRetry: false,
       };
     });
@@ -248,6 +272,7 @@ export const buildWordTestQuestions = (data) => {
 
   const buildContextQuestion = (item, ctxIndex, stage) => {
     const ctx = item.contexts[ctxIndex] || item.contexts[0];
+    const options = buildOptions(item, allItems, allItems, 'origin');
     return {
       questionKey: `test_s${stage}_${item.id}`,
       wordId: item.id,
@@ -256,7 +281,8 @@ export const buildWordTestQuestions = (data) => {
       prompt: ctx.text,
       promptMeaning: ctx.meaning || '',
       correctAnswer: item.origin,
-      options: buildOptions(item, allItems, allItems, 'origin'),
+      options,
+      optionDefs: buildOptionMeanings(item, options, allItems, allItems),
     };
   };
 

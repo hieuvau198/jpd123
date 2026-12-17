@@ -1,7 +1,7 @@
 // src/components/flashcard/studying/WordStudyingPracticeStep.jsx
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Card, Button, Typography, Progress, Tag, Flex } from 'antd';
-import { Volume2, RotateCcw, CheckCircle2, Sparkles } from 'lucide-react';
+import { Volume2, RotateCcw, CheckCircle2, XCircle, Sparkles } from 'lucide-react';
 import { speakText } from '@/shared/utils/speechUtils';
 import { buildSubPhaseQuestions, shuffleArray } from './wordStudyingUtils';
 
@@ -158,6 +158,9 @@ const WordStudyingPracticeStep = ({
 
   const isAnswered = selectedAnswer !== null;
   const isCorrectSelected = isAnswered && selectedAnswer === currentQ.correctAnswer;
+  const isContextWrong = currentQ.subPhase === 'context' && isAnswered && !isCorrectSelected;
+  const correctMeaning = currentQ.optionDefs?.[currentQ.correctAnswer] || currentQ.word?.def || '';
+  const wrongMeaning = selectedAnswer ? currentQ.optionDefs?.[selectedAnswer] || '' : '';
   const progressPercent = Math.round((currentIndex / Math.max(1, queue.length)) * 100);
 
   const renderContextPrompt = (text) => {
@@ -323,28 +326,64 @@ const WordStudyingPracticeStep = ({
             }
           }
 
+          const optionMeaning =
+            isContextWrong && (opt === currentQ.correctAnswer || opt === selectedAnswer)
+              ? currentQ.optionDefs?.[opt] || (opt === currentQ.correctAnswer ? currentQ.word?.def : '')
+              : '';
+
           return (
             <button
               key={`${idx}-${opt}`}
               type="button"
               disabled={isAnswered}
               onClick={() => handleSelectOption(opt)}
-              className={`min-h-[88px] p-5 rounded-xl border-2 text-center font-semibold text-base sm:text-lg transition-all flex items-center justify-center ${
+              className={`min-h-[88px] p-4 sm:p-5 rounded-xl border-2 text-center font-semibold text-base sm:text-lg transition-all flex flex-col items-center justify-center gap-1 ${
                 isAnswered ? 'cursor-default' : 'cursor-pointer active:scale-[0.99]'
               } ${cardClass}`}
             >
               <span>{opt}</span>
+              {optionMeaning && (
+                <span className="text-xs sm:text-sm font-medium opacity-90 leading-snug">
+                  {optionMeaning}
+                </span>
+              )}
             </button>
           );
         })}
       </div>
 
-      {/* Feedback Bar (only shown on correct answer; wrong answers auto-advance after delay) */}
+      {/* Feedback Bar */}
       {isAnswered && isCorrectSelected && (
         <div className="rounded-xl p-4 border flex items-center gap-2.5 bg-emerald-50 border-emerald-200 text-emerald-800">
           <CheckCircle2 size={22} className="text-emerald-600 shrink-0" />
           <div className="text-sm sm:text-base font-medium">
             <span>Chính xác!</span>
+          </div>
+        </div>
+      )}
+
+      {isContextWrong && (
+        <div className="rounded-xl p-3.5 sm:p-4 border bg-rose-50/90 border-rose-200 text-slate-800 flex flex-col gap-2.5">
+          <div className="flex flex-col gap-1.5 text-sm sm:text-base">
+            <div className="flex items-start gap-2 text-emerald-800">
+              <CheckCircle2 size={18} className="text-emerald-600 shrink-0 mt-0.5" />
+              <span>
+                Đáp án đúng: <strong>{currentQ.correctAnswer}</strong>
+                {correctMeaning ? ` — ${correctMeaning}` : ''}
+              </span>
+            </div>
+            <div className="flex items-start gap-2 text-rose-800">
+              <XCircle size={18} className="text-rose-600 shrink-0 mt-0.5" />
+              <span>
+                Bạn chọn: <strong>{selectedAnswer}</strong>
+                {wrongMeaning ? ` — ${wrongMeaning}` : ''}
+              </span>
+            </div>
+          </div>
+          <div className="flex justify-end">
+            <Button size="small" type="primary" onClick={() => advanceQuestion(false)}>
+              Tiếp theo
+            </Button>
           </div>
         </div>
       )}
