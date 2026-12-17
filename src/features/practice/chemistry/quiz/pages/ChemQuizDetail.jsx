@@ -1,16 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { Result, Button, Spin } from 'antd';
 import { getChemistryById } from '@/features/practice/chemistry/quiz/services/chemistryService';
 import ChemQuizSession from '@/features/practice/chemistry/quiz/components/ChemQuizSession';
+import { useSmartBack } from '@/shared/hooks/useSmartBack';
 
 const ChemQuizDetail = () => {
   const { id } = useParams();
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   
+  const tag = searchParams.get('tag') || null;
   const numbersParam = searchParams.get('numbers');
   const initialNumbers = numbersParam ? parseInt(numbersParam, 10) : null;
+  const handleBack = useSmartBack(tag ? `/chem-quiz?tag=${tag}` : '/chem-quiz');
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -30,14 +32,14 @@ const ChemQuizDetail = () => {
     <Result
       status="404"
       title="Chemistry Quiz Not Found"
-      extra={<Button type="primary" onClick={() => navigate('/chem-quizzes')}>Back to List</Button>}
+      extra={<Button type="primary" onClick={handleBack}>Quay lại</Button>}
     />
   );
 
   return (
     <ChemQuizSession 
       data={data} 
-      onHome={() => navigate('/chem-quizzes')} 
+      onHome={handleBack} 
       initialNumbers={initialNumbers} 
       practiceId={id} // Add this prop
     />

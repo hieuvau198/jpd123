@@ -1,18 +1,28 @@
-import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import React, { useEffect, useState, useMemo } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { Spin, Result, Button } from 'antd';
 import WordSession from '@/features/practice/flashcards/components/WordSession';
 import { flattenWordStudyingToQuestions } from '@/features/practice/flashcards/components/studying/wordStudyingUtils';
 import { getFlashcardById } from '@/features/practice/flashcards/services/flashcardService';
+import { useSmartBack } from '@/shared/hooks/useSmartBack';
 
 const WordDetail = () => {
   const { id } = useParams();
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   
   // Explicitly fallback to null if not found
   const grade = searchParams.get('grade') || null;
   const tag = searchParams.get('tag') || null;
+
+  const fallbackPath = useMemo(() => {
+    const qs = new URLSearchParams();
+    if (grade) qs.set('grade', grade);
+    if (tag) qs.set('tag', tag);
+    const queryStr = qs.toString();
+    return queryStr ? `/flashcards?${queryStr}` : '/flashcards';
+  }, [grade, tag]);
+
+  const handleBackToList = useSmartBack(fallbackPath);
   
   // Extract the "numbers" parameter if it exists safely
   const numbersParam = searchParams.get('numbers');
@@ -59,14 +69,6 @@ const WordDetail = () => {
         fetch();
     }
   }, [id]);
-
-  const handleBackToList = () => {
-    const qs = new URLSearchParams();
-    if (grade) qs.set('grade', grade);
-    if (tag) qs.set('tag', tag);
-    const queryStr = qs.toString();
-    navigate(queryStr ? `/flashcards?${queryStr}` : '/flashcards');
-  };
 
   if (loading) {
     return (

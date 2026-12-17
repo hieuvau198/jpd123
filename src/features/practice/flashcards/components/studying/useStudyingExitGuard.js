@@ -132,6 +132,9 @@ export const useStudyingExitGuard = ({ isGuardEnabled, onBack, onCleanup }) => {
     setExitModalOpen(false);
     if (onCleanup) onCleanup();
     exitFullscreenSafe();
+    if (typeof window !== 'undefined' && window.history.state?.wordStudyingGuard) {
+      window.history.back();
+    }
     if (onBack) onBack();
   }, [onBack, onCleanup]);
 

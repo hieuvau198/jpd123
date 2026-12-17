@@ -1,11 +1,11 @@
 // src/pages/ProfileSectionPage.jsx
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Button, Typography } from 'antd';
 import { ArrowLeft } from 'lucide-react';
 import ProfileSchedule from '@/features/profile/schedule/ProfileSchedule';
 import ProfileHistory from '@/features/profile/components/ProfileHistory';
 import ProfileMissions from '@/features/profile/components/ProfileMissions';
+import { useSmartBack } from '@/shared/hooks/useSmartBack';
 
 const { Title } = Typography;
 
@@ -16,7 +16,7 @@ const SECTION_TITLES = {
 };
 
 const ProfileSectionPage = ({ section }) => {
-  const navigate = useNavigate();
+  const handleBack = useSmartBack('/profile');
   const [user, setUser] = useState(null);
 
   useEffect(() => {
@@ -53,8 +53,8 @@ const ProfileSectionPage = ({ section }) => {
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
-        <Button icon={<ArrowLeft size={16} />} onClick={() => navigate('/profile')}>
-          Hồ sơ
+        <Button icon={<ArrowLeft size={16} />} onClick={handleBack}>
+          Quay lại
         </Button>
         <Title level={3} style={{ margin: 0 }}>
           {SECTION_TITLES[section] || 'Hồ sơ'}

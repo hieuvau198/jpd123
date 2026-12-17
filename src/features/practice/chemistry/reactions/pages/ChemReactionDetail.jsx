@@ -1,16 +1,17 @@
 // src/pages/ChemReactionDetail.jsx
 import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { Spin, Result, Button } from 'antd';
 import ChemReactionSession from '@/features/practice/chemistry/reactions/components/ChemReactionSession';
 import { getChemReactionById } from '@/features/practice/chemistry/reactions/services/chemReactionService';
+import { useSmartBack } from '@/shared/hooks/useSmartBack';
 
 const ChemReactionDetail = () => {
   const { id } = useParams();
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   
   const tag = searchParams.get('tag') || null;
+  const handleBackToList = useSmartBack(tag ? `/chem-reaction?tag=${tag}` : '/chem-reaction');
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -32,10 +33,6 @@ const ChemReactionDetail = () => {
         fetch();
     }
   }, [id]);
-
-  const handleBackToList = () => {
-    navigate(tag ? `/chem-reaction?tag=${tag}` : '/chem-reaction');
-  };
 
   if (loading) return <Spin size="large" style={{ display: 'block', margin: '100px auto' }} />;
   

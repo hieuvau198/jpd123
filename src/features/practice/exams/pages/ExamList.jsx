@@ -150,13 +150,13 @@ const ExamList = () => {
   }, [selectedGrade, selectedTag, dynamicTags]);
 
   const handleSelectGrade = (grade) => {
-    setSearchParams({ grade });
+    setSearchParams({ grade }, { replace: true });
   };
 
   const handleSelectTag = (tagId) => {
     const nextParams = { grade: selectedGrade };
     if (tagId) nextParams.tag = tagId;
-    setSearchParams(nextParams);
+    setSearchParams(nextParams, { replace: true });
   };
 
   const handleRefresh = async () => {
@@ -199,13 +199,13 @@ const ExamList = () => {
   const handleOpenGroup = (groupId) => {
     const nextParams = { grade: selectedGrade, group: groupId };
     if (selectedTag) nextParams.tag = selectedTag;
-    setSearchParams(nextParams);
+    setSearchParams(nextParams, { replace: true });
   };
 
   const handleCloseGroup = () => {
     const nextParams = { grade: selectedGrade };
     if (selectedTag) nextParams.tag = selectedTag;
-    setSearchParams(nextParams);
+    setSearchParams(nextParams, { replace: true });
   };
 
   const displayItems = useMemo(() => {

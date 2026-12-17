@@ -52,7 +52,7 @@ const ChemReactionListContent = () => {
           {availableTags.map((tag) => (
             <button
               key={tag.id}
-              onClick={() => setSearchParams({ tag: tag.id })}
+              onClick={() => setSearchParams({ tag: tag.id }, { replace: true })}
               className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all whitespace-nowrap
                 ${selectedTag === tag.id 
                   ? 'bg-orange-400 text-black shadow-lg scale-105' 

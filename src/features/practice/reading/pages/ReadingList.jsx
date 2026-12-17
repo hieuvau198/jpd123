@@ -95,7 +95,7 @@ const ReadingList = () => {
           </div>
 
           <button
-            onClick={() => setSearchParams({ tag: 'all' })}
+            onClick={() => setSearchParams({ tag: 'all' }, { replace: true })}
             className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
               selectedTag === 'all'
                 ? 'bg-amber-400 text-black shadow-lg scale-105 font-bold'
@@ -110,7 +110,7 @@ const ReadingList = () => {
             return (
               <button
                 key={tag.id}
-                onClick={() => setSearchParams({ tag: tag.id })}
+                onClick={() => setSearchParams({ tag: tag.id }, { replace: true })}
                 className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
                   isSelected
                     ? 'bg-amber-400 text-black shadow-lg scale-105 font-bold'

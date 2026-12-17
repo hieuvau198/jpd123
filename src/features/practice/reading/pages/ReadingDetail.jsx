@@ -1,18 +1,21 @@
 // src/pages/ReadingDetail.jsx
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { Spin, Button, Typography, Tabs, Modal } from 'antd';
 import { Eye } from 'lucide-react';
 import { getReadingById } from '@/features/practice/reading/services/readingService';
 import ReadingSessionHeader from '@/features/practice/reading/components/ReadingSessionHeader';
 import { getSectionHandler } from '@/features/practice/reading/components/sections';
 import SessionResult from '@/shared/components/practice/SessionResult';
+import { useSmartBack } from '@/shared/hooks/useSmartBack';
 
 const { Title } = Typography;
 
 const ReadingDetail = () => {
   const { id } = useParams();
-  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const backTag = searchParams.get('tag');
+  const handleBack = useSmartBack(backTag ? `/reading?tag=${backTag}` : '/reading');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -62,7 +65,7 @@ const ReadingDetail = () => {
     return (
       <div className="p-8 text-center text-white">
         <Title level={3} style={{ color: '#fff' }}>Không tìm thấy bài đọc</Title>
-        <Button onClick={() => navigate('/reading')}>Quay lại</Button>
+        <Button onClick={handleBack}>Quay lại</Button>
       </div>
     );
   }
@@ -113,7 +116,7 @@ const ReadingDetail = () => {
         data={data}
         submitted={submitted}
         scoreResult={scoreResult}
-        onBack={() => navigate('/reading')}
+        onBack={handleBack}
         onSubmit={handleSubmit}
         onReset={handleReset}
         onShowResult={() => setShowResultModal(true)}
@@ -182,7 +185,7 @@ const ReadingDetail = () => {
 
             <SessionResult
               score={scoreResult.score}
-              onBack={() => navigate('/reading')}
+              onBack={handleBack}
               onRestart={handleReset}
               backText="Danh sách Bài"
               restartText="Làm lại bài"

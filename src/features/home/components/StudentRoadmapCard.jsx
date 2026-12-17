@@ -28,7 +28,7 @@ const StudentRoadmapCard = ({ user }) => {
 
     const loadPrimaryRoadmap = async () => {
       try {
-        const [{ roadmaps: list }, history, progress] = await Promise.all([
+        const [{ roadmaps: list, assignmentMap }, history, progress] = await Promise.all([
           getAssignedRoadmapsForUser(user, false),
           getUserHistory(user.id, false),
           getUserRoadmapProgress(user.id, false),
@@ -39,15 +39,18 @@ const StudentRoadmapCard = ({ user }) => {
           return;
         }
 
+        const joinedList = list.filter((rm) => assignmentMap?.[rm.id]?.isJoined);
+        const candidateList = joinedList.length > 0 ? joinedList : list;
+
         const catalogTypes = new Set();
-        list.forEach((rm) => {
+        candidateList.forEach((rm) => {
           collectReferencedCatalogTypes(rm).forEach((t) => catalogTypes.add(t));
         });
         const avail = await loadContentAvailabilityMap([...catalogTypes], false);
 
         if (cancelled) return;
 
-        const evaluatedList = list.map((rm) => {
+        const evaluatedList = candidateList.map((rm) => {
           const manualIds = progress?.[rm.id]?.completedTaskIds || [];
           return evaluateRoadmapTree(rm, history || {}, manualIds, avail || {});
         });

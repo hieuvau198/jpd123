@@ -214,6 +214,7 @@ export const getAssignedRoadmapsForUser = async (sessionUser, forceRefresh = fal
         courseIds: [],
         courseNames: [],
         isPublic: false,
+        isJoined: false,
       };
     }
     return assignmentMap[roadmapId];
@@ -222,7 +223,11 @@ export const getAssignedRoadmapsForUser = async (sessionUser, forceRefresh = fal
   // 1. Direct student assignment
   const directRoadmapIds = Array.isArray(freshUser.roadmapIds) ? freshUser.roadmapIds : [];
   directRoadmapIds.forEach((rid) => {
-    if (rid) ensureEntry(rid).direct = true;
+    if (rid) {
+      const entry = ensureEntry(rid);
+      entry.direct = true;
+      entry.isJoined = true;
+    }
   });
 
   // 2. Course-based assignment (student enrolled in any class belonging to a course)
@@ -242,6 +247,7 @@ export const getAssignedRoadmapsForUser = async (sessionUser, forceRefresh = fal
     cRoadmaps.forEach((rid) => {
       if (!rid) return;
       const entry = ensureEntry(rid);
+      entry.isJoined = true;
       if (!entry.courseIds.includes(course.id)) {
         entry.courseIds.push(course.id);
         entry.courseNames.push(course.name || course.id);

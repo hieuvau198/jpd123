@@ -1,16 +1,16 @@
 // src/pages/ExamDetail.jsx
-import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import React, { useEffect, useState, useMemo } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { Result, Button, Spin } from 'antd';
 import ExamSession from '@/features/practice/exams/components/ExamSession';
 import ExamPracticeSession from '@/features/practice/exams/components/ExamPracticeSession';
 import ExamModeSelector from '@/features/practice/exams/components/ExamModeSelector';
 import { getExamById } from '@/features/practice/exams/services/examService';
 import { requestFullscreenSafe } from '@/features/practice/flashcards/components/studying/useStudyingExitGuard';
+import { useSmartBack } from '@/shared/hooks/useSmartBack';
 
 const ExamDetail = () => {
   const { id } = useParams();
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const gradeParam = searchParams.get('grade');
   const tagParam = searchParams.get('tag');
@@ -21,6 +21,17 @@ const ExamDetail = () => {
   const [mode, setMode] = useState(() =>
     modeParam === 'real' || modeParam === 'practice' ? modeParam : null
   );
+
+  const fallbackPath = useMemo(() => {
+    const qs = new URLSearchParams();
+    if (gradeParam) qs.set('grade', gradeParam);
+    if (tagParam) qs.set('tag', tagParam);
+    if (groupParam) qs.set('group', groupParam);
+    const queryStr = qs.toString();
+    return queryStr ? `/exams?${queryStr}` : '/exams';
+  }, [gradeParam, tagParam, groupParam]);
+
+  const handleBackToList = useSmartBack(fallbackPath);
 
   useEffect(() => {
     setMode(modeParam === 'real' || modeParam === 'practice' ? modeParam : null);
@@ -41,15 +52,6 @@ const ExamDetail = () => {
     };
     if (id) fetchExam();
   }, [id]);
-
-  const handleBackToList = () => {
-    const qs = new URLSearchParams();
-    if (gradeParam) qs.set('grade', gradeParam);
-    if (tagParam) qs.set('tag', tagParam);
-    if (groupParam) qs.set('group', groupParam);
-    const queryStr = qs.toString();
-    navigate(queryStr ? `/exams?${queryStr}` : '/exams');
-  };
 
   const handleBackToModeSelector = () => {
     setMode(null);

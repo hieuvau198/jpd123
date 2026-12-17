@@ -9,6 +9,7 @@ import {
   GraduationCap,
   UserCheck,
   CheckCircle2,
+  Globe,
 } from 'lucide-react';
 import { getUserHistory } from '@/shared/services/historyService';
 import {
@@ -30,6 +31,7 @@ const RoadmapList = () => {
   const [userHistory, setUserHistory] = useState({});
   const [manualProgress, setManualProgress] = useState({});
   const [availabilityMap, setAvailabilityMap] = useState({});
+  const [filterMode, setFilterMode] = useState('all'); // 'all' | 'mine'
 
   const currentUser = useMemo(() => {
     try {
@@ -82,19 +84,35 @@ const RoadmapList = () => {
     loadData(false);
   }, [loadData]);
 
-  const evaluatedRoadmaps = useMemo(
-    () =>
-      roadmaps.map((rm) => {
-        const manualIds = manualProgress?.[rm.id]?.completedTaskIds || [];
-        return evaluateRoadmapTree(rm, userHistory, manualIds, availabilityMap);
-      }),
-    [roadmaps, userHistory, manualProgress, availabilityMap]
+  const evaluatedRoadmaps = useMemo(() => {
+    const list = roadmaps.map((rm) => {
+      const manualIds = manualProgress?.[rm.id]?.completedTaskIds || [];
+      return evaluateRoadmapTree(rm, userHistory, manualIds, availabilityMap);
+    });
+    // Sort joined roadmaps first while preserving relative order
+    return list.sort((a, b) => {
+      const aJoined = assignmentMap[a.id]?.isJoined ? 1 : 0;
+      const bJoined = assignmentMap[b.id]?.isJoined ? 1 : 0;
+      return bJoined - aJoined;
+    });
+  }, [roadmaps, userHistory, manualProgress, availabilityMap, assignmentMap]);
+
+  const myRoadmapsCount = useMemo(
+    () => evaluatedRoadmaps.filter((rm) => Boolean(assignmentMap[rm.id]?.isJoined)).length,
+    [evaluatedRoadmaps, assignmentMap]
   );
+
+  const displayedRoadmaps = useMemo(() => {
+    if (filterMode === 'mine') {
+      return evaluatedRoadmaps.filter((rm) => Boolean(assignmentMap[rm.id]?.isJoined));
+    }
+    return evaluatedRoadmaps;
+  }, [evaluatedRoadmaps, assignmentMap, filterMode]);
 
   return (
     <div className="max-w-3xl mx-auto px-3 sm:px-5 pt-18 pb-14">
       {/* Compact Header */}
-      <div className="flex items-center justify-between gap-2 mb-4">
+      <div className="flex items-center justify-between gap-2 mb-3">
         <h1 className="text-[20px] sm:text-[24px] font-bold text-white m-0">
           Lộ trình học
         </h1>
@@ -121,30 +139,68 @@ const RoadmapList = () => {
         </div>
       </div>
 
+      {/* Compact Filter Toggle: Tất cả (công khai + đã tham gia) vs Lộ trình của tôi */}
+      {!loading && evaluatedRoadmaps.length > 0 && (
+        <div className="flex items-center gap-2 mb-3.5">
+          <button
+            type="button"
+            onClick={() => setFilterMode('all')}
+            className={`px-3.5 py-1.5 rounded-full text-[13px] font-semibold border transition-all cursor-pointer ${
+              filterMode === 'all'
+                ? 'bg-white text-slate-900 border-white shadow-sm'
+                : 'bg-white/15 text-white border-white/25 hover:bg-white/25 backdrop-blur-sm'
+            }`}
+          >
+            Tất cả ({evaluatedRoadmaps.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterMode('mine')}
+            className={`px-3.5 py-1.5 rounded-full text-[13px] font-semibold border transition-all cursor-pointer ${
+              filterMode === 'mine'
+                ? 'bg-white text-slate-900 border-white shadow-sm'
+                : 'bg-white/15 text-white border-white/25 hover:bg-white/25 backdrop-blur-sm'
+            }`}
+          >
+            Lộ trình của tôi ({myRoadmapsCount})
+          </button>
+        </div>
+      )}
+
       {loading ? (
         <div className="min-h-[40vh] flex items-center justify-center">
           <Spin size="large" />
         </div>
-      ) : evaluatedRoadmaps.length === 0 ? (
+      ) : displayedRoadmaps.length === 0 ? (
         <div className="rounded-2xl bg-white p-8 text-center shadow-md">
           <Empty
             description={
               <div className="text-slate-600 text-[13px]">
-                Bạn chưa được gán lộ trình học nào.
+                {filterMode === 'mine'
+                  ? 'Bạn chưa tham gia lộ trình học nào.'
+                  : 'Chưa có lộ trình học nào.'}
               </div>
             }
           >
-            {isAdmin && (
-              <Button type="primary" onClick={() => navigate('/admin/roadmaps')}>
-                Tạo & gán lộ trình
+            {filterMode === 'mine' && evaluatedRoadmaps.length > 0 ? (
+              <Button type="primary" onClick={() => setFilterMode('all')}>
+                Xem lộ trình công khai
               </Button>
+            ) : (
+              isAdmin && (
+                <Button type="primary" onClick={() => navigate('/admin/roadmaps')}>
+                  Tạo & gán lộ trình
+                </Button>
+              )
             )}
           </Empty>
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          {evaluatedRoadmaps.map((rm) => {
+          {displayedRoadmaps.map((rm) => {
             const assign = assignmentMap[rm.id] || {};
+            const isJoined = Boolean(assign.isJoined);
+            const isPublic = Boolean(rm.isPublic || assign.isPublic);
             const { summary, nextTask } = rm;
             const isDone = summary.progressPercent === 100 && summary.totalTasks > 0;
 
@@ -160,12 +216,26 @@ const RoadmapList = () => {
                     navigate(`/roadmap/${encodeURIComponent(rm.id)}`);
                   }
                 }}
-                className="rounded-2xl bg-white shadow-md hover:shadow-lg transition-all cursor-pointer active:scale-[0.99] overflow-hidden border border-white/80"
+                className={`rounded-2xl bg-white shadow-md hover:shadow-lg transition-all cursor-pointer active:scale-[0.99] overflow-hidden border ${
+                  isJoined ? 'border-emerald-200/90' : 'border-white/80'
+                }`}
               >
                 <div className="p-4">
                   {/* Top Badges + Progress % */}
                   <div className="flex items-center justify-between gap-2 mb-1.5">
                     <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                      {isJoined && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[11px] font-bold">
+                          <UserCheck size={11} />
+                          Đã tham gia
+                        </span>
+                      )}
+                      {isPublic && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 text-[11px] font-semibold">
+                          <Globe size={11} />
+                          Công khai
+                        </span>
+                      )}
                       {rm.code && (
                         <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-[11px] font-bold">
                           {rm.code}
@@ -180,12 +250,6 @@ const RoadmapList = () => {
                           {cName}
                         </span>
                       ))}
-                      {assign.direct && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[11px] font-medium">
-                          <UserCheck size={11} />
-                          Cá nhân
-                        </span>
-                      )}
                     </div>
 
                     <span

@@ -29,10 +29,12 @@ import {
   filterEvaluatedNodes,
 } from '../utils/roadmapUtils';
 import { RoadmapFocusedBranch, RoadmapFlatGroups } from '../components/RoadmapNodeTree';
+import { useSmartBack } from '@/shared/hooks/useSmartBack';
 
 const RoadmapDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const handleBack = useSmartBack('/roadmaps');
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -236,8 +238,8 @@ const RoadmapDetail = () => {
       <div className="max-w-lg mx-auto px-4 pt-24">
         <div className="rounded-2xl bg-white p-6 text-center shadow-md">
           <Empty description="Không tìm thấy lộ trình học này" />
-          <Button type="primary" onClick={() => navigate('/roadmaps')} style={{ marginTop: 12 }}>
-            Quay lại danh sách
+          <Button type="primary" onClick={handleBack} style={{ marginTop: 12 }}>
+            Quay lại
           </Button>
         </div>
       </div>
@@ -254,8 +256,8 @@ const RoadmapDetail = () => {
         <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
-            onClick={() => navigate('/roadmaps')}
-            aria-label="Quay lại danh sách lộ trình"
+            onClick={handleBack}
+            aria-label="Quay lại"
             className="w-9 h-9 rounded-full bg-white/18 hover:bg-white/28 text-white border border-white/25 backdrop-blur-md flex items-center justify-center shrink-0 cursor-pointer transition-colors"
           >
             <ArrowLeft size={17} />

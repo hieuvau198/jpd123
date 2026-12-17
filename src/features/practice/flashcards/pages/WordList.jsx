@@ -164,14 +164,14 @@ const WordList = () => {
 
   const handleSelectGrade = (grade) => {
     setCurrentPage(1);
-    setSearchParams({ grade });
+    setSearchParams({ grade }, { replace: true });
   };
 
   const handleSelectTag = (tagId) => {
     const nextParams = { grade: selectedGrade };
     if (tagId) nextParams.tag = tagId;
     setCurrentPage(1);
-    setSearchParams(nextParams);
+    setSearchParams(nextParams, { replace: true });
   };
 
   const handleRefresh = async () => {

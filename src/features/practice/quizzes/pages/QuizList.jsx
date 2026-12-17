@@ -114,13 +114,13 @@ const QuizList = () => {
   }, [data, searchText]);
 
   const handleSelectGrade = (grade) => {
-    setSearchParams({ grade });
+    setSearchParams({ grade }, { replace: true });
   };
 
   const handleSelectTag = (tagId) => {
     const nextParams = { grade: selectedGrade };
     if (tagId) nextParams.tag = tagId;
-    setSearchParams(nextParams);
+    setSearchParams(nextParams, { replace: true });
   };
 
   const handleRefresh = async () => {
