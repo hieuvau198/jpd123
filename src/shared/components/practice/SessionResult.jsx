@@ -18,7 +18,9 @@ const SessionResult = ({
   resultMessage,
   practiceId,
   practiceType,
-  practiceName
+  practiceName,
+  practiceMode = null,
+  availableModes = null,
 }) => {
   const rating = getRatingInfo(score);
   const [isCheckingMission, setIsCheckingMission] = useState(false);
@@ -62,7 +64,9 @@ const SessionResult = ({
           id: practiceId,
           name: practiceName || `${practiceType} Practice`,
           type: practiceType,
-          score: score
+          score: score,
+          mode: practiceMode,
+          availableModes: availableModes,
         });
 
         let historyEarned = 0;
@@ -78,15 +82,18 @@ const SessionResult = ({
         let pendingMission = null;
 
         if (['Flashcard', 'Quiz', 'Exam', 'Phonetic', 'Repair', 'Chem Quiz', 'Reading'].includes(practiceType)) {
-  const missions = await getUserMissions(user.id, true);
-  pendingMission = missions.find(m => {
-    const matchesId = m.practiceId === practiceId || m.readingId === practiceId;
-    const isPending = m.status !== 'đã chinh phục';
-    return matchesId && isPending;
-  });
+          const missions = await getUserMissions(user.id, true);
+          pendingMission = missions.find(m => {
+            const matchesId = m.practiceId === practiceId || m.readingId === practiceId;
+            const isPending = m.status !== 'đã chinh phục';
+            return matchesId && isPending;
+          });
 
           if (pendingMission) {
-            const newPercentage = score;
+            const newPercentage =
+              typeof historyResult?.overallCompletion === 'number'
+                ? historyResult.overallCompletion
+                : score;
             const currentPercentage = pendingMission.percentage || 0;
 
             if (newPercentage > currentPercentage) {
@@ -171,7 +178,7 @@ const SessionResult = ({
     };
 
     processResults();
-  }, [practiceId, practiceType, practiceName, score]);
+  }, [practiceId, practiceType, practiceName, score, practiceMode]);
 
   // Formatted header string: "[User Name] - [Practice Name]"
   const formattedPracticeHeader = [userFullName, practiceName || `${practiceType} Practice`]

@@ -226,10 +226,16 @@ export const evaluateTaskState = (
 ) => {
   const cfg = ROADMAP_TASK_TYPE_MAP[task.type] || ROADMAP_TASK_TYPE_MAP.flashcard;
   const isNote = task.type === 'note' || !cfg.catalogType;
-  const route = !isNote && task.targetId ? getPracticeRoute(task.type, task.targetId) : null;
+  const quizTaskMode =
+    task.type === 'quiz' && (task.mode === 'learn' || task.mode === 'practice')
+      ? task.mode
+      : null;
+  const routeQuery = quizTaskMode ? `?mode=${quizTaskMode}` : '';
+  const route = !isNote && task.targetId ? getPracticeRoute(task.type, task.targetId, routeQuery) : null;
 
   let isAvailable = isNote;
   let liveTitle = null;
+  let catalogItem = null;
 
   if (!isNote && task.targetId) {
     if (!availabilityMap) {
@@ -239,7 +245,8 @@ export const evaluateTaskState = (
       const colMap = availabilityMap[cfg.catalogType];
       if (colMap && Object.prototype.hasOwnProperty.call(colMap, task.targetId)) {
         isAvailable = true;
-        liveTitle = colMap[task.targetId]?.title || null;
+        catalogItem = colMap[task.targetId] || null;
+        liveTitle = catalogItem?.title || null;
       } else {
         isAvailable = false;
       }
@@ -247,17 +254,61 @@ export const evaluateTaskState = (
   }
 
   const historyEntry = task.targetId ? userHistory?.[task.targetId] : null;
-  const bestScore = historyEntry ? Number(historyEntry.completion) || 0 : null;
-  const attempts = historyEntry ? Number(historyEntry.attempts) || 0 : 0;
+  const historyModes =
+    historyEntry?.modes && typeof historyEntry.modes === 'object' ? historyEntry.modes : null;
   const isManualCompleted = manualCompletedSet.has(task.id);
 
   const passThreshold =
     task.minScore !== null && task.minScore !== undefined ? Number(task.minScore) : 60;
 
+  let bestScore = historyEntry ? Number(historyEntry.completion) || 0 : null;
+  let attempts = historyEntry ? Number(historyEntry.attempts) || 0 : 0;
+  let lastAccessed = historyEntry?.lastAccessed || null;
   let isAutoCompleted = false;
+  let modeProgressSummary = null;
+
   if (!isNote && historyEntry) {
     if (task.type === 'document') {
       isAutoCompleted = attempts > 0;
+    } else if (task.type === 'quiz' && historyModes) {
+      if (quizTaskMode) {
+        const modeEntry = historyModes[quizTaskMode] || null;
+        bestScore = modeEntry ? Number(modeEntry.completion) || 0 : null;
+        attempts = modeEntry ? Number(modeEntry.attempts) || 0 : 0;
+        lastAccessed = modeEntry?.lastAccessed || null;
+        isAutoCompleted = bestScore !== null && bestScore >= passThreshold;
+      } else {
+        const catalogModes = Array.isArray(catalogItem?.availableModes)
+          ? catalogItem.availableModes.filter((m) => m === 'learn' || m === 'practice')
+          : [];
+        const historyAvailModes = Array.isArray(historyEntry.availableModes)
+          ? historyEntry.availableModes.filter((m) => m === 'learn' || m === 'practice')
+          : [];
+        const expectedModes =
+          catalogModes.length > 0
+            ? catalogModes
+            : historyAvailModes.length > 0
+              ? historyAvailModes
+              : ['learn', 'practice'];
+
+        const totalModeScore = expectedModes.reduce(
+          (sum, m) => sum + (Number(historyModes[m]?.completion) || 0),
+          0
+        );
+        bestScore =
+          expectedModes.length > 0 ? Math.round(totalModeScore / expectedModes.length) : bestScore;
+
+        const passedModesCount = expectedModes.filter(
+          (m) => (Number(historyModes[m]?.completion) || 0) >= passThreshold
+        ).length;
+        const allModesPassed =
+          expectedModes.length > 0 && passedModesCount === expectedModes.length;
+
+        isAutoCompleted = allModesPassed && bestScore >= passThreshold;
+        if (expectedModes.length > 1 && !isAutoCompleted) {
+          modeProgressSummary = `${passedModesCount}/${expectedModes.length} chế độ`;
+        }
+      }
     } else {
       isAutoCompleted = bestScore >= passThreshold;
     }
@@ -283,11 +334,12 @@ export const evaluateTaskState = (
     isAvailable,
     bestScore,
     attempts,
-    lastAccessed: historyEntry?.lastAccessed || null,
+    lastAccessed,
     passThreshold,
     isAutoCompleted,
     isManualCompleted,
     isCompleted,
+    modeProgressSummary,
     status, // 'completed' | 'in_progress' | 'ready' | 'upcoming'
   };
 };

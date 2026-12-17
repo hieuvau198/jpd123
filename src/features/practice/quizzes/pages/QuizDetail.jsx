@@ -10,6 +10,7 @@ const QuizDetail = () => {
   const [searchParams] = useSearchParams();
   const backGrade = searchParams.get('grade');
   const backTag = searchParams.get('tag');
+  const initialMode = searchParams.get('mode');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -75,7 +76,7 @@ const QuizDetail = () => {
     );
   }
 
-  return <ExerciseSession data={data} onHome={handleBackToList} />;
+  return <ExerciseSession data={data} initialMode={initialMode} onHome={handleBackToList} />;
 };
 
 export default QuizDetail;

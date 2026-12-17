@@ -84,27 +84,96 @@ export const updateUserHistory = async (userId, practiceData) => {
     }
 
     const existingPractice = practices[practiceData.id];
-    const score = practiceData.score || 0;
-    
-    // Calculate coins: 200 max for score (score * 2), +50 bonus for 100%
-    const calculatedTotalCoins = (score * 2) + (score === 100 ? 50 : 0);
+    const score = Math.max(0, Math.min(100, Math.round(Number(practiceData.score) || 0)));
+    const nowIso = new Date().toISOString();
+
+    const modeKey =
+      typeof practiceData.mode === 'string' && practiceData.mode.trim()
+        ? practiceData.mode.trim().toLowerCase()
+        : null;
+
+    const incomingAvailableModes = Array.isArray(practiceData.availableModes)
+      ? [
+          ...new Set(
+            practiceData.availableModes
+              .map((m) => String(m || '').trim().toLowerCase())
+              .filter(Boolean)
+          ),
+        ]
+      : null;
+
+    let overallCompletion;
+    let nextModes = null;
+    let trackedModes = null;
+
+    if (modeKey) {
+      const existingModes =
+        existingPractice?.modes && typeof existingPractice.modes === 'object'
+          ? { ...existingPractice.modes }
+          : {};
+      const prevModeEntry = existingModes[modeKey];
+      const prevModeScore = Number(prevModeEntry?.completion) || 0;
+      const prevModeAttempts = Number(prevModeEntry?.attempts) || 0;
+
+      existingModes[modeKey] = {
+        completion: Math.max(prevModeScore, score),
+        attempts: prevModeAttempts + 1,
+        lastAccessed: nowIso,
+      };
+
+      const baseModes =
+        incomingAvailableModes && incomingAvailableModes.length > 0
+          ? incomingAvailableModes
+          : Array.isArray(existingPractice?.availableModes) &&
+              existingPractice.availableModes.length > 0
+            ? existingPractice.availableModes
+            : Object.keys(existingModes);
+
+      trackedModes = baseModes.includes(modeKey) ? baseModes : [...baseModes, modeKey];
+      const totalModeScore = trackedModes.reduce(
+        (sum, m) => sum + (Number(existingModes[m]?.completion) || 0),
+        0
+      );
+      overallCompletion =
+        trackedModes.length > 0 ? Math.round(totalModeScore / trackedModes.length) : score;
+      nextModes = existingModes;
+    } else {
+      overallCompletion = existingPractice
+        ? Math.max(Number(existingPractice.completion) || 0, score)
+        : score;
+    }
+
+    // Calculate coins: 200 max for completion (completion * 2), +50 bonus for 100%
+    const calculatedTotalCoins = overallCompletion * 2 + (overallCompletion === 100 ? 50 : 0);
     const existingCoins = existingPractice?.earnedCoins || 0;
     const newlyEarnedCoins = Math.max(0, calculatedTotalCoins - existingCoins);
     const newTotalCoins = existingCoins + newlyEarnedCoins;
 
-    // Update attempts and max score
-    practices[practiceData.id] = {
+    // Update attempts and aggregated score
+    const updatedEntry = {
       id: practiceData.id,
       // Retain previous name if not provided, else use new one
       name: practiceData.name || existingPractice?.name || 'Unknown Practice',
       type: practiceData.type || existingPractice?.type || 'Unknown Type',
-      // Keep the highest score achieved
-      completion: existingPractice ? Math.max(existingPractice.completion, score) : score,
+      // Overall completion (for multi-mode quizzes: average across availableModes)
+      completion: overallCompletion,
       // Increment attempts
-      attempts: existingPractice ? existingPractice.attempts + 1 : 1,
-      lastAccessed: new Date().toISOString(),
-      earnedCoins: newTotalCoins // Store the total coins earned from this practice
+      attempts: existingPractice ? (Number(existingPractice.attempts) || 0) + 1 : 1,
+      lastAccessed: nowIso,
+      earnedCoins: newTotalCoins, // Store the total coins earned from this practice
     };
+
+    if (nextModes) {
+      updatedEntry.modes = nextModes;
+      updatedEntry.availableModes = trackedModes;
+    } else if (existingPractice?.modes) {
+      updatedEntry.modes = existingPractice.modes;
+      if (Array.isArray(existingPractice.availableModes)) {
+        updatedEntry.availableModes = existingPractice.availableModes;
+      }
+    }
+
+    practices[practiceData.id] = updatedEntry;
 
     // Save back to firestore using merge to avoid overwriting other potential fields
     await setDoc(historyRef, { practices }, { merge: true });
@@ -113,9 +182,9 @@ export const updateUserHistory = async (userId, practiceData) => {
     userHistoryCache[userId] = { ...practices };
     userHistoryCacheAt[userId] = Date.now();
     
-    return { newlyEarnedCoins, totalCoins: newTotalCoins };
+    return { newlyEarnedCoins, totalCoins: newTotalCoins, overallCompletion };
   } catch (error) {
     console.error("Error updating user history:", error);
-    return { newlyEarnedCoins: 0, totalCoins: 0 };
+    return { newlyEarnedCoins: 0, totalCoins: 0, overallCompletion: 0 };
   }
 };

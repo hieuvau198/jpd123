@@ -1,14 +1,16 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Button, Modal } from 'antd';
 import {
   ArrowLeft,
   BookOpen,
+  CheckCircle2,
   Dumbbell,
   Sun,
   Moon,
   ChevronRight,
 } from 'lucide-react';
 import { detectQuizModes } from '@/features/practice/quizzes/services/quizService';
+import { getUserHistory } from '@/shared/services/historyService';
 import {
   useStudyingExitGuard,
   requestFullscreenSafe,
@@ -19,9 +21,17 @@ import { safeLocalStorageGet, safeLocalStorageSet } from '@/shared/utils/storage
 import LearnModeView from './learn/LearnModeView';
 import PracticeModeView from './practice/PracticeModeView';
 
-const ExerciseSession = ({ data, onHome }) => {
-  const { hasLearn, hasPractice } = detectQuizModes(data);
-  const [activeMode, setActiveMode] = useState(null);
+const ExerciseSession = ({ data, initialMode = null, onHome }) => {
+  const { hasLearn, hasPractice, modes: availableModes } = detectQuizModes(data);
+
+  const resolveInitialMode = useCallback(() => {
+    if (initialMode === 'learn' && hasLearn) return 'learn';
+    if (initialMode === 'practice' && hasPractice) return 'practice';
+    return null;
+  }, [initialMode, hasLearn, hasPractice]);
+
+  const [activeMode, setActiveMode] = useState(resolveInitialMode);
+  const [quizHistory, setQuizHistory] = useState(null);
 
   const [isLightMode, setIsLightMode] = useState(() => {
     const saved = safeLocalStorageGet('exercise_theme');
@@ -29,6 +39,18 @@ const ExerciseSession = ({ data, onHome }) => {
   });
 
   const canFullscreen = isFullscreenSupported();
+
+  const loadQuizHistory = useCallback(async () => {
+    if (!data?.id) return;
+    try {
+      const storedUser = JSON.parse(safeLocalStorageGet('userSession', '{}') || '{}');
+      if (!storedUser?.id) return;
+      const historyMap = await getUserHistory(storedUser.id);
+      setQuizHistory(historyMap?.[data.id] || null);
+    } catch {
+      setQuizHistory(null);
+    }
+  }, [data?.id]);
 
   const handleExitToPicker = () => {
     setActiveMode(null);
@@ -47,8 +69,14 @@ const ExerciseSession = ({ data, onHome }) => {
   });
 
   useEffect(() => {
-    setActiveMode(null);
-  }, [data?.id]);
+    setActiveMode(resolveInitialMode());
+  }, [data?.id, resolveInitialMode]);
+
+  useEffect(() => {
+    if (!activeMode) {
+      loadQuizHistory();
+    }
+  }, [activeMode, loadQuizHistory]);
 
   // Hide global NavBar while actively doing Learn / Practice mode to prevent scroll jitter
   useEffect(() => {
@@ -98,6 +126,9 @@ const ExerciseSession = ({ data, onHome }) => {
     if (Array.isArray(practice.questions)) return practice.questions.length;
     return 0;
   }, [data]);
+
+  const learnProgress = quizHistory?.modes?.learn || null;
+  const practiceProgress = quizHistory?.modes?.practice || null;
 
   // MODE SELECTION SCREEN (compact, mobile-first, 1-tap full-row cards)
   if (!activeMode) {
@@ -200,12 +231,30 @@ const ExerciseSession = ({ data, onHome }) => {
               </div>
 
               <div className="flex-1 min-w-0">
-                <div
-                  className={`text-base sm:text-lg font-extrabold leading-tight ${
-                    isLightMode ? 'text-slate-900' : 'text-white'
-                  }`}
-                >
-                  Chế độ Học
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`text-base sm:text-lg font-extrabold leading-tight ${
+                      isLightMode ? 'text-slate-900' : 'text-white'
+                    }`}
+                  >
+                    Chế độ Học
+                  </span>
+                  {learnProgress && (
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold border ${
+                        (learnProgress.completion || 0) >= 60
+                          ? isLightMode
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                            : 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
+                          : isLightMode
+                          ? 'bg-amber-50 border-amber-200 text-amber-700'
+                          : 'bg-amber-950/60 border-amber-500/40 text-amber-300'
+                      }`}
+                    >
+                      <CheckCircle2 size={11} />
+                      {learnProgress.completion || 0}%
+                    </span>
+                  )}
                 </div>
                 <div
                   className={`text-xs sm:text-sm mt-1 truncate ${
@@ -254,12 +303,30 @@ const ExerciseSession = ({ data, onHome }) => {
               </div>
 
               <div className="flex-1 min-w-0">
-                <div
-                  className={`text-base sm:text-lg font-extrabold leading-tight ${
-                    isLightMode ? 'text-slate-900' : 'text-white'
-                  }`}
-                >
-                  Chế độ Thực hành
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`text-base sm:text-lg font-extrabold leading-tight ${
+                      isLightMode ? 'text-slate-900' : 'text-white'
+                    }`}
+                  >
+                    Chế độ Thực hành
+                  </span>
+                  {practiceProgress && (
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold border ${
+                        (practiceProgress.completion || 0) >= 60
+                          ? isLightMode
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                            : 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
+                          : isLightMode
+                          ? 'bg-amber-50 border-amber-200 text-amber-700'
+                          : 'bg-amber-950/60 border-amber-500/40 text-amber-300'
+                      }`}
+                    >
+                      <CheckCircle2 size={11} />
+                      {practiceProgress.completion || 0}%
+                    </span>
+                  )}
                 </div>
                 <div
                   className={`text-xs sm:text-sm mt-1 truncate ${
@@ -296,6 +363,7 @@ const ExerciseSession = ({ data, onHome }) => {
         {activeMode === 'learn' ? (
           <LearnModeView
             data={data}
+            availableModes={availableModes}
             onHome={handleBack}
             isLightMode={isLightMode}
             onToggleTheme={toggleTheme}
@@ -306,6 +374,7 @@ const ExerciseSession = ({ data, onHome }) => {
         ) : (
           <PracticeModeView
             data={data}
+            availableModes={availableModes}
             hasLearn={hasLearn}
             onGoToLearn={() => handleSelectMode('learn')}
             onHome={onHome}

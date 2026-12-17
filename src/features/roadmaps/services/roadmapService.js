@@ -167,7 +167,16 @@ export const loadContentAvailabilityMap = async (catalogTypes = [], forceRefresh
           forceRefresh,
           fallbackFetch: async () => {
             const snap = await getDocs(collection(db, colType));
-            return snap.docs.map((d) => ({ id: d.id, title: d.data()?.title }));
+            return snap.docs.map((d) => {
+              const docData = d.data() || {};
+              return {
+                id: d.id,
+                title: docData.title,
+                ...(Array.isArray(docData.availableModes)
+                  ? { availableModes: docData.availableModes }
+                  : {}),
+              };
+            });
           },
         });
         const map = {};

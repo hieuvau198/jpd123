@@ -15,6 +15,7 @@ const getProgressStorageKey = (quizId) => {
 
 const LearnModeView = ({
   data,
+  availableModes = null,
   onHome,
   isLightMode = true,
   onToggleTheme,
@@ -98,6 +99,7 @@ const LearnModeView = ({
       <LearnStageRunner
         quizId={data.id}
         quizTitle={data.title}
+        availableModes={availableModes}
         stages={stages}
         completedStageIds={completedStageIds}
         onMarkStageCompleted={handleMarkStageCompleted}

@@ -30,6 +30,7 @@ const extractPracticeQuestions = (practice) => {
 
 const PracticeModeView = ({
   data,
+  availableModes = null,
   hasLearn = false,
   onGoToLearn,
   onHome,
@@ -232,6 +233,8 @@ const PracticeModeView = ({
           practiceId={data?.id}
           practiceType="Quiz"
           practiceName={practiceTitle}
+          practiceMode="practice"
+          availableModes={availableModes}
           backText="Danh sách bài tập"
           restartText="Làm lại"
           resultMessage={`Hoàn thành bài Thực hành! Đạt ${correctCount}/${questions.length} câu đúng (${score}%).`}

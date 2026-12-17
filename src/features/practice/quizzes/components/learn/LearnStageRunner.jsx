@@ -26,6 +26,7 @@ import {
 const LearnStageRunner = ({
   quizId,
   quizTitle,
+  availableModes = null,
   stages = [],
   completedStageIds = [],
   onMarkStageCompleted,
@@ -199,6 +200,8 @@ const LearnStageRunner = ({
           practiceId={quizId}
           practiceType="Quiz"
           practiceName={quizTitle}
+          practiceMode="learn"
+          availableModes={availableModes}
           backText="Danh sách bài tập"
           restartText="Học lại từ đầu"
           resultMessage={`Bạn đã hoàn thành tất cả ${stages.length} trạm kiến thức!${

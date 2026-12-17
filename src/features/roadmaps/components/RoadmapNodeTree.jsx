@@ -149,6 +149,10 @@ export const CompactTaskRow = ({
             </span>
           )}
 
+          {task.modeProgressSummary && (
+            <span className="text-amber-600 font-medium">· {task.modeProgressSummary}</span>
+          )}
+
           {isUpcoming && <span className="text-slate-400">· Sắp mở</span>}
         </div>
 

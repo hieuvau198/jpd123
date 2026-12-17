@@ -115,11 +115,16 @@ const CATALOG_CONFIGS = {
     },
   },
   quizzes: {
-    select: ['title', 'grade', 'subject', 'tags', 'createdAt', 'created_at', 'updatedAt'],
-    mapDoc: (id, data) =>
-      pickBaseMetadata(id, data, {
+    select: ['title', 'grade', 'subject', 'tags', 'availableModes', 'createdAt', 'created_at', 'updatedAt'],
+    mapDoc: (id, data) => {
+      const entry = pickBaseMetadata(id, data, {
         type: 'quiz',
-      }),
+      });
+      if (Array.isArray(data.availableModes) && data.availableModes.length > 0) {
+        entry.availableModes = data.availableModes;
+      }
+      return entry;
+    },
   },
   readings: {
     select: ['title', 'grade', 'subject', 'tags', 'createdAt', 'created_at', 'updatedAt'],
