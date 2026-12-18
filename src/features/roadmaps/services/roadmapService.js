@@ -1,10 +1,14 @@
 import {
   collection,
   doc,
+  addDoc,
   getDoc,
   getDocs,
   setDoc,
   deleteDoc,
+  query,
+  where,
+  arrayUnion,
   writeBatch,
   serverTimestamp,
 } from 'firebase/firestore';
@@ -24,6 +28,7 @@ import { normalizeRoadmap } from '../utils/roadmapUtils';
 
 const ROADMAPS_COLLECTION = 'roadmaps';
 const PROGRESS_COLLECTION = 'roadmap_progress';
+const REQUESTS_COLLECTION = 'roadmap_requests';
 
 const baseService = createCollectionService({
   collectionName: ROADMAPS_COLLECTION,
@@ -353,3 +358,169 @@ export const syncRoadmapAssignments = async (
   clearUserCache();
   return { success: true, updatedCount: ops.length };
 };
+
+// ============================================================
+// Student Roadmap Enrollment Requests & Admin Approval
+// ============================================================
+const sortRequestsNewestFirst = (items = []) =>
+  [...items].sort((a, b) => {
+    const tA = a.createdAt?.toMillis?.() || (a.createdAt ? new Date(a.createdAt).getTime() : 0) || 0;
+    const tB = b.createdAt?.toMillis?.() || (b.createdAt ? new Date(b.createdAt).getTime() : 0) || 0;
+    return tB - tA;
+  });
+
+export const getAllRoadmapRequests = async () => {
+  try {
+    const snap = await getDocs(collection(db, REQUESTS_COLLECTION));
+    const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    return sortRequestsNewestFirst(items);
+  } catch (error) {
+    console.error('Error fetching roadmap enrollment requests:', error);
+    return [];
+  }
+};
+
+export const getPendingRoadmapRequestCount = async () => {
+  try {
+    const q = query(collection(db, REQUESTS_COLLECTION), where('status', '==', 'pending'));
+    const snap = await getDocs(q);
+    return snap.size;
+  } catch (error) {
+    console.error('Error counting pending roadmap requests:', error);
+    return 0;
+  }
+};
+
+export const getRoadmapRequestsByStudent = async (studentId) => {
+  if (!studentId) return [];
+  try {
+    const q = query(collection(db, REQUESTS_COLLECTION), where('studentId', '==', studentId));
+    const snap = await getDocs(q);
+    const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    return sortRequestsNewestFirst(items);
+  } catch (error) {
+    console.error('Error fetching student roadmap requests:', error);
+    return [];
+  }
+};
+
+export const createRoadmapRequest = async ({
+  studentId,
+  studentName = '',
+  studentUsername = '',
+  roadmapId,
+  roadmapTitle = '',
+  roadmapCode = '',
+  note = '',
+}) => {
+  if (!studentId || !roadmapId) {
+    throw new Error('Thiếu thông tin học sinh hoặc lộ trình');
+  }
+
+  const q = query(collection(db, REQUESTS_COLLECTION), where('studentId', '==', studentId));
+  const existingSnap = await getDocs(q);
+  const duplicate = existingSnap.docs.find((d) => {
+    const data = d.data();
+    return data.roadmapId === roadmapId && data.status === 'pending';
+  });
+
+  if (duplicate) {
+    return {
+      success: true,
+      alreadyPending: true,
+      data: { id: duplicate.id, ...duplicate.data() },
+    };
+  }
+
+  const nowIso = new Date().toISOString();
+  const payload = {
+    studentId,
+    studentName: String(studentName || studentUsername || studentId).trim(),
+    studentUsername: String(studentUsername || '').trim(),
+    roadmapId,
+    roadmapTitle: String(roadmapTitle || roadmapId).trim(),
+    roadmapCode: String(roadmapCode || '').trim(),
+    status: 'pending',
+    note: String(note || '').trim(),
+    reviewedAt: null,
+    reviewedBy: null,
+    createdAt: nowIso,
+    updatedAt: serverTimestamp(),
+  };
+
+  const docRef = await addDoc(collection(db, REQUESTS_COLLECTION), payload);
+  return {
+    success: true,
+    alreadyPending: false,
+    data: { id: docRef.id, ...payload },
+  };
+};
+
+export const cancelRoadmapRequest = async (requestId) => {
+  if (!requestId) return { success: false };
+  await deleteDoc(doc(db, REQUESTS_COLLECTION, requestId));
+  return { success: true };
+};
+
+export const approveRoadmapRequests = async (requests = [], reviewerName = '') => {
+  const valid = (requests || []).filter(
+    (r) => r && r.id && r.studentId && r.roadmapId && r.status === 'pending'
+  );
+  if (valid.length === 0) return { success: true, approvedCount: 0 };
+
+  const nowIso = new Date().toISOString();
+  const ops = [];
+
+  valid.forEach((req) => {
+    ops.push((batch) =>
+      batch.update(doc(db, REQUESTS_COLLECTION, req.id), {
+        status: 'approved',
+        reviewedAt: nowIso,
+        reviewedBy: reviewerName || '',
+        updatedAt: serverTimestamp(),
+      })
+    );
+    ops.push((batch) =>
+      batch.set(
+        doc(db, 'users', req.studentId),
+        { roadmapIds: arrayUnion(req.roadmapId) },
+        { merge: true }
+      )
+    );
+  });
+
+  const BATCH_LIMIT = 400;
+  for (let i = 0; i < ops.length; i += BATCH_LIMIT) {
+    const batch = writeBatch(db);
+    ops.slice(i, i + BATCH_LIMIT).forEach((fn) => fn(batch));
+    await batch.commit();
+  }
+
+  clearUserCache();
+  return { success: true, approvedCount: valid.length };
+};
+
+export const rejectRoadmapRequests = async (requests = [], reviewerName = '') => {
+  const valid = (requests || []).filter((r) => r && r.id && r.status === 'pending');
+  if (valid.length === 0) return { success: true, rejectedCount: 0 };
+
+  const nowIso = new Date().toISOString();
+  const ops = valid.map((req) => (batch) =>
+    batch.update(doc(db, REQUESTS_COLLECTION, req.id), {
+      status: 'rejected',
+      reviewedAt: nowIso,
+      reviewedBy: reviewerName || '',
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  const BATCH_LIMIT = 400;
+  for (let i = 0; i < ops.length; i += BATCH_LIMIT) {
+    const batch = writeBatch(db);
+    ops.slice(i, i + BATCH_LIMIT).forEach((fn) => fn(batch));
+    await batch.commit();
+  }
+
+  return { success: true, rejectedCount: valid.length };
+};
+

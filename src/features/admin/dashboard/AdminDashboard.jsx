@@ -1,8 +1,9 @@
 // src/components/admin/AdminDashboard.jsx
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Typography, Card } from 'antd';
+import { Typography, Card, Badge } from 'antd';
 import { Database, Users, Calendar, Layers, TrendingUp, Map } from 'lucide-react';
+import { getPendingRoadmapRequestCount } from '@/features/roadmaps/services/roadmapService';
 
 const { Title } = Typography;
 
@@ -59,12 +60,24 @@ const ADMIN_SECTIONS = [
 
 const AdminDashboard = () => {
   const navigate = useNavigate();
+  const [pendingRoadmapCount, setPendingRoadmapCount] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    getPendingRoadmapRequestCount().then((count) => {
+      if (active) setPendingRoadmapCount(count || 0);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <div className="max-w-[1000px] mx-auto px-4 pt-16 pb-6 sm:px-5 sm:pt-14">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
         {ADMIN_SECTIONS.map((section) => {
           const IconComponent = section.icon;
+          const badgeCount = section.key === 'roadmaps' ? pendingRoadmapCount : 0;
           return (
             <Card
               key={section.key}
@@ -82,19 +95,21 @@ const AdminDashboard = () => {
               }}
               style={{ borderRadius: 12 }}
             >
-              <div
-                style={{
-                  width: 56,
-                  height: 56,
-                  borderRadius: 16,
-                  background: section.bgTint,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <IconComponent size={28} color={section.accentColor} />
-              </div>
+              <Badge count={badgeCount} overflowCount={99}>
+                <div
+                  style={{
+                    width: 56,
+                    height: 56,
+                    borderRadius: 16,
+                    background: section.bgTint,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <IconComponent size={28} color={section.accentColor} />
+                </div>
+              </Badge>
 
               <Title level={3} style={{ margin: 0, fontSize: 'clamp(19px, 4.5vw, 24px)' }}>
                 {section.title}

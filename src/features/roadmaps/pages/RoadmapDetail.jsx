@@ -15,13 +15,18 @@ import {
   Target,
   Clock,
   CheckCircle2,
+  UserPlus,
 } from 'lucide-react';
 import { getUserHistory } from '@/shared/services/historyService';
 import {
   getRoadmapById,
+  getAssignedRoadmapsForUser,
   getUserRoadmapProgress,
   loadContentAvailabilityMap,
   toggleManualTaskCompletion,
+  getRoadmapRequestsByStudent,
+  createRoadmapRequest,
+  cancelRoadmapRequest,
 } from '../services/roadmapService';
 import {
   collectReferencedCatalogTypes,
@@ -43,6 +48,9 @@ const RoadmapDetail = () => {
   const [manualCompletedIds, setManualCompletedIds] = useState([]);
   const [availabilityMap, setAvailabilityMap] = useState({});
   const [togglingTaskId, setTogglingTaskId] = useState(null);
+  const [isJoined, setIsJoined] = useState(true);
+  const [pendingRequest, setPendingRequest] = useState(null);
+  const [requestLoading, setRequestLoading] = useState(false);
 
   const [activePhaseId, setActivePhaseId] = useState(null);
   const [activeSubId, setActiveSubId] = useState(null);
@@ -61,6 +69,7 @@ const RoadmapDetail = () => {
   }, []);
 
   const isAdmin = currentUser?.role === 'Admin';
+  const isStaff = currentUser?.role === 'Admin' || currentUser?.role === 'Teacher';
 
   const loadData = useCallback(
     async (forceRefresh = false) => {
@@ -69,12 +78,18 @@ const RoadmapDetail = () => {
       else setLoading(true);
 
       try {
-        const [rm, history, progress] = await Promise.all([
+        const [rm, history, progress, assignRes, reqs] = await Promise.all([
           getRoadmapById(id, forceRefresh),
           currentUser?.id ? getUserHistory(currentUser.id, forceRefresh) : Promise.resolve({}),
           currentUser?.id
             ? getUserRoadmapProgress(currentUser.id, forceRefresh)
             : Promise.resolve({}),
+          currentUser?.id && !isStaff
+            ? getAssignedRoadmapsForUser(currentUser, forceRefresh)
+            : Promise.resolve(null),
+          currentUser?.id && !isStaff
+            ? getRoadmapRequestsByStudent(currentUser.id)
+            : Promise.resolve([]),
         ]);
 
         if (rm) {
@@ -86,6 +101,14 @@ const RoadmapDetail = () => {
         setRoadmap(rm);
         setUserHistory(history || {});
         setManualCompletedIds(progress?.[id]?.completedTaskIds || []);
+        if (!isStaff && currentUser?.id) {
+          setIsJoined(Boolean(assignRes?.assignmentMap?.[id]?.isJoined));
+          const pending = (reqs || []).find((r) => r.roadmapId === id && r.status === 'pending') || null;
+          setPendingRequest(pending);
+        } else {
+          setIsJoined(true);
+          setPendingRequest(null);
+        }
       } catch (err) {
         console.error('Failed to load roadmap detail:', err);
         message.error('Không thể tải chi tiết lộ trình');
@@ -94,8 +117,47 @@ const RoadmapDetail = () => {
         setRefreshing(false);
       }
     },
-    [id, currentUser?.id]
+    [id, currentUser, isStaff]
   );
+
+  const handleRegister = async () => {
+    if (!currentUser?.id || !roadmap?.id || requestLoading) return;
+    setRequestLoading(true);
+    try {
+      const res = await createRoadmapRequest({
+        studentId: currentUser.id,
+        studentName: currentUser.fullName || currentUser.name || currentUser.username || currentUser.id,
+        studentUsername: currentUser.username || '',
+        roadmapId: roadmap.id,
+        roadmapTitle: roadmap.shortTitle || roadmap.title || roadmap.id,
+        roadmapCode: roadmap.code || '',
+      });
+      if (res?.data) setPendingRequest(res.data);
+      message.success(
+        res?.alreadyPending
+          ? 'Yêu cầu đăng ký của bạn đang chờ Admin duyệt.'
+          : 'Đã gửi yêu cầu đăng ký! Vui lòng chờ Admin duyệt.'
+      );
+    } catch {
+      message.error('Không thể gửi yêu cầu đăng ký.');
+    } finally {
+      setRequestLoading(false);
+    }
+  };
+
+  const handleCancelPending = async () => {
+    if (!pendingRequest?.id || requestLoading) return;
+    setRequestLoading(true);
+    try {
+      await cancelRoadmapRequest(pendingRequest.id);
+      setPendingRequest(null);
+      message.info('Đã hủy yêu cầu đăng ký lộ trình.');
+    } catch {
+      message.error('Không thể hủy yêu cầu đăng ký.');
+    } finally {
+      setRequestLoading(false);
+    }
+  };
 
   useEffect(() => {
     setDidInitSelection(false);
@@ -327,6 +389,56 @@ const RoadmapDetail = () => {
             onChange={(e) => setSearchText(e.target.value)}
             style={{ borderRadius: 14 }}
           />
+        </div>
+      )}
+
+      {/* Compact Enrollment Strip for Students Not Yet Joined */}
+      {!isStaff && currentUser?.id && !isJoined && (
+        <div
+          className={`rounded-2xl px-3.5 py-2.5 mb-3 shadow-sm flex items-center justify-between gap-2.5 border ${
+            pendingRequest
+              ? 'bg-amber-50 border-amber-200 text-amber-900'
+              : 'bg-white border-indigo-200 text-slate-800'
+          }`}
+        >
+          <div className="min-w-0 flex items-center gap-2 text-[13px]">
+            {pendingRequest ? (
+              <>
+                <Clock size={15} className="text-amber-600 shrink-0" />
+                <span className="font-semibold truncate">
+                  Đã gửi đăng ký · Chờ Admin duyệt
+                </span>
+              </>
+            ) : (
+              <>
+                <UserPlus size={15} className="text-indigo-600 shrink-0" />
+                <span className="font-medium truncate">
+                  Đăng ký để thêm vào lộ trình của bạn
+                </span>
+              </>
+            )}
+          </div>
+          {pendingRequest ? (
+            <button
+              type="button"
+              disabled={requestLoading}
+              onClick={handleCancelPending}
+              className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-200/80 hover:bg-amber-200 text-amber-900 text-[12px] font-semibold border-0 cursor-pointer transition-colors disabled:opacity-50"
+            >
+              <X size={13} />
+              {requestLoading ? 'Đang hủy...' : 'Hủy'}
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={requestLoading}
+              onClick={handleRegister}
+              className="shrink-0 inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-[12px] font-semibold border-0 shadow-xs cursor-pointer transition-colors disabled:opacity-50"
+            >
+              <UserPlus size={13} />
+              {requestLoading ? 'Đang gửi...' : 'Đăng ký'}
+            </button>
+          )}
         </div>
       )}
 

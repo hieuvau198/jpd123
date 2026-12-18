@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Empty, Spin } from 'antd';
+import { Button, Empty, Spin, message } from 'antd';
 import {
   ChevronRight,
   RefreshCw,
@@ -10,12 +10,18 @@ import {
   UserCheck,
   CheckCircle2,
   Globe,
+  Clock,
+  UserPlus,
+  X,
 } from 'lucide-react';
 import { getUserHistory } from '@/shared/services/historyService';
 import {
   getAssignedRoadmapsForUser,
   getUserRoadmapProgress,
   loadContentAvailabilityMap,
+  getRoadmapRequestsByStudent,
+  createRoadmapRequest,
+  cancelRoadmapRequest,
 } from '../services/roadmapService';
 import {
   collectReferencedCatalogTypes,
@@ -31,6 +37,8 @@ const RoadmapList = () => {
   const [userHistory, setUserHistory] = useState({});
   const [manualProgress, setManualProgress] = useState({});
   const [availabilityMap, setAvailabilityMap] = useState({});
+  const [myRequests, setMyRequests] = useState([]);
+  const [actionRoadmapId, setActionRoadmapId] = useState(null);
   const [filterMode, setFilterMode] = useState('all'); // 'all' | 'mine'
 
   const currentUser = useMemo(() => {
@@ -42,6 +50,7 @@ const RoadmapList = () => {
   }, []);
 
   const isAdmin = currentUser?.role === 'Admin';
+  const isStaff = currentUser?.role === 'Admin' || currentUser?.role === 'Teacher';
 
   const loadData = useCallback(
     async (forceRefresh = false) => {
@@ -53,10 +62,11 @@ const RoadmapList = () => {
       else setLoading(true);
 
       try {
-        const [{ roadmaps: list, assignmentMap: aMap }, history, progress] = await Promise.all([
+        const [{ roadmaps: list, assignmentMap: aMap }, history, progress, reqs] = await Promise.all([
           getAssignedRoadmapsForUser(currentUser, forceRefresh),
           getUserHistory(currentUser.id, forceRefresh),
           getUserRoadmapProgress(currentUser.id, forceRefresh),
+          isStaff ? Promise.resolve([]) : getRoadmapRequestsByStudent(currentUser.id),
         ]);
 
         const catalogTypes = new Set();
@@ -70,6 +80,7 @@ const RoadmapList = () => {
         setUserHistory(history || {});
         setManualProgress(progress || {});
         setAvailabilityMap(avail || {});
+        setMyRequests(reqs || []);
       } catch (err) {
         console.error('Failed to load roadmaps:', err);
       } finally {
@@ -77,25 +88,78 @@ const RoadmapList = () => {
         setRefreshing(false);
       }
     },
-    [currentUser]
+    [currentUser, isStaff]
   );
 
   useEffect(() => {
     loadData(false);
   }, [loadData]);
 
+  const pendingRequestByRoadmap = useMemo(() => {
+    const map = {};
+    (myRequests || []).forEach((req) => {
+      if (req.status === 'pending' && req.roadmapId && !map[req.roadmapId]) {
+        map[req.roadmapId] = req;
+      }
+    });
+    return map;
+  }, [myRequests]);
+
+  const handleRegisterRoadmap = async (e, rm) => {
+    e.stopPropagation();
+    if (!currentUser?.id || !rm?.id || actionRoadmapId) return;
+    setActionRoadmapId(rm.id);
+    try {
+      const res = await createRoadmapRequest({
+        studentId: currentUser.id,
+        studentName: currentUser.fullName || currentUser.name || currentUser.username || currentUser.id,
+        studentUsername: currentUser.username || '',
+        roadmapId: rm.id,
+        roadmapTitle: rm.shortTitle || rm.title || rm.id,
+        roadmapCode: rm.code || '',
+      });
+      if (res?.data) {
+        setMyRequests((prev) => [res.data, ...prev.filter((r) => r.id !== res.data.id)]);
+      }
+      message.success(
+        res?.alreadyPending
+          ? 'Yêu cầu đăng ký của bạn đang chờ Admin duyệt.'
+          : 'Đã gửi yêu cầu đăng ký! Vui lòng chờ Admin duyệt.'
+      );
+    } catch {
+      message.error('Không thể gửi yêu cầu đăng ký, vui lòng thử lại.');
+    } finally {
+      setActionRoadmapId(null);
+    }
+  };
+
+  const handleCancelRequest = async (e, req, roadmapId) => {
+    e.stopPropagation();
+    if (!req?.id || actionRoadmapId) return;
+    setActionRoadmapId(roadmapId);
+    try {
+      await cancelRoadmapRequest(req.id);
+      setMyRequests((prev) => prev.filter((r) => r.id !== req.id));
+      message.info('Đã hủy yêu cầu đăng ký lộ trình.');
+    } catch {
+      message.error('Không thể hủy yêu cầu đăng ký.');
+    } finally {
+      setActionRoadmapId(null);
+    }
+  };
+
   const evaluatedRoadmaps = useMemo(() => {
     const list = roadmaps.map((rm) => {
       const manualIds = manualProgress?.[rm.id]?.completedTaskIds || [];
       return evaluateRoadmapTree(rm, userHistory, manualIds, availabilityMap);
     });
-    // Sort joined roadmaps first while preserving relative order
+    // Sort joined roadmaps first, then pending requests, while preserving relative order
     return list.sort((a, b) => {
-      const aJoined = assignmentMap[a.id]?.isJoined ? 1 : 0;
-      const bJoined = assignmentMap[b.id]?.isJoined ? 1 : 0;
-      return bJoined - aJoined;
+      const aRank = assignmentMap[a.id]?.isJoined ? 2 : pendingRequestByRoadmap[a.id] ? 1 : 0;
+      const bRank = assignmentMap[b.id]?.isJoined ? 2 : pendingRequestByRoadmap[b.id] ? 1 : 0;
+      return bRank - aRank;
     });
-  }, [roadmaps, userHistory, manualProgress, availabilityMap, assignmentMap]);
+  }, [roadmaps, userHistory, manualProgress, availabilityMap, assignmentMap, pendingRequestByRoadmap]);
 
   const myRoadmapsCount = useMemo(
     () => evaluatedRoadmaps.filter((rm) => Boolean(assignmentMap[rm.id]?.isJoined)).length,
@@ -201,6 +265,8 @@ const RoadmapList = () => {
             const assign = assignmentMap[rm.id] || {};
             const isJoined = Boolean(assign.isJoined);
             const isPublic = Boolean(rm.isPublic || assign.isPublic);
+            const pendingReq = !isStaff && !isJoined ? pendingRequestByRoadmap[rm.id] : null;
+            const isSubmitting = actionRoadmapId === rm.id;
             const { summary, nextTask } = rm;
             const isDone = summary.progressPercent === 100 && summary.totalTasks > 0;
 
@@ -217,7 +283,11 @@ const RoadmapList = () => {
                   }
                 }}
                 className={`rounded-2xl bg-white shadow-md hover:shadow-lg transition-all cursor-pointer active:scale-[0.99] overflow-hidden border ${
-                  isJoined ? 'border-emerald-200/90' : 'border-white/80'
+                  isJoined
+                    ? 'border-emerald-200/90'
+                    : pendingReq
+                      ? 'border-amber-200/90'
+                      : 'border-white/80'
                 }`}
               >
                 <div className="p-4">
@@ -228,6 +298,12 @@ const RoadmapList = () => {
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[11px] font-bold">
                           <UserCheck size={11} />
                           Đã tham gia
+                        </span>
+                      )}
+                      {pendingReq && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 text-[11px] font-bold">
+                          <Clock size={11} />
+                          Chờ duyệt
                         </span>
                       )}
                       {isPublic && (
@@ -295,7 +371,11 @@ const RoadmapList = () => {
                 {/* Compact Bottom Action Strip */}
                 <div className="px-4 py-2.5 bg-slate-50/90 border-t border-slate-100 flex items-center justify-between gap-2">
                   <div className="text-[12px] text-slate-600 truncate flex-1">
-                    {nextTask ? (
+                    {pendingReq ? (
+                      <span className="font-medium text-amber-700">
+                        Đã gửi yêu cầu · Chờ Admin duyệt
+                      </span>
+                    ) : nextTask ? (
                       <>
                         Tiếp theo: <span className="font-semibold text-slate-900">{nextTask.displayTitle}</span>
                       </>
@@ -305,10 +385,35 @@ const RoadmapList = () => {
                       <span>Chạm để xem chi tiết lộ trình</span>
                     )}
                   </div>
-                  <span className="shrink-0 inline-flex items-center gap-0.5 text-[12px] font-bold text-blue-600">
-                    Mở
-                    <ChevronRight size={15} />
-                  </span>
+
+                  {!isStaff && !isJoined ? (
+                    pendingReq ? (
+                      <button
+                        type="button"
+                        disabled={isSubmitting}
+                        onClick={(e) => handleCancelRequest(e, pendingReq, rm.id)}
+                        className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-800 text-[12px] font-semibold border-0 cursor-pointer transition-colors disabled:opacity-50"
+                      >
+                        <X size={13} />
+                        {isSubmitting ? 'Đang hủy...' : 'Hủy'}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isSubmitting}
+                        onClick={(e) => handleRegisterRoadmap(e, rm)}
+                        className="shrink-0 inline-flex items-center gap-1 px-3 py-1 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-[12px] font-semibold border-0 shadow-xs cursor-pointer transition-colors disabled:opacity-50"
+                      >
+                        <UserPlus size={13} />
+                        {isSubmitting ? 'Đang gửi...' : 'Đăng ký'}
+                      </button>
+                    )
+                  ) : (
+                    <span className="shrink-0 inline-flex items-center gap-0.5 text-[12px] font-bold text-blue-600">
+                      Mở
+                      <ChevronRight size={15} />
+                    </span>
+                  )}
                 </div>
               </div>
             );

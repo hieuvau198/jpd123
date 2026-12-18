@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  Badge,
   Button,
   Card,
   Form,
@@ -8,6 +9,7 @@ import {
   InputNumber,
   Modal,
   Popconfirm,
+  Segmented,
   Select,
   Space,
   Switch,
@@ -33,7 +35,13 @@ import {
   RefreshCw,
   Layers,
   CheckCircle2,
+  Clock,
+  Check,
+  X,
+  CheckCheck,
+  UserPlus,
 } from 'lucide-react';
+import dayjs from 'dayjs';
 import gradesData from '@/shared/data/grades.json';
 import { getAllCourses } from '@/shared/services/courseService';
 import { getAllUsers } from '@/shared/services/userService';
@@ -43,6 +51,9 @@ import {
   saveRoadmap,
   deleteRoadmap,
   syncRoadmapAssignments,
+  getAllRoadmapRequests,
+  approveRoadmapRequests,
+  rejectRoadmapRequests,
 } from '@/features/roadmaps/services/roadmapService';
 import {
   computeRoadmapStructureStats,
@@ -52,6 +63,21 @@ import RoadmapTreeEditor from './RoadmapTreeEditor';
 
 const { Title, Text } = Typography;
 
+const REQUEST_STATUS_META = {
+  pending: { label: 'Chờ duyệt', color: 'gold' },
+  approved: { label: 'Đã duyệt', color: 'green' },
+  rejected: { label: 'Từ chối', color: 'red' },
+};
+
+const formatRequestTime = (val) => {
+  if (!val) return '';
+  if (typeof val?.toDate === 'function') {
+    return dayjs(val.toDate()).format('DD/MM/YYYY HH:mm');
+  }
+  const d = dayjs(val);
+  return d.isValid() ? d.format('DD/MM/YYYY HH:mm') : '';
+};
+
 const RoadmapManager = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
@@ -60,8 +86,15 @@ const RoadmapManager = () => {
   const [roadmaps, setRoadmaps] = useState([]);
   const [courses, setCourses] = useState([]);
   const [users, setUsers] = useState([]);
+  const [requests, setRequests] = useState([]);
   const [catalogOptionsByType, setCatalogOptionsByType] = useState({});
   const [searchText, setSearchText] = useState('');
+
+  // Top-level view switcher: 'roadmaps' | 'requests'
+  const [activeView, setActiveView] = useState('roadmaps');
+  const [requestStatusFilter, setRequestStatusFilter] = useState('pending');
+  const [requestRoadmapFilter, setRequestRoadmapFilter] = useState(undefined);
+  const [requestActionLoading, setRequestActionLoading] = useState(false);
 
   // Editor modal state
   const [editorOpen, setEditorOpen] = useState(false);
@@ -78,22 +111,43 @@ const RoadmapManager = () => {
   const [selectedStudentIds, setSelectedStudentIds] = useState([]);
   const [savingAssign, setSavingAssign] = useState(false);
 
+  const currentAdminName = useMemo(() => {
+    try {
+      const session = JSON.parse(localStorage.getItem('userSession'));
+      return session?.fullName || session?.username || 'Admin';
+    } catch {
+      return 'Admin';
+    }
+  }, []);
+
   const students = useMemo(
     () => users.filter((u) => (u.role || 'Student') === 'Student'),
     [users]
   );
 
+  const usersById = useMemo(
+    () => Object.fromEntries(users.map((u) => [u.id, u])),
+    [users]
+  );
+
+  const roadmapsById = useMemo(
+    () => Object.fromEntries(roadmaps.map((rm) => [rm.id, rm])),
+    [roadmaps]
+  );
+
   const fetchAll = useCallback(async (force = false) => {
     setLoading(true);
     try {
-      const [rmList, courseList, userList] = await Promise.all([
+      const [rmList, courseList, userList, reqList] = await Promise.all([
         getAllRoadmaps(force),
         getAllCourses(force),
         getAllUsers(),
+        getAllRoadmapRequests(),
       ]);
       setRoadmaps(rmList || []);
       setCourses(courseList || []);
       setUsers(userList || []);
+      setRequests(reqList || []);
     } catch {
       message.error('Không thể tải dữ liệu lộ trình');
     } finally {
@@ -139,6 +193,69 @@ const RoadmapManager = () => {
     });
     return map;
   }, [roadmaps, courses, students]);
+
+  const pendingCountByRoadmap = useMemo(() => {
+    const map = {};
+    requests.forEach((req) => {
+      if (req.status === 'pending' && req.roadmapId) {
+        map[req.roadmapId] = (map[req.roadmapId] || 0) + 1;
+      }
+    });
+    return map;
+  }, [requests]);
+
+  const requestStatusCounts = useMemo(() => {
+    let pending = 0;
+    let approved = 0;
+    let rejected = 0;
+    requests.forEach((r) => {
+      if (r.status === 'pending') pending += 1;
+      else if (r.status === 'approved') approved += 1;
+      else if (r.status === 'rejected') rejected += 1;
+    });
+    return { pending, approved, rejected, total: requests.length };
+  }, [requests]);
+
+  const filteredRequests = useMemo(() => {
+    return requests.filter((req) => {
+      if (requestStatusFilter !== 'all' && req.status !== requestStatusFilter) return false;
+      if (requestRoadmapFilter && req.roadmapId !== requestRoadmapFilter) return false;
+      return true;
+    });
+  }, [requests, requestStatusFilter, requestRoadmapFilter]);
+
+  const filteredPendingRequests = useMemo(
+    () => filteredRequests.filter((r) => r.status === 'pending'),
+    [filteredRequests]
+  );
+
+  const handleApproveRequests = async (targetList) => {
+    if (!targetList || targetList.length === 0 || requestActionLoading) return;
+    setRequestActionLoading(true);
+    try {
+      const res = await approveRoadmapRequests(targetList, currentAdminName);
+      message.success(`Đã duyệt ${res.approvedCount} yêu cầu đăng ký lộ trình`);
+      await fetchAll(true);
+    } catch {
+      message.error('Không thể duyệt yêu cầu đăng ký');
+    } finally {
+      setRequestActionLoading(false);
+    }
+  };
+
+  const handleRejectRequests = async (targetList) => {
+    if (!targetList || targetList.length === 0 || requestActionLoading) return;
+    setRequestActionLoading(true);
+    try {
+      const res = await rejectRoadmapRequests(targetList, currentAdminName);
+      message.info(`Đã từ chối ${res.rejectedCount} yêu cầu đăng ký`);
+      await fetchAll(true);
+    } catch {
+      message.error('Không thể từ chối yêu cầu đăng ký');
+    } finally {
+      setRequestActionLoading(false);
+    }
+  };
 
   const filteredRoadmaps = useMemo(() => {
     const q = searchText.trim().toLowerCase();
@@ -391,142 +508,363 @@ const RoadmapManager = () => {
         </Space>
       </div>
 
-      {/* Search Bar */}
-      <Card size="small" style={{ borderRadius: 14, marginBottom: 16 }}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Input.Search
-            allowClear
-            placeholder="Tìm theo mã, tên lộ trình, khối lớp, tag..."
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-            style={{ maxWidth: 380 }}
-          />
-          <Text type="secondary" style={{ fontSize: 13 }}>
-            Tổng cộng: <b>{roadmaps.length}</b> lộ trình
-          </Text>
-        </div>
-      </Card>
+      {/* View Switcher: Danh sách lộ trình vs Yêu cầu đăng ký */}
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        <button
+          type="button"
+          onClick={() => setActiveView('roadmaps')}
+          className={`px-4 py-2 rounded-full text-[13px] font-semibold border transition-all cursor-pointer inline-flex items-center gap-2 ${
+            activeView === 'roadmaps'
+              ? 'bg-white text-slate-900 border-white shadow-sm'
+              : 'bg-white/15 text-white border-white/25 hover:bg-white/25 backdrop-blur-sm'
+          }`}
+        >
+          <Map size={14} />
+          Danh sách lộ trình ({roadmaps.length})
+        </button>
 
-      {/* Roadmaps List */}
-      {loading ? (
-        <div className="min-h-[35vh] flex items-center justify-center">
-          <Spin size="large" />
-        </div>
-      ) : filteredRoadmaps.length === 0 ? (
-        <Card style={{ borderRadius: 16, textAlign: 'center' }}>
-          <Empty description="Chưa có lộ trình nào">
-            <Button type="primary" icon={<Plus size={15} />} onClick={openCreateModal}>
-              Tạo lộ trình đầu tiên
-            </Button>
-          </Empty>
-        </Card>
-      ) : (
-        <div className="flex flex-col gap-4">
-          {filteredRoadmaps.map((rm) => {
-            const stats = computeRoadmapStructureStats(rm);
-            const assigned = assignmentSummaryByRoadmap[rm.id] || { courses: [], students: [] };
+        <button
+          type="button"
+          onClick={() => setActiveView('requests')}
+          className={`px-4 py-2 rounded-full text-[13px] font-semibold border transition-all cursor-pointer inline-flex items-center gap-2 ${
+            activeView === 'requests'
+              ? 'bg-white text-slate-900 border-white shadow-sm'
+              : 'bg-white/15 text-white border-white/25 hover:bg-white/25 backdrop-blur-sm'
+          }`}
+        >
+          <UserPlus size={14} />
+          Yêu cầu đăng ký
+          {requestStatusCounts.pending > 0 && (
+            <Badge
+              count={requestStatusCounts.pending}
+              size="small"
+              style={{ backgroundColor: '#ef4444' }}
+            />
+          )}
+        </button>
+      </div>
 
-            return (
-              <Card
-                key={rm.id}
-                style={{ borderRadius: 16, border: 'none', boxShadow: '0 6px 20px rgba(15,23,42,0.08)' }}
-                styles={{ body: { padding: '18px 20px' } }}
-              >
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
-                      <Tag color="geekblue" style={{ margin: 0, fontWeight: 700 }}>
-                        {rm.code || rm.id}
-                      </Tag>
-                      {rm.grade && <Tag color="blue" style={{ margin: 0 }}>{rm.grade}</Tag>}
-                      {rm.targetScore && <Tag color="gold" style={{ margin: 0 }}>Đích: {rm.targetScore}</Tag>}
-                      {rm.isPublic && <Tag color="cyan" style={{ margin: 0 }}>Công khai</Tag>}
-                      <Tag color={rm.status === 'archived' ? 'default' : 'green'} style={{ margin: 0 }}>
-                        {rm.status === 'archived' ? 'Đã lưu trữ' : 'Đang hoạt động'}
-                      </Tag>
-                    </div>
+      {activeView === 'requests' ? (
+        <>
+          {/* Requests Filter Bar */}
+          <Card size="small" style={{ borderRadius: 14, marginBottom: 16 }}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Segmented
+                  value={requestStatusFilter}
+                  onChange={setRequestStatusFilter}
+                  options={[
+                    { label: `Chờ duyệt (${requestStatusCounts.pending})`, value: 'pending' },
+                    { label: `Đã duyệt (${requestStatusCounts.approved})`, value: 'approved' },
+                    { label: `Từ chối (${requestStatusCounts.rejected})`, value: 'rejected' },
+                    { label: `Tất cả (${requestStatusCounts.total})`, value: 'all' },
+                  ]}
+                />
+                <Select
+                  allowClear
+                  placeholder="Lọc theo lộ trình"
+                  value={requestRoadmapFilter}
+                  onChange={setRequestRoadmapFilter}
+                  style={{ minWidth: 220 }}
+                  options={roadmaps.map((rm) => ({
+                    value: rm.id,
+                    label: `${rm.code ? `[${rm.code}] ` : ''}${rm.shortTitle || rm.title}`,
+                  }))}
+                />
+              </div>
 
-                    <Title level={4} style={{ margin: 0, color: '#0f172a' }}>
-                      {rm.title}
-                    </Title>
+              {filteredPendingRequests.length > 0 && (
+                <Popconfirm
+                  title={`Duyệt tất cả ${filteredPendingRequests.length} yêu cầu đang chờ?`}
+                  description="Các học sinh sẽ được tự động gán vào lộ trình đã đăng ký."
+                  onConfirm={() => handleApproveRequests(filteredPendingRequests)}
+                  okText="Duyệt tất cả"
+                  cancelText="Hủy"
+                >
+                  <Button
+                    type="primary"
+                    icon={<CheckCheck size={15} />}
+                    loading={requestActionLoading}
+                  >
+                    Duyệt tất cả ({filteredPendingRequests.length})
+                  </Button>
+                </Popconfirm>
+              )}
+            </div>
+          </Card>
 
-                    {rm.description && (
-                      <Text type="secondary" style={{ display: 'block', fontSize: 13, marginTop: 4 }}>
-                        {rm.description}
-                      </Text>
-                    )}
+          {/* Requests List */}
+          {loading ? (
+            <div className="min-h-[35vh] flex items-center justify-center">
+              <Spin size="large" />
+            </div>
+          ) : filteredRequests.length === 0 ? (
+            <Card style={{ borderRadius: 16, textAlign: 'center' }}>
+              <Empty
+                description={
+                  requestStatusFilter === 'pending'
+                    ? 'Không có yêu cầu đăng ký nào đang chờ duyệt'
+                    : 'Không có yêu cầu đăng ký nào'
+                }
+              />
+            </Card>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {filteredRequests.map((req) => {
+                const student = usersById[req.studentId];
+                const rm = roadmapsById[req.roadmapId];
+                const statusMeta = REQUEST_STATUS_META[req.status] || {
+                  label: req.status,
+                  color: 'default',
+                };
+                const isPending = req.status === 'pending';
 
-                    <div className="flex flex-wrap items-center gap-4 mt-2.5 text-xs text-slate-600">
-                      <span className="inline-flex items-center gap-1">
-                        <Layers size={13} className="text-indigo-500" />
-                        <b>{stats.phaseCount}</b> phần gốc · <b>{stats.nodeCount}</b> mục (độ sâu {stats.maxDepth} cấp)
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <CheckCircle2 size={13} className="text-emerald-600" />
-                        <b>{stats.taskCount}</b> nhiệm vụ
-                      </span>
-                      {rm.estimatedDuration && <span>Thời lượng: <b>{rm.estimatedDuration}</b></span>}
-                    </div>
-
-                    {/* Assigned courses & individual students */}
-                    <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
-                      {assigned.courses.length === 0 && assigned.students.length === 0 ? (
-                        <Text type="secondary" style={{ fontSize: 12 }}>
-                          Chưa gán cho khóa học hoặc học sinh nào
-                        </Text>
-                      ) : (
-                        <>
-                          {assigned.courses.map((c) => (
-                            <Tag key={c.id} color="purple" style={{ margin: 0, fontSize: 11 }}>
-                              Khóa: {c.name}
-                            </Tag>
-                          ))}
-                          {assigned.students.length > 0 && (
-                            <Tag color="green" style={{ margin: 0, fontSize: 11 }}>
-                              +{assigned.students.length} HS lẻ
+                return (
+                  <Card
+                    key={req.id}
+                    style={{
+                      borderRadius: 14,
+                      border: isPending ? '1px solid #fde68a' : 'none',
+                      boxShadow: '0 4px 14px rgba(15,23,42,0.06)',
+                    }}
+                    styles={{ body: { padding: '14px 18px' } }}
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                          <Tag color={statusMeta.color} style={{ margin: 0, fontWeight: 600 }}>
+                            {statusMeta.label}
+                          </Tag>
+                          {(rm?.code || req.roadmapCode) && (
+                            <Tag color="geekblue" style={{ margin: 0, fontWeight: 700 }}>
+                              {rm?.code || req.roadmapCode}
                             </Tag>
                           )}
-                        </>
+                          {student?.grade && (
+                            <Tag color="blue" style={{ margin: 0 }}>
+                              {student.grade}
+                            </Tag>
+                          )}
+                          <Text type="secondary" style={{ fontSize: 12 }}>
+                            {formatRequestTime(req.createdAt)}
+                          </Text>
+                        </div>
+
+                        <div className="text-[15px] font-bold text-slate-900">
+                          {student?.fullName || student?.name || req.studentName || req.studentId}
+                          {(student?.username || req.studentUsername) && (
+                            <span className="font-normal text-slate-500 text-[13px] ml-1.5">
+                              @{student?.username || req.studentUsername}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="text-[13px] text-slate-600 mt-0.5">
+                          Đăng ký lộ trình:{' '}
+                          <span className="font-semibold text-indigo-700">
+                            {rm?.shortTitle || rm?.title || req.roadmapTitle || req.roadmapId}
+                          </span>
+                        </div>
+
+                        {!isPending && req.reviewedAt && (
+                          <div className="text-[12px] text-slate-400 mt-1">
+                            {req.status === 'approved' ? 'Đã duyệt' : 'Đã từ chối'} lúc{' '}
+                            {formatRequestTime(req.reviewedAt)}
+                            {req.reviewedBy ? ` bởi ${req.reviewedBy}` : ''}
+                          </div>
+                        )}
+                      </div>
+
+                      {isPending && (
+                        <div className="flex items-center gap-2 shrink-0">
+                          <Button
+                            type="primary"
+                            icon={<Check size={14} />}
+                            loading={requestActionLoading}
+                            onClick={() => handleApproveRequests([req])}
+                            style={{ backgroundColor: '#16a34a', borderColor: '#16a34a' }}
+                          >
+                            Duyệt
+                          </Button>
+                          <Popconfirm
+                            title="Từ chối yêu cầu đăng ký này?"
+                            onConfirm={() => handleRejectRequests([req])}
+                            okText="Từ chối"
+                            cancelText="Hủy"
+                            okButtonProps={{ danger: true }}
+                          >
+                            <Button
+                              danger
+                              icon={<X size={14} />}
+                              loading={requestActionLoading}
+                            >
+                              Từ chối
+                            </Button>
+                          </Popconfirm>
+                        </div>
                       )}
                     </div>
-                  </div>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          {/* Search Bar */}
+          <Card size="small" style={{ borderRadius: 14, marginBottom: 16 }}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Input.Search
+                allowClear
+                placeholder="Tìm theo mã, tên lộ trình, khối lớp, tag..."
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                style={{ maxWidth: 380 }}
+              />
+              <Text type="secondary" style={{ fontSize: 13 }}>
+                Tổng cộng: <b>{roadmaps.length}</b> lộ trình
+              </Text>
+            </div>
+          </Card>
 
-                  {/* Action Buttons */}
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <Button
-                      type="primary"
-                      ghost
-                      icon={<Users size={14} />}
-                      onClick={() => openAssignModal(rm)}
-                    >
-                      Gán Khóa / HS ({assigned.courses.length + assigned.students.length})
-                    </Button>
-                    <Button
-                      icon={<Eye size={14} />}
-                      onClick={() => navigate(`/roadmap/${encodeURIComponent(rm.id)}`)}
-                    >
-                      Xem trước
-                    </Button>
-                    <Button icon={<Edit2 size={14} />} onClick={() => openEditModal(rm)}>
-                      Sửa
-                    </Button>
-                    <Button icon={<Download size={14} />} onClick={() => handleExportJson(rm)} />
-                    <Popconfirm
-                      title="Xóa lộ trình này?"
-                      description="Các dữ liệu bài học gốc (từ vựng, bài tập, đề thi) sẽ không bị xóa."
-                      onConfirm={() => handleDeleteRoadmap(rm)}
-                      okText="Xóa"
-                      cancelText="Hủy"
-                      okButtonProps={{ danger: true }}
-                    >
-                      <Button danger icon={<Trash2 size={14} />} />
-                    </Popconfirm>
-                  </div>
-                </div>
-              </Card>
-            );
-          })}
-        </div>
+          {/* Roadmaps List */}
+          {loading ? (
+            <div className="min-h-[35vh] flex items-center justify-center">
+              <Spin size="large" />
+            </div>
+          ) : filteredRoadmaps.length === 0 ? (
+            <Card style={{ borderRadius: 16, textAlign: 'center' }}>
+              <Empty description="Chưa có lộ trình nào">
+                <Button type="primary" icon={<Plus size={15} />} onClick={openCreateModal}>
+                  Tạo lộ trình đầu tiên
+                </Button>
+              </Empty>
+            </Card>
+          ) : (
+            <div className="flex flex-col gap-4">
+              {filteredRoadmaps.map((rm) => {
+                const stats = computeRoadmapStructureStats(rm);
+                const assigned = assignmentSummaryByRoadmap[rm.id] || { courses: [], students: [] };
+                const pendingCount = pendingCountByRoadmap[rm.id] || 0;
+
+                return (
+                  <Card
+                    key={rm.id}
+                    style={{ borderRadius: 16, border: 'none', boxShadow: '0 6px 20px rgba(15,23,42,0.08)' }}
+                    styles={{ body: { padding: '18px 20px' } }}
+                  >
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
+                          <Tag color="geekblue" style={{ margin: 0, fontWeight: 700 }}>
+                            {rm.code || rm.id}
+                          </Tag>
+                          {rm.grade && <Tag color="blue" style={{ margin: 0 }}>{rm.grade}</Tag>}
+                          {rm.targetScore && <Tag color="gold" style={{ margin: 0 }}>Đích: {rm.targetScore}</Tag>}
+                          {rm.isPublic && <Tag color="cyan" style={{ margin: 0 }}>Công khai</Tag>}
+                          <Tag color={rm.status === 'archived' ? 'default' : 'green'} style={{ margin: 0 }}>
+                            {rm.status === 'archived' ? 'Đã lưu trữ' : 'Đang hoạt động'}
+                          </Tag>
+                          {pendingCount > 0 && (
+                            <Tag
+                              color="volcano"
+                              style={{ margin: 0, cursor: 'pointer', fontWeight: 600 }}
+                              onClick={() => {
+                                setRequestRoadmapFilter(rm.id);
+                                setRequestStatusFilter('pending');
+                                setActiveView('requests');
+                              }}
+                            >
+                              <Clock size={11} style={{ display: 'inline', marginRight: 4, verticalAlign: '-1px' }} />
+                              {pendingCount} chờ duyệt
+                            </Tag>
+                          )}
+                        </div>
+
+                        <Title level={4} style={{ margin: 0, color: '#0f172a' }}>
+                          {rm.title}
+                        </Title>
+
+                        {rm.description && (
+                          <Text type="secondary" style={{ display: 'block', fontSize: 13, marginTop: 4 }}>
+                            {rm.description}
+                          </Text>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-4 mt-2.5 text-xs text-slate-600">
+                          <span className="inline-flex items-center gap-1">
+                            <Layers size={13} className="text-indigo-500" />
+                            <b>{stats.phaseCount}</b> phần gốc · <b>{stats.nodeCount}</b> mục (độ sâu {stats.maxDepth} cấp)
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <CheckCircle2 size={13} className="text-emerald-600" />
+                            <b>{stats.taskCount}</b> nhiệm vụ
+                          </span>
+                          {rm.estimatedDuration && <span>Thời lượng: <b>{rm.estimatedDuration}</b></span>}
+                        </div>
+
+                        {/* Assigned courses & individual students */}
+                        <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
+                          {assigned.courses.length === 0 && assigned.students.length === 0 ? (
+                            <Text type="secondary" style={{ fontSize: 12 }}>
+                              Chưa gán cho khóa học hoặc học sinh nào
+                            </Text>
+                          ) : (
+                            <>
+                              {assigned.courses.map((c) => (
+                                <Tag key={c.id} color="purple" style={{ margin: 0, fontSize: 11 }}>
+                                  Khóa: {c.name}
+                                </Tag>
+                              ))}
+                              {assigned.students.length > 0 && (
+                                <Tag color="green" style={{ margin: 0, fontSize: 11 }}>
+                                  +{assigned.students.length} HS lẻ
+                                </Tag>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Action Buttons */}
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <Button
+                          type="primary"
+                          ghost
+                          icon={<Users size={14} />}
+                          onClick={() => openAssignModal(rm)}
+                        >
+                          Gán Khóa / HS ({assigned.courses.length + assigned.students.length})
+                        </Button>
+                        <Button
+                          icon={<Eye size={14} />}
+                          onClick={() => navigate(`/roadmap/${encodeURIComponent(rm.id)}`)}
+                        >
+                          Xem trước
+                        </Button>
+                        <Button icon={<Edit2 size={14} />} onClick={() => openEditModal(rm)}>
+                          Sửa
+                        </Button>
+                        <Button icon={<Download size={14} />} onClick={() => handleExportJson(rm)} />
+                        <Popconfirm
+                          title="Xóa lộ trình này?"
+                          description="Các dữ liệu bài học gốc (từ vựng, bài tập, đề thi) sẽ không bị xóa."
+                          onConfirm={() => handleDeleteRoadmap(rm)}
+                          okText="Xóa"
+                          cancelText="Hủy"
+                          okButtonProps={{ danger: true }}
+                        >
+                          <Button danger icon={<Trash2 size={14} />} />
+                        </Popconfirm>
+                      </div>
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </>
       )}
 
       {/* Create / Edit Roadmap Modal */}
