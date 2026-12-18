@@ -141,11 +141,14 @@ const CATALOG_CONFIGS = {
       }),
   },
   chem_reaction: {
-    select: ['title', 'grade', 'subject', 'tags', 'createdAt', 'created_at', 'updatedAt'],
-    mapDoc: (id, data) =>
-      pickBaseMetadata(id, data, {
+    select: ['title', 'shortTitle', 'grade', 'subject', 'tags', 'createdAt', 'created_at', 'updatedAt'],
+    mapDoc: (id, data) => {
+      const entry = pickBaseMetadata(id, data, {
         type: 'chemReaction',
-      }),
+      });
+      if (data.shortTitle !== undefined) entry.shortTitle = data.shortTitle;
+      return entry;
+    },
   },
   roadmaps: {
     select: [

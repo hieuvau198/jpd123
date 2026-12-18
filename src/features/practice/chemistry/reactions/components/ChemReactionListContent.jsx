@@ -1,54 +1,98 @@
 // src/components/chem_reaction/ChemReactionListContent.jsx
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Home, Loader2, Beaker, Filter } from 'lucide-react';
-import { getChemReactionCatalogByTag } from '@/features/practice/chemistry/reactions/services/chemReactionService'; 
+import { Loader2, Beaker, RefreshCw } from 'lucide-react';
+import {
+  clearChemReactionCache,
+  getChemReactionCatalogByTag,
+} from '@/features/practice/chemistry/reactions/services/chemReactionService';
 import PracticeCard from '@/shared/components/practice/PracticeCard';
-import chemTags from '@/shared/data/chem_tags.json'; 
+import chemTags from '@/shared/data/chem_tags.json';
 
 const ChemReactionListContent = () => {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
-  
-  const [searchParams, setSearchParams] = useSearchParams(); 
+  const [refreshing, setRefreshing] = useState(false);
+
+  const [searchParams, setSearchParams] = useSearchParams();
   // Change: Remove the default 'all' fallback. It defaults to null.
-  const selectedTag = searchParams.get('tag'); 
-  
+  const selectedTag = searchParams.get('tag');
+
   const navigate = useNavigate();
-  const availableTags = [ ...chemTags];
+  const availableTags = [...chemTags];
+
+  const fetchReactions = useCallback(async (tag, forceRefresh = false) => {
+    if (!tag) {
+      setData([]);
+      return;
+    }
+
+    const res = await getChemReactionCatalogByTag(
+      tag === 'all' ? null : tag,
+      forceRefresh
+    );
+    setData(res || []);
+  }, []);
 
   useEffect(() => {
-    const fetch = async () => {
-      // Change: If no tag is selected, don't fetch anything to prevent big data request
+    let cancelled = false;
+    const load = async () => {
       if (!selectedTag) {
         setData([]);
         return;
       }
 
       setLoading(true);
-      const res = await getChemReactionCatalogByTag(selectedTag === 'all' ? null : selectedTag);
-      setData(res || []);
-      setLoading(false);
+      try {
+        const res = await getChemReactionCatalogByTag(
+          selectedTag === 'all' ? null : selectedTag,
+          false
+        );
+        if (!cancelled) setData(res || []);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     };
-    fetch();
+    load();
+    return () => {
+      cancelled = true;
+    };
   }, [selectedTag]);
+
+  const handleRefresh = async () => {
+    if (refreshing || loading) return;
+    setRefreshing(true);
+    try {
+      clearChemReactionCache();
+      await fetchReactions(selectedTag, true);
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   return (
     <div className="mt-12 min-h-screen p-4 sm:p-8 max-w-7xl mx-auto">
       <div className="flex flex-col gap-6 mb-8">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            
-            <h2 className="text-3xl sm:text-4xl font-bold text-white drop-shadow-md flex items-center gap-3">
-              <Beaker className="text-orange-400" />
-              Chemistry Reactions
-            </h2>
-          </div>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-2xl sm:text-4xl font-bold text-white drop-shadow-md flex items-center gap-2.5 min-w-0">
+            <Beaker className="text-orange-400 shrink-0" />
+            <span className="truncate">Chemistry Reactions</span>
+          </h2>
+
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={refreshing || loading}
+            aria-label="Tải lại"
+            title="Tải lại danh sách"
+            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 active:bg-white/30 text-white text-xs sm:text-sm font-medium border border-white/25 backdrop-blur-md transition-colors cursor-pointer disabled:opacity-60"
+          >
+            <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
+            <span>Tải lại</span>
+          </button>
         </div>
 
         <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-hide">
-          
-
           {availableTags.map((tag) => (
             <button
               key={tag.id}
