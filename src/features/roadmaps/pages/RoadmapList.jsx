@@ -139,7 +139,7 @@ const RoadmapList = () => {
         </div>
       </div>
 
-      {/* Compact Filter Toggle: Tất cả (công khai + đã tham gia) vs Lộ trình của tôi */}
+      {/* Compact Filter Toggle: Tất cả lộ trình vs Lộ trình của tôi */}
       {!loading && evaluatedRoadmaps.length > 0 && (
         <div className="flex items-center gap-2 mb-3.5">
           <button
@@ -184,7 +184,7 @@ const RoadmapList = () => {
           >
             {filterMode === 'mine' && evaluatedRoadmaps.length > 0 ? (
               <Button type="primary" onClick={() => setFilterMode('all')}>
-                Xem lộ trình công khai
+                Xem tất cả lộ trình
               </Button>
             ) : (
               isAdmin && (

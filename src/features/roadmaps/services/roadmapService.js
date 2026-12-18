@@ -287,7 +287,9 @@ export const getAssignedRoadmapsForUser = async (sessionUser, forceRefresh = fal
   }
 
   const visibleRoadmaps = allRoadmaps.filter(
-    (rm) => rm.status !== 'archived' && Boolean(assignmentMap[rm.id])
+    (rm) =>
+      rm.status !== 'archived' &&
+      (rm.status !== 'draft' || Boolean(assignmentMap[rm.id]?.isJoined))
   );
 
   return { roadmaps: visibleRoadmaps, assignmentMap };
