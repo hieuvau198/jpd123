@@ -181,3 +181,66 @@ export const deleteClass = async (id) => {
     throw error;
   }
 };
+
+export const batchUpdateClasses = async (classIds = [], patch = {}) => {
+  const uniqueIds = [...new Set((classIds || []).filter(Boolean))];
+  if (uniqueIds.length === 0) return { success: true, updatedCount: 0 };
+
+  try {
+    const chunkSize = 400;
+    for (let i = 0; i < uniqueIds.length; i += chunkSize) {
+      const batch = writeBatch(db);
+      uniqueIds.slice(i, i + chunkSize).forEach((classId) => {
+        batch.update(doc(db, CLASSES_COLLECTION, classId), {
+          ...patch,
+          updatedAt: serverTimestamp(),
+        });
+      });
+      await batch.commit();
+    }
+    clearClassCache();
+    return { success: true, updatedCount: uniqueIds.length };
+  } catch (error) {
+    console.error('Lỗi khi cập nhật hàng loạt lớp học:', error);
+    throw error;
+  }
+};
+
+export const batchCreateClasses = async (classPayloads = []) => {
+  const validPayloads = (classPayloads || []).filter((p) => p && (p.name || '').trim());
+  if (validPayloads.length === 0) return { success: true, createdCount: 0 };
+
+  try {
+    const chunkSize = 400;
+    for (let i = 0; i < validPayloads.length; i += chunkSize) {
+      const batch = writeBatch(db);
+      validPayloads.slice(i, i + chunkSize).forEach((data) => {
+        const docRef = doc(collection(db, CLASSES_COLLECTION));
+        batch.set(docRef, {
+          name: (data.name || '').trim(),
+          courseId: data.courseId || '',
+          grade: data.grade || 'Tự do',
+          status: data.status || 'upcoming',
+          defaultTuition: Number(data.defaultTuition) || 0,
+          subjectId: data.subjectId || '',
+          teacherId: data.teacherId || '',
+          studentIds: Array.isArray(data.studentIds) ? data.studentIds : [],
+          startDate: data.startDate || '',
+          endDate: data.endDate || '',
+          fixedSchedules: Array.isArray(data.fixedSchedules) ? data.fixedSchedules : [],
+          isPublicSchedule: data.isPublicSchedule !== false,
+          tuitionRecords: {},
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      });
+      await batch.commit();
+    }
+    clearClassCache();
+    return { success: true, createdCount: validPayloads.length };
+  } catch (error) {
+    console.error('Lỗi khi tạo hàng loạt lớp học:', error);
+    throw error;
+  }
+};
+

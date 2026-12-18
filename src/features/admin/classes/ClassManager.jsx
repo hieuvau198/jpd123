@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  Badge,
   Button,
   Tabs,
   Typography,
@@ -21,6 +22,7 @@ import {
   RotateCcw,
   Search,
   FolderPlus,
+  SlidersHorizontal,
 } from 'lucide-react';
 import dayjs from 'dayjs';
 import {
@@ -64,6 +66,7 @@ import CreateClassModal from './CreateClassModal';
 import SubjectsTab from './SubjectsTab';
 import TeachersTab from './TeachersTab';
 import QuickCreateStudentModal from './QuickCreateStudentModal';
+import ClassesToolsDrawer, { countOverdueOldMonthClasses } from './ClassesToolsDrawer';
 import AdminResponsiveTable from '@/features/admin/shared/AdminResponsiveTable';
 
 const { Title, Text } = Typography;
@@ -122,6 +125,12 @@ const ClassManager = () => {
   const [studentModalTarget, setStudentModalTarget] = useState('create');
   const [studentModalClass, setStudentModalClass] = useState(null);
   const [studentForm] = Form.useForm();
+  const [toolsDrawerOpen, setToolsDrawerOpen] = useState(false);
+
+  const overdueOldMonthCount = useMemo(
+    () => countOverdueOldMonthClasses(classes),
+    [classes]
+  );
 
   const fetchData = async () => {
     setLoading(true);
@@ -1129,10 +1138,18 @@ const ClassManager = () => {
 
       {activeTab === 'classes' && (
         <div>
-          <div style={{ marginBottom: 14 }}>
+          <div className="flex flex-wrap items-center gap-2.5 mb-3.5">
             <Button type="primary" icon={<Plus size={15} />} onClick={openCreateClassModal}>
               Thêm lớp học
             </Button>
+            <Badge count={overdueOldMonthCount} overflowCount={99}>
+              <Button
+                icon={<SlidersHorizontal size={15} />}
+                onClick={() => setToolsDrawerOpen(true)}
+              >
+                Tùy chỉnh
+              </Button>
+            </Badge>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 p-2.5 sm:px-3.5 mb-3.5 bg-[#fafafa] border border-[#f0f0f0] rounded-lg">
@@ -1320,6 +1337,16 @@ const ClassManager = () => {
         loading={loading}
         onOk={handleCreateStudent}
         onCancel={() => setStudentModalOpen(false)}
+      />
+
+      <ClassesToolsDrawer
+        open={toolsDrawerOpen}
+        onClose={() => setToolsDrawerOpen(false)}
+        classes={classes}
+        filteredClasses={filteredClasses}
+        coursesMap={coursesMap}
+        filterMonth={filterMonth}
+        onSuccess={fetchData}
       />
     </div>
   );
