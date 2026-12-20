@@ -21,6 +21,7 @@ const SessionResult = ({
   practiceName,
   practiceMode = null,
   availableModes = null,
+  extraActions = null,
 }) => {
   const rating = getRatingInfo(score);
   const [isCheckingMission, setIsCheckingMission] = useState(false);
@@ -233,7 +234,8 @@ const SessionResult = ({
                   {resultMessage}
                 </Text>
               )}
-              <Flex gap="middle" style={{ marginTop: 16 }}>
+              <Flex gap="middle" wrap="wrap" justify="center" style={{ marginTop: 16 }}>
+                {extraActions}
                 <Button size="large" onClick={onBack} disabled={isCheckingMission}>
                   {backText}
                 </Button>

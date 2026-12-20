@@ -220,9 +220,41 @@ const ExamSession = ({ data, onHome }) => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleReviewWrong = () => {
+    setReviewFilter('wrong');
+    setShowResultModal(false);
+    if (gradeResult?.resultsById) {
+      const firstWrongItem = flatQuestions.find(
+        (item) => !gradeResult.resultsById[item.qId]?.isCorrect
+      );
+      if (firstWrongItem && isCompactLayout) {
+        setActiveMobileSectionIdx(firstWrongItem.sectionIndex);
+        setOpenCompactQuestionId(firstWrongItem.qId);
+        setFocusRequest({
+          qId: firstWrongItem.qId,
+          number: firstWrongItem.number,
+          seq: Date.now(),
+        });
+      }
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleReviewAll = () => {
+    setReviewFilter('all');
+    setShowResultModal(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const scrollToQuestion = (item) => {
     setNavDrawerOpen(false);
     if (!item) return;
+
+    const isHiddenByWrongFilter =
+      submitted && reviewFilter === 'wrong' && gradeResult?.resultsById?.[item.qId]?.isCorrect;
+    if (isHiddenByWrongFilter) {
+      setReviewFilter('all');
+    }
 
     if (isCompactLayout) {
       setActiveMobileSectionIdx(item.sectionIndex);
@@ -231,6 +263,14 @@ const ExamSession = ({ data, onHome }) => {
       setTimeout(() => {
         const el = document.getElementById(`exam-q-${item.number}`);
         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 80);
+      return;
+    }
+
+    if (isHiddenByWrongFilter) {
+      setTimeout(() => {
+        const el = document.getElementById(`exam-q-${item.number}`);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, 80);
       return;
     }
@@ -435,8 +475,9 @@ const ExamSession = ({ data, onHome }) => {
             }`}
             style={{ scrollbarWidth: 'none' }}
           >
-            {visibleSections.map(({ sec, idx, secItems }) => {
+            {visibleSections.map(({ sec, idx, secItems, filteredItems }) => {
               const isActive = idx === activeMobileSectionIdx;
+              const isWrongFilter = submitted && reviewFilter === 'wrong';
               const secAnswered = secItems.reduce(
                 (acc, it) =>
                   acc + (isQuestionAnswered(it.question, it.type, answers[it.qId]) ? 1 : 0),
@@ -453,7 +494,13 @@ const ExamSession = ({ data, onHome }) => {
                   onClick={() => handleSelectMobileSection(idx)}
                   className={`shrink-0 h-7 px-2.5 rounded-full text-xs font-semibold border inline-flex items-center gap-1.5 cursor-pointer transition-all ${
                     isActive
-                      ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                      ? isWrongFilter
+                        ? 'bg-rose-600 border-rose-600 text-white shadow-xs'
+                        : 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                      : isWrongFilter
+                      ? isLightMode
+                        ? 'bg-rose-50 border-rose-200 text-rose-700'
+                        : 'bg-rose-950/50 border-rose-500/40 text-rose-300'
                       : isDone && !submitted
                       ? isLightMode
                         ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
@@ -470,12 +517,16 @@ const ExamSession = ({ data, onHome }) => {
                     className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${
                       isActive
                         ? 'bg-white/20 text-white'
+                        : isWrongFilter
+                        ? isLightMode
+                          ? 'bg-white text-rose-600'
+                          : 'bg-rose-900/60 text-rose-200'
                         : isLightMode
                         ? 'bg-white text-slate-500'
                         : 'bg-slate-800 text-slate-400'
                     }`}
                   >
-                    {secAnswered}/{secItems.length}
+                    {isWrongFilter ? `${filteredItems.length} sai` : `${secAnswered}/${secItems.length}`}
                   </span>
                 </button>
               );
@@ -914,6 +965,8 @@ const ExamSession = ({ data, onHome }) => {
         onCloseTimeoutModal={() => setShowTimeoutModal(false)}
         showResultModal={showResultModal}
         onCloseResultModal={() => setShowResultModal(false)}
+        onReviewWrong={handleReviewWrong}
+        onReviewAll={handleReviewAll}
         onSubmit={executeSubmit}
         onHome={confirmExit}
         onReset={handleReset}
