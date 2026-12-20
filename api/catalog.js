@@ -115,11 +115,12 @@ const CATALOG_CONFIGS = {
     },
   },
   quizzes: {
-    select: ['title', 'grade', 'subject', 'tags', 'availableModes', 'createdAt', 'created_at', 'updatedAt'],
+    select: ['title', 'shortTitle', 'grade', 'subject', 'tags', 'availableModes', 'createdAt', 'created_at', 'updatedAt'],
     mapDoc: (id, data) => {
       const entry = pickBaseMetadata(id, data, {
         type: 'quiz',
       });
+      if (data.shortTitle !== undefined) entry.shortTitle = data.shortTitle;
       if (Array.isArray(data.availableModes) && data.availableModes.length > 0) {
         entry.availableModes = data.availableModes;
       }
@@ -134,11 +135,14 @@ const CATALOG_CONFIGS = {
       }),
   },
   chem_quiz: {
-    select: ['title', 'grade', 'subject', 'tags', 'createdAt', 'created_at', 'updatedAt'],
-    mapDoc: (id, data) =>
-      pickBaseMetadata(id, data, {
+    select: ['title', 'shortTitle', 'grade', 'subject', 'tags', 'createdAt', 'created_at', 'updatedAt'],
+    mapDoc: (id, data) => {
+      const entry = pickBaseMetadata(id, data, {
         type: 'chemistry',
-      }),
+      });
+      if (data.shortTitle !== undefined) entry.shortTitle = data.shortTitle;
+      return entry;
+    },
   },
   chem_reaction: {
     select: ['title', 'shortTitle', 'grade', 'subject', 'tags', 'createdAt', 'created_at', 'updatedAt'],

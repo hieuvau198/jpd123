@@ -8,6 +8,7 @@ const service = createCollectionService({
 
 export const clearChemistryCache = service.clearCache;
 export const getAllChemistry = service.getAll;
+export const getChemistryCatalog = service.getCatalog;
 export const getChemistryByTag = service.getByTag;
 export const getChemistryCatalogByTag = service.getCatalogByTag;
 export const getChemistryById = service.getById;

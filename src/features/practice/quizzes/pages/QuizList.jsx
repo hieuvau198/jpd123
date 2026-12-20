@@ -4,6 +4,10 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Loader2, RefreshCw, Search, X } from 'lucide-react';
 import { Input } from 'antd';
 import { getQuizCatalog } from '@/features/practice/quizzes/services/quizService';
+import {
+  clearChemistryCache,
+  getChemistryCatalog,
+} from '@/features/practice/chemistry/quiz/services/chemistryService';
 import { getUserHistory } from '@/shared/services/historyService';
 import {
   getTagsByType,
@@ -14,6 +18,25 @@ import { normalizeText, sortItemsByTitle } from '@/shared/utils/textUtils';
 import PracticeCard from '@/shared/components/practice/PracticeCard';
 import gradesData from '@/shared/data/grades.json';
 import { safeLocalStorageGet } from '@/shared/utils/storageUtils';
+
+const mergePracticeCatalogs = (quizItems = [], chemItems = []) => {
+  const seen = new Set();
+  const merged = [];
+
+  (quizItems || []).forEach((item) => {
+    if (!item?.id || seen.has(item.id)) return;
+    seen.add(item.id);
+    merged.push({ ...item, _source: 'quizzes' });
+  });
+
+  (chemItems || []).forEach((item) => {
+    if (!item?.id || seen.has(item.id)) return;
+    seen.add(item.id);
+    merged.push({ ...item, _source: 'chem_quiz' });
+  });
+
+  return merged;
+};
 
 const QuizList = () => {
   const [data, setData] = useState([]);
@@ -76,10 +99,13 @@ const QuizList = () => {
     const fetchQuizzes = async () => {
       setLoading(true);
       try {
-        const allItems = await getQuizCatalog();
+        const [quizItems, chemItems] = await Promise.all([
+          getQuizCatalog(),
+          getChemistryCatalog(),
+        ]);
         if (cancelled) return;
 
-        let filtered = allItems || [];
+        let filtered = mergePracticeCatalogs(quizItems, chemItems);
         if (selectedGrade && selectedGrade !== 'all') {
           filtered = filtered.filter((item) => itemMatchesGrade(item, selectedGrade));
         }
@@ -127,14 +153,16 @@ const QuizList = () => {
     if (refreshing) return;
     setRefreshing(true);
     try {
-      const [freshTags, freshItems] = await Promise.all([
+      clearChemistryCache();
+      const [freshTags, freshQuizzes, freshChem] = await Promise.all([
         getTagsByType('quiz', true),
         getQuizCatalog(true),
+        getChemistryCatalog(true),
       ]);
       const nextTags = freshTags || [];
       setDynamicTags(nextTags);
 
-      let filtered = freshItems || [];
+      let filtered = mergePracticeCatalogs(freshQuizzes, freshChem);
       if (selectedGrade && selectedGrade !== 'all') {
         filtered = filtered.filter((item) => itemMatchesGrade(item, selectedGrade));
       }
@@ -151,10 +179,13 @@ const QuizList = () => {
     }
   };
 
-  const buildDetailQuery = () => {
+  const buildDetailQuery = (item) => {
     const qs = new URLSearchParams();
     if (selectedGrade) qs.set('grade', selectedGrade);
     if (selectedTag) qs.set('tag', selectedTag);
+    if (item?._source === 'chem_quiz' || item?.type === 'chemistry') {
+      qs.set('source', 'chem_quiz');
+    }
     const str = qs.toString();
     return str ? `?${str}` : '';
   };
@@ -296,7 +327,7 @@ const QuizList = () => {
                 practice={item}
                 tagLabelMap={tagLabelMap}
                 userProgress={userHistory[item.id]}
-                onClick={() => navigate(`/practice/${item.id}${buildDetailQuery()}`)}
+                onClick={() => navigate(`/practice/${item.id}${buildDetailQuery(item)}`)}
               />
             ))}
           </div>
@@ -309,7 +340,7 @@ const QuizList = () => {
                 practice={item}
                 tagLabelMap={tagLabelMap}
                 userProgress={userHistory[item.id]}
-                onClick={() => navigate(`/practice/${item.id}${buildDetailQuery()}`)}
+                onClick={() => navigate(`/practice/${item.id}${buildDetailQuery(item)}`)}
               />
             ))}
           </div>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Route } from 'react-router-dom';
+import { Navigate, Route } from 'react-router-dom';
 import ProtectedRoute from '@/shared/components/layout/ProtectedRoute';
 import { lazyWithRetry } from '@/shared/utils/lazyWithRetry';
 
@@ -11,7 +11,6 @@ const ExamList = lazyWithRetry(() => import('@/features/practice/exams/pages/Exa
 const ExamDetail = lazyWithRetry(() => import('@/features/practice/exams/pages/ExamDetail'));
 const ReadingList = lazyWithRetry(() => import('@/features/practice/reading/pages/ReadingList'));
 const ReadingDetail = lazyWithRetry(() => import('@/features/practice/reading/pages/ReadingDetail'));
-const ChemQuizList = lazyWithRetry(() => import('@/features/practice/chemistry/quiz/pages/ChemQuizList'));
 const ChemQuizDetail = lazyWithRetry(() => import('@/features/practice/chemistry/quiz/pages/ChemQuizDetail'));
 const ChemReactionList = lazyWithRetry(() => import('@/features/practice/chemistry/reactions/pages/ChemReactionList'));
 const ChemReactionDetail = lazyWithRetry(() => import('@/features/practice/chemistry/reactions/pages/ChemReactionDetail'));
@@ -28,7 +27,7 @@ export const practiceRoutes = (
     <Route path="/flashcards" element={<ProtectedRoute><WordList /></ProtectedRoute>} />
     <Route path="/flashcard/:id" element={<ProtectedRoute><WordDetail /></ProtectedRoute>} />
 
-    {/* Practice (Quizzes) */}
+    {/* Practice (Quizzes + Chemistry Quizzes unified) */}
     <Route path="/practice" element={<ProtectedRoute><QuizList /></ProtectedRoute>} />
     <Route path="/practice/:id" element={<ProtectedRoute><QuizDetail /></ProtectedRoute>} />
 
@@ -41,7 +40,7 @@ export const practiceRoutes = (
     <Route path="/reading/:id" element={<ProtectedRoute><ReadingDetail /></ProtectedRoute>} />
 
     {/* Chemistry */}
-    <Route path="/chem-quiz" element={<ProtectedRoute><ChemQuizList /></ProtectedRoute>} />
+    <Route path="/chem-quiz" element={<ProtectedRoute><Navigate to="/practice" replace /></ProtectedRoute>} />
     <Route path="/chem-quiz/:id" element={<ProtectedRoute><ChemQuizDetail /></ProtectedRoute>} />
     <Route path="/chem-reaction" element={<ProtectedRoute><ChemReactionList /></ProtectedRoute>} />
     <Route path="/chem-reaction/:id" element={<ProtectedRoute><ChemReactionDetail /></ProtectedRoute>} />

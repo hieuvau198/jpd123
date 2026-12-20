@@ -9,10 +9,15 @@ const ChemQuizDetail = () => {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
   
+  const grade = searchParams.get('grade') || null;
   const tag = searchParams.get('tag') || null;
   const numbersParam = searchParams.get('numbers');
   const initialNumbers = numbersParam ? parseInt(numbersParam, 10) : null;
-  const handleBack = useSmartBack(tag ? `/chem-quiz?tag=${tag}` : '/chem-quiz');
+  const qs = new URLSearchParams();
+  if (grade) qs.set('grade', grade);
+  if (tag) qs.set('tag', tag);
+  const backPath = qs.toString() ? `/practice?${qs.toString()}` : '/practice';
+  const handleBack = useSmartBack(backPath);
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);

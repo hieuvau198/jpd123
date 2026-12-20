@@ -157,26 +157,6 @@ const Home = () => {
             </Col>
 
             <Col xs={24} sm={12} md={8}>
-              <Link to="/chem-quiz" style={{ textDecoration: 'none' }}>
-                <Card
-                  hoverable
-                  style={{
-                    textAlign: 'center',
-                    height: '100%',
-                    borderRadius: 16,
-                    border: 'none',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.05)',
-                  }}
-                >
-                  <FlaskConical size={48} color="#13c2c2" style={{ marginBottom: 16 }} />
-                  <Title level={3} style={{ color: '#13c2c2', margin: 0 }}>
-                    Chem Quiz
-                  </Title>
-                </Card>
-              </Link>
-            </Col>
-
-            <Col xs={24} sm={12} md={8}>
               <Link to="/chem-reaction" style={{ textDecoration: 'none' }}>
                 <Card
                   hoverable
