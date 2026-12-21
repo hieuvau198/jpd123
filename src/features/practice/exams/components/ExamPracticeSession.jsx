@@ -11,6 +11,7 @@ import {
   ChevronUp,
   ClipboardCheck,
   Clock,
+  Eye,
   LayoutGrid,
   ListOrdered,
   Maximize2,
@@ -32,6 +33,7 @@ import {
   renderRichText,
   shuffleArray,
 } from './examUtils';
+import { saveExamAttempt } from '../services/examAttemptService';
 import useIsMobile from '@/shared/hooks/useIsMobile';
 import SectionPrepView from './SectionPrepView';
 import MultipleChoiceQuestion from './questions/MultipleChoiceQuestion';
@@ -96,7 +98,13 @@ const getOptionDisplayText = (question, value) => {
   return found ? found.text : String(value);
 };
 
-const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
+const ExamPracticeSession = ({
+  data,
+  onHome,
+  onSwitchToRealExam,
+  onReviewAttempt = null,
+  onAttemptSaved = null,
+}) => {
   const [practiceQuestions, setPracticeQuestions] = useState(() =>
     flattenExamQuestions(data, { shuffleWithinSection: true })
   );
@@ -137,6 +145,10 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
     () => practiceQuestions[0]?.sectionIndex ?? 0
   );
   const [firstAttemptResults, setFirstAttemptResults] = useState({});
+  const [firstAttemptAnswers, setFirstAttemptAnswers] = useState({});
+  const [roundRecords, setRoundRecords] = useState({});
+  const [savedPracticeAttempt, setSavedPracticeAttempt] = useState(null);
+  const savedCompletionRef = useRef(false);
   const [masteredIds, setMasteredIds] = useState(() => new Set());
   const [solvedAnswers, setSolvedAnswers] = useState({});
   const [roundCorrectCount, setRoundCorrectCount] = useState(0);
@@ -221,11 +233,19 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
       ...prev,
       [currentItem.qId]: Boolean(result.isCorrect),
     }));
+    setRoundRecords((prev) => ({
+      ...prev,
+      [currentItem.qId]: { answer: currentAnswer, result },
+    }));
 
     if (round === 1) {
       setFirstAttemptResults((prev) => ({
         ...prev,
         [currentItem.qId]: result,
+      }));
+      setFirstAttemptAnswers((prev) => ({
+        ...prev,
+        [currentItem.qId]: currentAnswer,
       }));
     }
 
@@ -253,19 +273,25 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
       if (targetIdx < 0 || targetIdx >= queue.length) return;
       const targetItem = queue[targetIdx];
       if (!targetItem) return;
-      if (Object.prototype.hasOwnProperty.call(attemptedInRound, targetItem.qId)) return;
 
+      const existingRecord = roundRecords[targetItem.qId];
       setCurrentIndex(targetIdx);
-      setCurrentAnswer(getInitialAnswer(targetItem));
-      setChecked(false);
-      setCurrentResult(null);
+      if (existingRecord) {
+        setCurrentAnswer(existingRecord.answer);
+        setChecked(true);
+        setCurrentResult(existingRecord.result);
+      } else {
+        setCurrentAnswer(getInitialAnswer(targetItem));
+        setChecked(false);
+        setCurrentResult(null);
+      }
       setExpandedSectionIdx(targetItem.sectionIndex);
       setPrepModalOpen(false);
       setInfoDrawerOpen(false);
       setPhase('practicing');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [queue, attemptedInRound]
+    [queue, roundRecords]
   );
 
   const handleStartSection = useCallback(() => {
@@ -334,6 +360,7 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
     setRound((prev) => prev + 1);
     setNextRoundWrong([]);
     setAttemptedInRound({});
+    setRoundRecords({});
     setExpandedSectionIdx(retryQueue[0]?.sectionIndex ?? 0);
     setRoundCorrectCount(0);
     setCurrentAnswer(getInitialAnswer(retryQueue[0]));
@@ -351,9 +378,13 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
     setRound(1);
     setNextRoundWrong([]);
     setAttemptedInRound({});
+    setRoundRecords({});
     setSeenPrepSections(new Set());
     setExpandedSectionIdx(freshQueue[0]?.sectionIndex ?? 0);
     setFirstAttemptResults({});
+    setFirstAttemptAnswers({});
+    setSavedPracticeAttempt(null);
+    savedCompletionRef.current = false;
     setMasteredIds(new Set());
     setSolvedAnswers({});
     setRoundCorrectCount(0);
@@ -399,6 +430,45 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
     totalQuestions > 0 ? Math.round((firstAttemptCorrect / totalQuestions) * 100) : 100;
   const scoreOutOf10 =
     totalQuestions > 0 ? Number(((firstAttemptCorrect / totalQuestions) * 10).toFixed(2)) : 10;
+
+  useEffect(() => {
+    if (phase !== 'completed' || totalQuestions === 0 || savedCompletionRef.current) return;
+    savedCompletionRef.current = true;
+
+    const answersToSave =
+      Object.keys(firstAttemptAnswers).length > 0 ? firstAttemptAnswers : solvedAnswers;
+
+    saveExamAttempt({
+      examId: data?.id,
+      examTitle: data?.title,
+      mode: 'practice',
+      answers: answersToSave,
+      elapsedSeconds,
+      scorePercent,
+      scoreOutOf10,
+      totalCorrect: firstAttemptCorrect,
+      totalWrong: firstAttemptWrong,
+      totalQuestions,
+    }).then((saved) => {
+      if (saved) {
+        setSavedPracticeAttempt(saved);
+        if (onAttemptSaved) onAttemptSaved(saved);
+      }
+    });
+  }, [
+    phase,
+    totalQuestions,
+    firstAttemptAnswers,
+    solvedAnswers,
+    data?.id,
+    data?.title,
+    elapsedSeconds,
+    scorePercent,
+    scoreOutOf10,
+    firstAttemptCorrect,
+    firstAttemptWrong,
+    onAttemptSaved,
+  ]);
 
   const isReadingQuestion =
     currentItem &&
@@ -809,7 +879,6 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
                     const isMasteredPrev = !inRound && masteredIds.has(qItem.qId);
                     const canJumpQ =
                       inRound &&
-                      attemptVal === undefined &&
                       !isCurrentQ &&
                       (phase === 'practicing' || phase === 'section_intro');
 
@@ -823,12 +892,12 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
                         : 'bg-sky-500 border-sky-400 text-slate-950 font-extrabold';
                     } else if (attemptVal === true || isMasteredPrev) {
                       btnClass = useLight
-                        ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
-                        : 'bg-emerald-950/60 border-emerald-600/60 text-emerald-300';
+                        ? 'bg-emerald-50 border-emerald-300 text-emerald-700 hover:bg-emerald-100'
+                        : 'bg-emerald-950/60 border-emerald-600/60 text-emerald-300 hover:bg-emerald-900/60';
                     } else if (attemptVal === false) {
                       btnClass = useLight
-                        ? 'bg-rose-50 border-rose-300 text-rose-700'
-                        : 'bg-rose-950/60 border-rose-600/60 text-rose-300';
+                        ? 'bg-rose-50 border-rose-300 text-rose-700 hover:bg-rose-100'
+                        : 'bg-rose-950/60 border-rose-600/60 text-rose-300 hover:bg-rose-900/60';
                     } else if (canJumpQ) {
                       btnClass = useLight
                         ? 'bg-white border-slate-300 text-slate-700 hover:border-indigo-500 hover:text-indigo-700 hover:bg-indigo-50/60'
@@ -849,7 +918,9 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
                           isCurrentQ
                             ? `Câu ${qItem.number} (đang làm)`
                             : canJumpQ
-                            ? `Chuyển tới câu ${qItem.number}`
+                            ? attemptVal !== undefined
+                              ? `Xem lại câu ${qItem.number}`
+                              : `Chuyển tới câu ${qItem.number}`
                             : `Câu ${qItem.number}`
                         }
                         className={`h-7 rounded-md border text-xs font-bold flex items-center justify-center transition-colors ${
@@ -1281,16 +1352,66 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
               </div>
             </div>
 
-            {onSwitchToRealExam && (
-              <Button
-                type="primary"
-                icon={<ClipboardCheck size={16} />}
-                onClick={onSwitchToRealExam}
-                className="!h-10 !px-4 !rounded-xl !font-bold !bg-indigo-600 hover:!bg-indigo-500 !border-none"
-              >
-                Thử sức Thi thực tế
-              </Button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {onReviewAttempt && (
+                <>
+                  {firstAttemptWrong > 0 && (
+                    <Button
+                      danger
+                      type="primary"
+                      icon={<XCircle size={15} />}
+                      onClick={() =>
+                        onReviewAttempt(
+                          savedPracticeAttempt || {
+                            mode: 'practice',
+                            answers:
+                              Object.keys(firstAttemptAnswers).length > 0
+                                ? firstAttemptAnswers
+                                : solvedAnswers,
+                            elapsedSeconds,
+                            submittedAt: new Date().toISOString(),
+                          },
+                          'wrong'
+                        )
+                      }
+                      className="!h-10 !px-3.5 !rounded-xl !font-bold !bg-rose-600 hover:!bg-rose-500 !border-none"
+                    >
+                      Xem câu sai ({firstAttemptWrong})
+                    </Button>
+                  )}
+                  <Button
+                    icon={<Eye size={15} />}
+                    onClick={() =>
+                      onReviewAttempt(
+                        savedPracticeAttempt || {
+                          mode: 'practice',
+                          answers:
+                            Object.keys(firstAttemptAnswers).length > 0
+                              ? firstAttemptAnswers
+                              : solvedAnswers,
+                          elapsedSeconds,
+                          submittedAt: new Date().toISOString(),
+                        },
+                        'all'
+                      )
+                    }
+                    className="!h-10 !px-3.5 !rounded-xl !font-bold"
+                  >
+                    Xem lại bài làm
+                  </Button>
+                </>
+              )}
+              {onSwitchToRealExam && (
+                <Button
+                  type="primary"
+                  icon={<ClipboardCheck size={16} />}
+                  onClick={onSwitchToRealExam}
+                  className="!h-10 !px-4 !rounded-xl !font-bold !bg-indigo-600 hover:!bg-indigo-500 !border-none"
+                >
+                  Thử sức Thi thực tế
+                </Button>
+              )}
+            </div>
           </div>
 
           <SessionResult
@@ -1307,6 +1428,30 @@ const ExamPracticeSession = ({ data, onHome, onSwitchToRealExam }) => {
             practiceId={data?.id}
             practiceType="Exam"
             practiceName={data?.title}
+            extraActions={
+              onReviewAttempt ? (
+                <Button
+                  size="large"
+                  icon={<Eye size={16} />}
+                  onClick={() =>
+                    onReviewAttempt(
+                      savedPracticeAttempt || {
+                        mode: 'practice',
+                        answers:
+                          Object.keys(firstAttemptAnswers).length > 0
+                            ? firstAttemptAnswers
+                            : solvedAnswers,
+                        elapsedSeconds,
+                        submittedAt: new Date().toISOString(),
+                      },
+                      'all'
+                    )
+                  }
+                >
+                  Xem lại bài làm
+                </Button>
+              ) : null
+            }
           />
         </div>
       )}

@@ -17,13 +17,16 @@ import {
   Minimize2,
   Trophy,
   ChevronsUpDown,
+  RotateCcw,
 } from 'lucide-react';
+import dayjs from 'dayjs';
 import {
   flattenExamQuestions,
   isQuestionAnswered,
   gradeExam,
   renderRichText,
 } from './examUtils';
+import { saveExamAttempt } from '../services/examAttemptService';
 import useIsMobile from '@/shared/hooks/useIsMobile';
 import MultipleChoiceQuestion from './questions/MultipleChoiceQuestion';
 import FillBlankQuestion from './questions/FillBlankQuestion';
@@ -58,26 +61,54 @@ const formatTimer = (totalSeconds) => {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 };
 
-const ExamSession = ({ data, onHome }) => {
+const ExamSession = ({
+  data,
+  onHome,
+  initialAttempt = null,
+  initialReviewFilter = 'all',
+  onRetryMode = null,
+  onAttemptSaved = null,
+}) => {
   const sections = data?.sections || [];
   const durationMinutes = Number(data?.duration_minutes) || 0;
   const totalDurationSeconds = durationMinutes > 0 ? durationMinutes * 60 : 0;
   const isCompactLayout = useIsMobile(1280);
+  const isReviewingSavedAttempt = Boolean(initialAttempt);
+  const reviewSourceMode = initialAttempt?.mode === 'practice' ? 'practice' : 'real';
+
+  const savedHistoryList = useMemo(() => {
+    if (!initialAttempt) return [];
+    if (Array.isArray(initialAttempt.history) && initialAttempt.history.length > 0) {
+      return initialAttempt.history;
+    }
+    return [initialAttempt];
+  }, [initialAttempt]);
+
+  const [selectedHistoryIdx, setSelectedHistoryIdx] = useState(0);
+  const activeSavedAttempt = savedHistoryList[selectedHistoryIdx] || initialAttempt;
 
   const [isLightMode, setIsLightMode] = useState(() => {
     const saved = localStorage.getItem('exam_theme');
     return saved ? saved === 'light' : true;
   });
 
-  const [answers, setAnswers] = useState({});
-  const [submitted, setSubmitted] = useState(false);
-  const [gradeResult, setGradeResult] = useState(null);
+  const [answers, setAnswers] = useState(() =>
+    initialAttempt ? initialAttempt.answers || {} : {}
+  );
+  const [submitted, setSubmitted] = useState(() => Boolean(initialAttempt));
+  const [gradeResult, setGradeResult] = useState(() =>
+    initialAttempt ? gradeExam(data, initialAttempt.answers || {}) : null
+  );
   const [showResultModal, setShowResultModal] = useState(false);
   const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
   const [showTimeoutModal, setShowTimeoutModal] = useState(false);
   const [navDrawerOpen, setNavDrawerOpen] = useState(false);
-  const [reviewFilter, setReviewFilter] = useState('all');
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [reviewFilter, setReviewFilter] = useState(() =>
+    initialAttempt && initialReviewFilter === 'wrong' ? 'wrong' : 'all'
+  );
+  const [elapsedSeconds, setElapsedSeconds] = useState(() =>
+    initialAttempt ? Number(initialAttempt.elapsedSeconds) || 0 : 0
+  );
   const [activeMobileSectionIdx, setActiveMobileSectionIdx] = useState(0);
   const [focusRequest, setFocusRequest] = useState(null);
   // Optional compact accordion mode for non-reading sections on mobile
@@ -98,7 +129,9 @@ const ExamSession = ({ data, onHome }) => {
   });
 
   useEffect(() => {
-    requestFullscreenSafe();
+    if (!isReviewingSavedAttempt) {
+      requestFullscreenSafe();
+    }
     document.body.setAttribute('data-hide-navbar', 'true');
     window.dispatchEvent(new Event('navbarVisibilityChange'));
     return () => {
@@ -106,7 +139,7 @@ const ExamSession = ({ data, onHome }) => {
       window.dispatchEvent(new Event('navbarVisibilityChange'));
       exitFullscreenSafe();
     };
-  }, []);
+  }, [isReviewingSavedAttempt]);
 
   const flatQuestions = useMemo(() => flattenExamQuestions(data), [data]);
   const totalQuestions = flatQuestions.length;
@@ -196,9 +229,40 @@ const ExamSession = ({ data, onHome }) => {
     setShowSubmitConfirm(false);
     setShowTimeoutModal(false);
     setShowResultModal(true);
+
+    saveExamAttempt({
+      examId: data?.id,
+      examTitle: data?.title,
+      mode: 'real',
+      answers,
+      elapsedSeconds,
+      scorePercent: graded.scorePercent,
+      scoreOutOf10: graded.scoreOutOf10,
+      totalCorrect: graded.totalCorrect,
+      totalWrong: graded.totalWrong,
+      totalQuestions: graded.totalQuestions,
+    }).then((saved) => {
+      if (saved && onAttemptSaved) onAttemptSaved(saved);
+    });
+  };
+
+  const handleSelectSavedAttempt = (idx) => {
+    const picked = savedHistoryList[idx];
+    if (!picked) return;
+    setSelectedHistoryIdx(idx);
+    setAnswers(picked.answers || {});
+    setGradeResult(gradeExam(data, picked.answers || {}));
+    setElapsedSeconds(Number(picked.elapsedSeconds) || 0);
+    setReviewFilter('all');
+    setActiveMobileSectionIdx(0);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleReset = () => {
+    if (isReviewingSavedAttempt && onRetryMode) {
+      onRetryMode();
+      return;
+    }
     setAnswers({});
     setSubmitted(false);
     setGradeResult(null);
@@ -319,6 +383,14 @@ const ExamSession = ({ data, onHome }) => {
     }
   };
 
+  const handleOpenResult = () => {
+    if (isReviewingSavedAttempt) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    setShowResultModal(true);
+  };
+
   const navigatorProps = {
     sections,
     questionsBySection,
@@ -331,7 +403,7 @@ const ExamSession = ({ data, onHome }) => {
     isLightMode,
     onJumpToQuestion: scrollToQuestion,
     onRequestSubmit: () => setShowSubmitConfirm(true),
-    onOpenResult: () => setShowResultModal(true),
+    onOpenResult: handleOpenResult,
     onReset: handleReset,
   };
 
@@ -353,7 +425,7 @@ const ExamSession = ({ data, onHome }) => {
     isFullscreen,
     onToggleFullscreen: toggleFullscreen,
     onRequestSubmit: () => setShowSubmitConfirm(true),
-    onOpenResult: () => setShowResultModal(true),
+    onOpenResult: handleOpenResult,
     onReset: handleReset,
   };
 
@@ -457,7 +529,7 @@ const ExamSession = ({ data, onHome }) => {
             ) : (
               <button
                 type="button"
-                onClick={() => setShowResultModal(true)}
+                onClick={handleOpenResult}
                 className="h-8 px-2.5 rounded-lg bg-amber-500 active:bg-amber-600 text-white border-none text-xs font-bold inline-flex items-center gap-1 cursor-pointer shadow-xs"
               >
                 <Trophy size={13} />
@@ -548,17 +620,30 @@ const ExamSession = ({ data, onHome }) => {
                   : 'bg-[#070f2b] border-emerald-500/40'
               }`}
             >
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 min-w-0">
                 <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex flex-col items-center justify-center text-emerald-600 shrink-0">
                   <span className="text-lg sm:text-xl font-black leading-none">
                     {gradeResult.scoreOutOf10}
                   </span>
                   <span className="text-[10px] font-bold uppercase">/ 10 đ</span>
                 </div>
-                <div>
-                  <div className="font-bold text-sm sm:text-lg flex items-center gap-1.5">
+                <div className="min-w-0">
+                  <div className="font-bold text-sm sm:text-lg flex items-center gap-1.5 flex-wrap">
                     <FileCheck2 size={16} className="text-emerald-500 shrink-0" />
-                    <span>Đã nộp • {gradeResult.scorePercent}%</span>
+                    <span>
+                      {isReviewingSavedAttempt
+                        ? `Xem lại • ${reviewSourceMode === 'practice' ? 'Luyện tập' : 'Thi thực tế'}`
+                        : `Đã nộp • ${gradeResult.scorePercent}%`}
+                    </span>
+                    {isReviewingSavedAttempt && activeSavedAttempt?.submittedAt && (
+                      <span
+                        className={`text-xs font-medium ${
+                          isLightMode ? 'text-slate-400' : 'text-slate-400'
+                        }`}
+                      >
+                        ({dayjs(activeSavedAttempt.submittedAt).format('DD/MM HH:mm')})
+                      </span>
+                    )}
                   </div>
                   <div className="text-xs sm:text-sm text-slate-500 flex flex-wrap gap-2.5 mt-0.5">
                     <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold">
@@ -574,7 +659,26 @@ const ExamSession = ({ data, onHome }) => {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                {isReviewingSavedAttempt && savedHistoryList.length > 1 && (
+                  <select
+                    value={selectedHistoryIdx}
+                    onChange={(e) => handleSelectSavedAttempt(Number(e.target.value))}
+                    aria-label="Chọn lần làm bài"
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
+                      isLightMode
+                        ? 'bg-slate-50 border-slate-200 text-slate-700'
+                        : 'bg-slate-900 border-slate-700 text-slate-200'
+                    }`}
+                  >
+                    {savedHistoryList.map((item, idx) => (
+                      <option key={item.submittedAt || idx} value={idx}>
+                        {idx === 0 ? 'Gần nhất' : `Lần -${idx}`} • {item.scoreOutOf10}đ (
+                        {item.submittedAt ? dayjs(item.submittedAt).format('DD/MM HH:mm') : ''})
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <button
                   type="button"
                   onClick={() => setReviewFilter('all')}
@@ -601,6 +705,20 @@ const ExamSession = ({ data, onHome }) => {
                 >
                   Chỉ câu sai ({gradeResult.totalWrong})
                 </button>
+                {isReviewingSavedAttempt && (
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border inline-flex items-center gap-1 transition-all cursor-pointer ${
+                      isLightMode
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
+                        : 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300 hover:bg-emerald-900/60'
+                    }`}
+                  >
+                    <RotateCcw size={13} />
+                    <span>Làm lại</span>
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -951,26 +1069,28 @@ const ExamSession = ({ data, onHome }) => {
         </div>
       </Drawer>
 
-      <ExamActionModals
-        data={data}
-        answeredCount={answeredCount}
-        totalQuestions={totalQuestions}
-        durationMinutes={durationMinutes}
-        elapsedSeconds={elapsedSeconds}
-        formatTimer={formatTimer}
-        gradeResult={gradeResult}
-        showSubmitConfirm={showSubmitConfirm}
-        onCloseSubmitConfirm={() => setShowSubmitConfirm(false)}
-        showTimeoutModal={showTimeoutModal}
-        onCloseTimeoutModal={() => setShowTimeoutModal(false)}
-        showResultModal={showResultModal}
-        onCloseResultModal={() => setShowResultModal(false)}
-        onReviewWrong={handleReviewWrong}
-        onReviewAll={handleReviewAll}
-        onSubmit={executeSubmit}
-        onHome={confirmExit}
-        onReset={handleReset}
-      />
+      {!isReviewingSavedAttempt && (
+        <ExamActionModals
+          data={data}
+          answeredCount={answeredCount}
+          totalQuestions={totalQuestions}
+          durationMinutes={durationMinutes}
+          elapsedSeconds={elapsedSeconds}
+          formatTimer={formatTimer}
+          gradeResult={gradeResult}
+          showSubmitConfirm={showSubmitConfirm}
+          onCloseSubmitConfirm={() => setShowSubmitConfirm(false)}
+          showTimeoutModal={showTimeoutModal}
+          onCloseTimeoutModal={() => setShowTimeoutModal(false)}
+          showResultModal={showResultModal}
+          onCloseResultModal={() => setShowResultModal(false)}
+          onReviewWrong={handleReviewWrong}
+          onReviewAll={handleReviewAll}
+          onSubmit={executeSubmit}
+          onHome={confirmExit}
+          onReset={handleReset}
+        />
+      )}
 
       <Modal
         open={exitModalOpen}

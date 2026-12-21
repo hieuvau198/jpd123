@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import dayjs from 'dayjs';
 import {
   ArrowLeft,
   Clock,
@@ -7,14 +8,31 @@ import {
   ClipboardCheck,
   Dumbbell,
   ChevronRight,
+  Eye,
 } from 'lucide-react';
 import { flattenExamQuestions, SECTION_TYPE_LABELS } from './examUtils';
 
-const ExamModeSelector = ({ data, onSelectMode, onHome }) => {
+const formatAttemptMeta = (attempt) => {
+  if (!attempt) return '';
+  const score = `${attempt.scoreOutOf10 ?? 0}/10đ`;
+  const time = attempt.submittedAt ? dayjs(attempt.submittedAt).format('DD/MM HH:mm') : '';
+  return time ? `${score} • ${time}` : score;
+};
+
+const ExamModeSelector = ({
+  data,
+  savedAttempts = {},
+  onSelectMode,
+  onReviewAttempt,
+  onHome,
+}) => {
   const sections = data?.sections || [];
   const flatQuestions = useMemo(() => flattenExamQuestions(data), [data]);
   const totalQuestions = flatQuestions.length;
   const durationMinutes = Number(data?.duration_minutes) || 0;
+
+  const realAttempt = savedAttempts?.real || null;
+  const practiceAttempt = savedAttempts?.practice || null;
 
   return (
     <div className="min-h-screen pt-16 pb-12 px-3.5 sm:px-6 max-w-2xl mx-auto">
@@ -55,39 +73,75 @@ const ExamModeSelector = ({ data, onSelectMode, onHome }) => {
 
       {/* Primary Mode Action Cards (immediately above the fold on mobile) */}
       <div className="flex flex-col gap-3 mb-5">
-        <button
-          type="button"
-          onClick={() => onSelectMode('real')}
-          className="w-full p-4 rounded-2xl bg-white border-2 border-indigo-200 hover:border-indigo-500 active:scale-[0.99] shadow-md text-left flex items-center gap-3.5 transition-all cursor-pointer"
-        >
-          <div className="w-12 h-12 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-            <ClipboardCheck size={22} />
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="text-base font-extrabold text-slate-900">Thi thực tế</div>
-            <div className="text-xs text-slate-500 mt-0.5 truncate">
-              Làm trọn đề có bấm giờ và chấm điểm cuối bài
+        <div className="rounded-2xl bg-white border-2 border-indigo-200 hover:border-indigo-500 shadow-md overflow-hidden transition-all">
+          <button
+            type="button"
+            onClick={() => onSelectMode('real')}
+            className="w-full p-4 bg-transparent border-none text-left flex items-center gap-3.5 active:bg-indigo-50/40 transition-colors cursor-pointer"
+          >
+            <div className="w-12 h-12 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+              <ClipboardCheck size={22} />
             </div>
-          </div>
-          <ChevronRight size={20} className="text-indigo-500 shrink-0" />
-        </button>
+            <div className="flex-1 min-w-0">
+              <div className="text-base font-extrabold text-slate-900">Thi thực tế</div>
+              <div className="text-xs text-slate-500 mt-0.5 truncate">
+                Làm trọn đề có bấm giờ và chấm điểm cuối bài
+              </div>
+            </div>
+            <ChevronRight size={20} className="text-indigo-500 shrink-0" />
+          </button>
 
-        <button
-          type="button"
-          onClick={() => onSelectMode('practice')}
-          className="w-full p-4 rounded-2xl bg-white border-2 border-sky-200 hover:border-sky-500 active:scale-[0.99] shadow-md text-left flex items-center gap-3.5 transition-all cursor-pointer"
-        >
-          <div className="w-12 h-12 rounded-xl bg-sky-500 text-white flex items-center justify-center shrink-0 shadow-xs">
-            <Dumbbell size={22} />
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="text-base font-extrabold text-slate-900">Luyện tập</div>
-            <div className="text-xs text-slate-500 mt-0.5 truncate">
-              Làm từng câu, xem giải thích ngay và ôn lại câu sai
+          {realAttempt && onReviewAttempt && (
+            <div className="px-4 py-2 border-t border-indigo-100 bg-indigo-50/50 flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-600 truncate">
+                Gần nhất: <strong className="text-indigo-700">{formatAttemptMeta(realAttempt)}</strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => onReviewAttempt(realAttempt, 'all')}
+                className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition-colors cursor-pointer"
+              >
+                <Eye size={13} />
+                <span>Xem lại bài làm</span>
+              </button>
             </div>
-          </div>
-          <ChevronRight size={20} className="text-sky-500 shrink-0" />
-        </button>
+          )}
+        </div>
+
+        <div className="rounded-2xl bg-white border-2 border-sky-200 hover:border-sky-500 shadow-md overflow-hidden transition-all">
+          <button
+            type="button"
+            onClick={() => onSelectMode('practice')}
+            className="w-full p-4 bg-transparent border-none text-left flex items-center gap-3.5 active:bg-sky-50/40 transition-colors cursor-pointer"
+          >
+            <div className="w-12 h-12 rounded-xl bg-sky-500 text-white flex items-center justify-center shrink-0 shadow-xs">
+              <Dumbbell size={22} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="text-base font-extrabold text-slate-900">Luyện tập</div>
+              <div className="text-xs text-slate-500 mt-0.5 truncate">
+                Làm từng câu, xem giải thích ngay và ôn lại câu sai
+              </div>
+            </div>
+            <ChevronRight size={20} className="text-sky-500 shrink-0" />
+          </button>
+
+          {practiceAttempt && onReviewAttempt && (
+            <div className="px-4 py-2 border-t border-sky-100 bg-sky-50/50 flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-600 truncate">
+                Gần nhất: <strong className="text-sky-700">{formatAttemptMeta(practiceAttempt)}</strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => onReviewAttempt(practiceAttempt, 'all')}
+                className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-bold transition-colors cursor-pointer"
+              >
+                <Eye size={13} />
+                <span>Xem lại bài làm</span>
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Compact Exam Structure Overview */}
