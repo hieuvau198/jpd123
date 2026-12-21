@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { getUserHistory } from '@/shared/services/historyService';
 import {
+  clearRoadmapCache,
   getAssignedRoadmapsForUser,
   getUserRoadmapProgress,
   loadContentAvailabilityMap,
@@ -62,6 +63,9 @@ const RoadmapList = () => {
       else setLoading(true);
 
       try {
+        if (forceRefresh) {
+          await clearRoadmapCache();
+        }
         const [{ roadmaps: list, assignmentMap: aMap }, history, progress, reqs] = await Promise.all([
           getAssignedRoadmapsForUser(currentUser, forceRefresh),
           getUserHistory(currentUser.id, forceRefresh),

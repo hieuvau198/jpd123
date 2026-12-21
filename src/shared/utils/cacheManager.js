@@ -24,6 +24,7 @@ const IDB_VERSION = 1;
 
 const contentCacheClearers = new Set();
 const volatileCacheClearers = new Set();
+const collectionCacheClearers = new Map();
 const inFlightRequests = new Map();
 
 let listenersAttached = false;
@@ -75,6 +76,38 @@ export const invalidateAllCaches = () => {
   runClearers(contentCacheClearers);
 };
 
+/**
+ * Invalidates in-memory and IndexedDB caches (both list/catalog and per-item details)
+ * for one or more collection names (e.g. 'quizzes', 'flashcards', 'exams').
+ * Works even if a collection's service module has not been lazy-loaded yet.
+ */
+export const invalidateCollectionCache = async (collectionNames) => {
+  const names = (Array.isArray(collectionNames) ? collectionNames : [collectionNames])
+    .map((n) => (typeof n === 'string' ? n.trim() : ''))
+    .filter(Boolean);
+  if (names.length === 0) return;
+
+  const uniqueNames = [...new Set(names)];
+  const tasks = [];
+
+  uniqueNames.forEach((name) => {
+    const keyedSet = collectionCacheClearers.get(name);
+    if (keyedSet) {
+      keyedSet.forEach((clearFn) => {
+        try {
+          tasks.push(Promise.resolve(clearFn()));
+        } catch {
+          // Ignore individual cache clearer errors
+        }
+      });
+    }
+    tasks.push(clearPersistentCacheByPrefix(`col:${name}:`));
+    tasks.push(removePersistentCache(`catalog:${name}`));
+  });
+
+  await Promise.all(tasks);
+};
+
 const ensureLifecycleListeners = () => {
   if (listenersAttached || typeof window === 'undefined' || typeof document === 'undefined') {
     return;
@@ -97,13 +130,25 @@ const ensureLifecycleListeners = () => {
   });
 };
 
-export const registerCacheClearer = (clearFn, { scope = 'content' } = {}) => {
+export const registerCacheClearer = (clearFn, { scope = 'content', key = null } = {}) => {
   if (typeof clearFn !== 'function') return () => {};
   ensureLifecycleListeners();
   const targetSet = scope === 'volatile' ? volatileCacheClearers : contentCacheClearers;
   targetSet.add(clearFn);
+
+  const normalizedKey = typeof key === 'string' && key.trim() ? key.trim() : null;
+  if (normalizedKey) {
+    if (!collectionCacheClearers.has(normalizedKey)) {
+      collectionCacheClearers.set(normalizedKey, new Set());
+    }
+    collectionCacheClearers.get(normalizedKey).add(clearFn);
+  }
+
   return () => {
     targetSet.delete(clearFn);
+    if (normalizedKey && collectionCacheClearers.has(normalizedKey)) {
+      collectionCacheClearers.get(normalizedKey).delete(clearFn);
+    }
   };
 };
 

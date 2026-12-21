@@ -30,12 +30,11 @@ export const clearCatalogCache = (collectionName = null) => {
   if (collectionName) {
     delete memoryCache[collectionName];
     delete memoryCacheAt[collectionName];
-    removePersistentCache(`${IDB_PREFIX}${collectionName}`);
-  } else {
-    Object.keys(memoryCache).forEach((k) => delete memoryCache[k]);
-    Object.keys(memoryCacheAt).forEach((k) => delete memoryCacheAt[k]);
-    clearPersistentCacheByPrefix(IDB_PREFIX);
+    return removePersistentCache(`${IDB_PREFIX}${collectionName}`);
   }
+  Object.keys(memoryCache).forEach((k) => delete memoryCache[k]);
+  Object.keys(memoryCacheAt).forEach((k) => delete memoryCacheAt[k]);
+  return clearPersistentCacheByPrefix(IDB_PREFIX);
 };
 
 registerCacheClearer(() => clearCatalogCache(), { scope: 'content' });

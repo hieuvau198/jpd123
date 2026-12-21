@@ -33,17 +33,23 @@ export const clearExamCache = () => {
   cache.byTagAt = {};
   cache.byId = {};
   cache.byIdAt = {};
-  clearPersistentCacheByPrefix(IDB_PREFIX);
-  clearCatalogCache(COLLECTION_NAME);
+  return Promise.all([
+    clearPersistentCacheByPrefix(IDB_PREFIX),
+    clearCatalogCache(COLLECTION_NAME),
+  ]);
 };
 
-registerCacheClearer(clearExamCache, { scope: 'content' });
+registerCacheClearer(clearExamCache, { scope: 'content', key: COLLECTION_NAME });
 
-export const getExamCatalog = async (forceRefresh = false) =>
-  getCatalog(COLLECTION_NAME, {
+export const getExamCatalog = async (forceRefresh = false) => {
+  if (forceRefresh) {
+    await clearExamCache();
+  }
+  return getCatalog(COLLECTION_NAME, {
     fallbackFetch: (force) => getAllExams(force),
     forceRefresh,
   });
+};
 
 const normalizeText = (text) => String(text || '').trim().toLowerCase();
 

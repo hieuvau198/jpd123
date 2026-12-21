@@ -56,11 +56,13 @@ export const createCollectionService = ({
     cache.byTagAt = {};
     cache.byId = {};
     cache.byIdAt = {};
-    clearPersistentCacheByPrefix(IDB_PREFIX);
-    clearCatalogCache(collectionName);
+    return Promise.all([
+      clearPersistentCacheByPrefix(IDB_PREFIX),
+      clearCatalogCache(collectionName),
+    ]);
   };
 
-  registerCacheClearer(clearCache, { scope: 'content' });
+  registerCacheClearer(clearCache, { scope: 'content', key: collectionName });
 
   const buildTypePatch = (data) => {
     if (!type) return {};
@@ -290,11 +292,15 @@ export const createCollectionService = ({
     }
   };
 
-  const getCatalog = async (forceRefresh = false) =>
-    fetchCollectionCatalog(collectionName, {
+  const getCatalog = async (forceRefresh = false) => {
+    if (forceRefresh) {
+      await clearCache();
+    }
+    return fetchCollectionCatalog(collectionName, {
       fallbackFetch: (force) => getAll(force),
       forceRefresh,
     });
+  };
 
   const getCatalogByTag = async (tag, forceRefresh = false) => {
     if (allowAllTag && (!tag || tag === 'all')) {

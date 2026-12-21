@@ -52,17 +52,23 @@ export const clearFlashcardCache = () => {
   cache.byTagPaginatedAt = {};
   cache.byId = {};
   cache.byIdAt = {};
-  clearPersistentCacheByPrefix(IDB_PREFIX);
-  clearCatalogCache(COLLECTION_NAME);
+  return Promise.all([
+    clearPersistentCacheByPrefix(IDB_PREFIX),
+    clearCatalogCache(COLLECTION_NAME),
+  ]);
 };
 
-registerCacheClearer(clearFlashcardCache, { scope: 'content' });
+registerCacheClearer(clearFlashcardCache, { scope: 'content', key: COLLECTION_NAME });
 
-export const getFlashcardCatalog = async (forceRefresh = false) =>
-  getCatalog(COLLECTION_NAME, {
+export const getFlashcardCatalog = async (forceRefresh = false) => {
+  if (forceRefresh) {
+    await clearFlashcardCache();
+  }
+  return getCatalog(COLLECTION_NAME, {
     fallbackFetch: (force) => getAllFlashcards(force),
     forceRefresh,
   });
+};
 
 const hydrateFlashcardsIntoMemory = (flashcards, cachedAt) => {
   cache.all = flashcards;

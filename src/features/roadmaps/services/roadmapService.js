@@ -21,6 +21,7 @@ import { clearUserCache } from '@/shared/services/userService';
 import {
   DYNAMIC_CACHE_TTL_MS,
   dedupeInFlight,
+  invalidateCollectionCache,
   isCacheFresh,
   registerCacheClearer,
 } from '@/shared/utils/cacheManager';
@@ -36,9 +37,7 @@ const baseService = createCollectionService({
   label: 'roadmaps',
 });
 
-export const clearRoadmapCache = () => {
-  baseService.clearCache();
-};
+export const clearRoadmapCache = () => baseService.clearCache();
 
 const sortRoadmaps = (list = []) =>
   [...list].sort((a, b) => {
@@ -164,6 +163,10 @@ export const toggleManualTaskCompletion = async (userId, roadmapId, taskId, comp
 export const loadContentAvailabilityMap = async (catalogTypes = [], forceRefresh = false) => {
   const uniqueTypes = [...new Set((catalogTypes || []).filter(Boolean))];
   if (uniqueTypes.length === 0) return {};
+
+  if (forceRefresh) {
+    await invalidateCollectionCache(uniqueTypes);
+  }
 
   const entries = await Promise.all(
     uniqueTypes.map(async (colType) => {

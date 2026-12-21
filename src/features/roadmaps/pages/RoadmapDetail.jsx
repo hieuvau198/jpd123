@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { getUserHistory } from '@/shared/services/historyService';
 import {
+  clearRoadmapCache,
   getRoadmapById,
   getAssignedRoadmapsForUser,
   getUserRoadmapProgress,
@@ -78,6 +79,9 @@ const RoadmapDetail = () => {
       else setLoading(true);
 
       try {
+        if (forceRefresh) {
+          await clearRoadmapCache();
+        }
         const [rm, history, progress, assignRes, reqs] = await Promise.all([
           getRoadmapById(id, forceRefresh),
           currentUser?.id ? getUserHistory(currentUser.id, forceRefresh) : Promise.resolve({}),
@@ -108,6 +112,9 @@ const RoadmapDetail = () => {
         } else {
           setIsJoined(true);
           setPendingRequest(null);
+        }
+        if (forceRefresh) {
+          message.success('Đã làm mới lộ trình và các bài học liên quan');
         }
       } catch (err) {
         console.error('Failed to load roadmap detail:', err);

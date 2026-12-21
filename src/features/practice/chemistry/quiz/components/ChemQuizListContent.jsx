@@ -1,13 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Home, Loader2, FlaskConical, Filter } from 'lucide-react';
-import { getChemistryCatalogByTag } from '@/features/practice/chemistry/quiz/services/chemistryService'; 
+import { Home, Loader2, FlaskConical, RefreshCw } from 'lucide-react';
+import {
+  clearChemistryCache,
+  getChemistryCatalogByTag,
+} from '@/features/practice/chemistry/quiz/services/chemistryService'; 
 import PracticeCard from '@/shared/components/practice/PracticeCard';
 import chemTags from '@/shared/data/chem_tags.json'; // Updated tag source
 
 const ChemQuizListContent = () => {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   
   const [searchParams, setSearchParams] = useSearchParams(); 
   // Change: Remove the default 'all' fallback. It defaults to null.
@@ -18,26 +22,39 @@ const ChemQuizListContent = () => {
   // Prepend "All" option to the tags list
   const availableTags = [ ...chemTags];
 
-  useEffect(() => {
-    const fetch = async () => {
-      // Change: If no tag is selected, don't fetch anything to prevent big data request
-      if (!selectedTag) {
-        setData([]);
-        return;
+  const loadQuizzes = useCallback(async (forceRefresh = false) => {
+    if (!selectedTag) {
+      if (forceRefresh) {
+        setRefreshing(true);
+        try {
+          await clearChemistryCache();
+        } finally {
+          setRefreshing(false);
+        }
       }
+      setData([]);
+      return;
+    }
 
-      setLoading(true);
-      const res = await getChemistryCatalogByTag(selectedTag === 'all' ? null : selectedTag);
+    if (forceRefresh) setRefreshing(true);
+    else setLoading(true);
+    try {
+      const res = await getChemistryCatalogByTag(selectedTag === 'all' ? null : selectedTag, forceRefresh);
       setData(res || []);
+    } finally {
       setLoading(false);
-    };
-    fetch();
+      setRefreshing(false);
+    }
   }, [selectedTag]);
+
+  useEffect(() => {
+    loadQuizzes(false);
+  }, [loadQuizzes]);
 
   return (
     <div className="min-h-screen p-4 sm:p-8 max-w-7xl mx-auto">
       <div className="flex flex-col gap-6 mb-8">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-end justify-between gap-4">
           <div>
             <button 
               onClick={() => navigate('/')}
@@ -51,6 +68,17 @@ const ChemQuizListContent = () => {
               Chemistry Quizzes
             </h2>
           </div>
+
+          <button
+            type="button"
+            onClick={() => !refreshing && loadQuizzes(true)}
+            disabled={refreshing}
+            title="Làm mới danh sách và dữ liệu bài tập Hóa"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-semibold border border-white/15 cursor-pointer disabled:opacity-60 transition-all shrink-0"
+          >
+            <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
+            <span>Làm mới</span>
+          </button>
         </div>
 
         <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-hide">

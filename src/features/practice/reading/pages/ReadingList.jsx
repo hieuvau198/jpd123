@@ -1,14 +1,14 @@
 // src/pages/ReadingList.jsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Typography, Row, Col } from 'antd';
-import { BookOpen, Filter, Loader2, Home } from 'lucide-react';
+import { BookOpen, Filter, Loader2, RefreshCw } from 'lucide-react';
 import { getReadingCatalogByTag, getReadingCatalog } from '@/features/practice/reading/services/readingService';
 import { getUserHistory } from '@/shared/services/historyService'; 
 import PracticeCard from '@/shared/components/practice/PracticeCard'; 
 import readingTags from '@/shared/data/reading_tags.json';
 
-const { Title, Text } = Typography; 
+const { Title } = Typography; 
 
 const ReadingList = () => {
   const navigate = useNavigate(); 
@@ -20,6 +20,7 @@ const ReadingList = () => {
   const [readings, setReadings] = useState([]); 
   const [userHistory, setUserHistory] = useState({});
   const [loading, setLoading] = useState(false); 
+  const [refreshing, setRefreshing] = useState(false);
 
   // 1. Fetch User History for progress badges
   useEffect(() => {
@@ -38,53 +39,62 @@ const ReadingList = () => {
   }, []);
 
   // 2. Fetch Readings according to the active tag
-  useEffect(() => {
-    const fetchReadings = async () => {
-      setLoading(true); 
-      try {
-        let data = [];
-        if (selectedTag === 'all') {
-          data = await getReadingCatalog(); 
-        } else {
-          data = await getReadingCatalogByTag(selectedTag);
-        }
-
-        // Natural sort by title / id
-        const sorted = [...(data || [])].sort((a, b) => {
-          const textA = a.title || a.id || '';
-          const textB = b.title || b.id || '';
-          return textA.localeCompare(textB, undefined, { numeric: true, sensitivity: 'base' });
-        });
-
-        setReadings(sorted); 
-      } catch (err) {
-        console.error("Error loading readings:", err); 
-        setReadings([]);
-      } finally {
-        setLoading(false); 
+  const loadReadings = useCallback(async (forceRefresh = false) => {
+    if (forceRefresh) setRefreshing(true);
+    else setLoading(true);
+    try {
+      let data = [];
+      if (selectedTag === 'all') {
+        data = await getReadingCatalog(forceRefresh); 
+      } else {
+        data = await getReadingCatalogByTag(selectedTag, forceRefresh);
       }
-    };
 
-    fetchReadings();
+      // Natural sort by title / id
+      const sorted = [...(data || [])].sort((a, b) => {
+        const textA = a.title || a.id || '';
+        const textB = b.title || b.id || '';
+        return textA.localeCompare(textB, undefined, { numeric: true, sensitivity: 'base' });
+      });
+
+      setReadings(sorted); 
+    } catch (err) {
+      console.error("Error loading readings:", err); 
+      setReadings([]);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
   }, [selectedTag]);
+
+  useEffect(() => {
+    loadReadings(false);
+  }, [loadReadings]);
 
   return (
     <div className="mt-8 min-h-screen p-4 sm:p-8 max-w-7xl mx-auto">
       {/* Header Section */}
       <div className="flex flex-col gap-6 mb-8">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            
-            <div className="flex items-center gap-3">
-              <BookOpen size={36} className="text-amber-300" /> 
-              <div>
-                <Title level={2} style={{ color: '#fff', margin: 0 }}> 
-                  Reading
-                </Title>
-                
-              </div>
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <BookOpen size={36} className="text-amber-300" /> 
+            <div>
+              <Title level={2} style={{ color: '#fff', margin: 0 }}> 
+                Reading
+              </Title>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => !refreshing && loadReadings(true)}
+            disabled={refreshing}
+            title="Làm mới danh sách và dữ liệu bài đọc"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-semibold border border-white/15 cursor-pointer disabled:opacity-60 transition-all"
+          >
+            <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
+            <span>Làm mới</span>
+          </button>
         </div>
 
         {/* Tag Filter Bar */}
