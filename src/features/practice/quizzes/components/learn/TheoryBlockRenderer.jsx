@@ -685,7 +685,7 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
                   >
                     <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-rose-600 dark:text-rose-400">
                       <XCircle size={14} className="shrink-0" />
-                      <span>{item.wrongLabel || 'Sai (hay nhầm)'}</span>
+                      <span>{item.wrongLabel || 'Sai'}</span>
                     </span>
                     <div className="text-sm sm:text-base font-semibold leading-relaxed">
                       <InlineFormattedText
@@ -963,7 +963,7 @@ const QuickCheckBlock = ({ block, isLightMode = true }) => {
           }`}
         >
           <HelpCircle size={13} />
-          <span>{block.title || 'Chạm thử nhanh (không tính điểm)'}</span>
+          <span>{block.title || 'CHỌN NHANH'}</span>
         </span>
         {hasAnswered && (
           <button
@@ -1068,7 +1068,7 @@ const QuickCheckBlock = ({ block, isLightMode = true }) => {
           }`}
         >
           <strong className="mr-1">
-            {isCorrect ? 'Chuẩn rồi!' : 'Chưa đúng, xem nhanh nhé:'}
+            {isCorrect ? 'Đúng.' : 'Chưa đúng.'}
           </strong>
           {block.explanation && (
             <InlineFormattedText
