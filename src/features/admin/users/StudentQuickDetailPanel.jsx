@@ -42,10 +42,13 @@ import {
   MapPin,
   KeyRound,
   Map as MapIcon,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import dayjs from 'dayjs';
 import gradesData from '@/shared/data/grades.json';
 import { formatCurrency } from '@/shared/utils/currencyUtils';
+import { WEEKDAY_LABELS, getWeekdayIndexMon0 } from '@/shared/utils/dateUtils';
 import { saveClass, saveClassTuition } from '@/shared/services/classService';
 import {
   getSlotsByStudentId,
@@ -390,6 +393,11 @@ const StudentQuickDetailPanel = ({
   const selectedDateStr = useMemo(
     () => (attendanceDate && dayjs(attendanceDate).isValid() ? dayjs(attendanceDate).format('YYYY-MM-DD') : dayjs().format('YYYY-MM-DD')),
     [attendanceDate]
+  );
+
+  const selectedWeekdayLabel = useMemo(
+    () => WEEKDAY_LABELS[getWeekdayIndexMon0(dayjs(selectedDateStr))] || '',
+    [selectedDateStr]
   );
 
   const slotsOnSelectedDate = useMemo(() => {
@@ -1407,18 +1415,45 @@ const StudentQuickDetailPanel = ({
               <div className="flex flex-col gap-3">
                 {/* Date picker bar */}
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 flex-wrap">
                     <Text strong style={{ fontSize: 13 }}>
-                      Ngày điểm danh:
+                      Ngày:
                     </Text>
-                    <DatePicker
-                      size="small"
-                      value={attendanceDate}
-                      onChange={(d) => setAttendanceDate(d || dayjs())}
-                      format="DD/MM/YYYY"
-                      allowClear={false}
-                      style={{ width: 125 }}
-                    />
+                    <Space.Compact size="small">
+                      <Tooltip title="Ngày trước">
+                        <Button
+                          size="small"
+                          icon={<ChevronLeft size={14} />}
+                          onClick={() =>
+                            setAttendanceDate((prev) =>
+                              (prev && dayjs(prev).isValid() ? dayjs(prev) : dayjs()).subtract(1, 'day')
+                            )
+                          }
+                        />
+                      </Tooltip>
+                      <DatePicker
+                        size="small"
+                        value={attendanceDate}
+                        onChange={(d) => setAttendanceDate(d || dayjs())}
+                        format="DD/MM/YYYY"
+                        allowClear={false}
+                        style={{ width: 112 }}
+                      />
+                      <Tooltip title="Ngày sau">
+                        <Button
+                          size="small"
+                          icon={<ChevronRight size={14} />}
+                          onClick={() =>
+                            setAttendanceDate((prev) =>
+                              (prev && dayjs(prev).isValid() ? dayjs(prev) : dayjs()).add(1, 'day')
+                            )
+                          }
+                        />
+                      </Tooltip>
+                    </Space.Compact>
+                    <Tag color="blue" style={{ margin: 0, fontWeight: 500 }}>
+                      {selectedWeekdayLabel}
+                    </Tag>
                   </div>
                   {selectedDateStr !== dayjs().format('YYYY-MM-DD') && (
                     <Button
@@ -1435,7 +1470,7 @@ const StudentQuickDetailPanel = ({
                 {/* Existing slots on selected date */}
                 <div className="p-2.5 rounded-lg bg-[#f8fbff] border border-[#e6f4ff]">
                   <Text strong style={{ fontSize: 12, display: 'block', marginBottom: 6 }}>
-                    Ca học ngày {dayjs(selectedDateStr).format('DD/MM/YYYY')} ({slotsOnSelectedDate.length})
+                    Ca học {selectedWeekdayLabel}, {dayjs(selectedDateStr).format('DD/MM/YYYY')} ({slotsOnSelectedDate.length})
                   </Text>
                   {loadingSlots ? (
                     <Text type="secondary" style={{ fontSize: 12 }}>Đang tải lịch học...</Text>
