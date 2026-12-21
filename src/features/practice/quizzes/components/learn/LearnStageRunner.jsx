@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   BookOpen,
   ArrowLeft,
@@ -15,7 +15,7 @@ import {
   Maximize2,
   Minimize2,
 } from 'lucide-react';
-import TheoryBlockRenderer from './TheoryBlockRenderer';
+import TheoryBlockRenderer, { InlineFormattedText } from './TheoryBlockRenderer';
 import LearnQuestionCard from './LearnQuestionCard';
 import SessionResult from '@/shared/components/practice/SessionResult';
 import {
@@ -44,6 +44,7 @@ const LearnStageRunner = ({
     return idx >= 0 ? idx : 0;
   }, []);
 
+  const topAnchorRef = useRef(null);
   const [stageIdx, setStageIdx] = useState(initialStageIndex);
   // phase: 'theory' | 'questions' | 'stage_result' | 'completed'
   const [phase, setPhase] = useState('theory');
@@ -56,6 +57,17 @@ const LearnStageRunner = ({
   const [stageRecords, setStageRecords] = useState([]);
   const [stageScoreMap, setStageScoreMap] = useState({});
   const [showTheoryPeek, setShowTheoryPeek] = useState(false);
+
+  useEffect(() => {
+    const el = topAnchorRef.current;
+    if (!el) return;
+    const scrollParent = el.closest('.overflow-y-auto');
+    if (scrollParent) {
+      scrollParent.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [phase, stageIdx, theoryPageIdx, questionIdx]);
 
   const currentStage = stages[stageIdx];
   const theoryPages = useMemo(() => {
@@ -232,7 +244,7 @@ const LearnStageRunner = ({
       : 0;
 
   return (
-    <div className="w-full min-h-full flex flex-col">
+    <div ref={topAnchorRef} className="w-full min-h-full flex flex-col">
       {/* SINGLE STICKY OPAQUE TOP BAR */}
       <div
         className={`sticky top-0 z-30 border-b transition-colors ${
@@ -497,7 +509,11 @@ const LearnStageRunner = ({
 
             <div className="flex flex-col gap-3.5">
               {(activeTheoryPage?.blocks || []).map((block, bIdx) => (
-                <TheoryBlockRenderer key={bIdx} block={block} isLightMode={isLightMode} />
+                <TheoryBlockRenderer
+                  key={`${currentStage.id || stageIdx}-${activeTheoryPage?.id || theoryPageIdx}-${bIdx}`}
+                  block={block}
+                  isLightMode={isLightMode}
+                />
               ))}
             </div>
           </div>
@@ -620,14 +636,18 @@ const LearnStageRunner = ({
                 {wrongStageRecords.map((rec, idx) => (
                   <div
                     key={rec.question.id || idx}
-                    className={`p-3.5 rounded-xl border text-sm flex flex-col gap-1 ${
+                    className={`p-3.5 rounded-xl border text-sm flex flex-col gap-1.5 ${
                       isLightMode
                         ? 'bg-rose-50/70 border-rose-200 text-slate-800'
                         : 'bg-rose-950/25 border-rose-900/60 text-slate-200'
                     }`}
                   >
-                    <div className="font-semibold">
-                      {rec.question.instruction || rec.question.prompt || 'Câu hỏi'}
+                    <div className="font-semibold leading-relaxed">
+                      <InlineFormattedText
+                        content={rec.question.prompt || rec.question.instruction || 'Câu hỏi'}
+                        isLightMode={isLightMode}
+                        tone="rose"
+                      />
                     </div>
                     {rec.gradeResult?.correctDisplay && (
                       <div className="text-emerald-700 dark:text-emerald-300 font-bold text-xs sm:text-sm">
@@ -635,7 +655,13 @@ const LearnStageRunner = ({
                       </div>
                     )}
                     {rec.question.explanation && (
-                      <div className="text-xs opacity-85">{rec.question.explanation}</div>
+                      <div className="text-xs sm:text-sm leading-relaxed opacity-90">
+                        <InlineFormattedText
+                          content={rec.question.explanation}
+                          isLightMode={isLightMode}
+                          tone="indigo"
+                        />
+                      </div>
                     )}
                   </div>
                 ))}

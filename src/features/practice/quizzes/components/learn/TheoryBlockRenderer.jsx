@@ -1,14 +1,20 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Sparkles,
   Lightbulb,
   AlertTriangle,
   Info,
   CheckCircle2,
+  XCircle,
   Quote,
   ListChecks,
   Table2,
   LayoutGrid,
+  Scale,
+  Puzzle,
+  ListOrdered,
+  HelpCircle,
+  RotateCcw,
 } from 'lucide-react';
 import { parseHighlightMarkup } from '@/features/practice/quizzes/utils/learnUtils';
 
@@ -32,6 +38,10 @@ const TONE_BADGE_CLASSES = {
   sky: {
     light: 'bg-sky-100 text-sky-800 border-sky-200',
     dark: 'bg-sky-500/20 text-sky-200 border-sky-400/40',
+  },
+  violet: {
+    light: 'bg-violet-100 text-violet-800 border-violet-200',
+    dark: 'bg-violet-500/20 text-violet-200 border-violet-400/40',
   },
 };
 
@@ -75,6 +85,14 @@ const CARD_TONE_STYLES = {
     dot: 'bg-sky-500',
     exampleLight: 'bg-white/90 border-sky-200/80',
     exampleDark: 'bg-[#08122b] border-sky-800/60',
+  },
+  violet: {
+    light: 'bg-violet-50/70 border-violet-200 text-slate-800',
+    dark: 'bg-violet-950/35 border-violet-500/40 text-slate-100',
+    badge: 'bg-violet-600 text-white',
+    dot: 'bg-violet-500',
+    exampleLight: 'bg-white/90 border-violet-200/80',
+    exampleDark: 'bg-[#08122b] border-violet-800/60',
   },
 };
 
@@ -246,11 +264,15 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
           </div>
           {block.note && (
             <div
-              className={`mt-2 text-xs sm:text-sm opacity-85 ${
+              className={`mt-2 text-xs sm:text-sm leading-relaxed opacity-90 ${
                 isLightMode ? 'text-slate-600' : 'text-slate-300'
               }`}
             >
-              {block.note}
+              <InlineFormattedText
+                content={block.note}
+                isLightMode={isLightMode}
+                tone={block.variant === 'warning' ? 'amber' : block.variant === 'tip' ? 'emerald' : 'indigo'}
+              />
             </div>
           )}
         </div>
@@ -474,10 +496,10 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
                   />
                 </div>
                 {(ex.translation || ex.note) && (
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs sm:text-sm leading-relaxed">
                     {ex.translation && (
                       <span className={isLightMode ? 'text-slate-600 italic' : 'text-slate-400 italic'}>
-                        → {ex.translation}
+                        → <InlineFormattedText content={ex.translation} isLightMode={isLightMode} tone="emerald" />
                       </span>
                     )}
                     {ex.note && (
@@ -488,7 +510,7 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
                             : 'bg-amber-950/50 border-amber-500/40 text-amber-300'
                         }`}
                       >
-                        {ex.note}
+                        <InlineFormattedText content={ex.note} isLightMode={isLightMode} tone="amber" />
                       </span>
                     )}
                   </div>
@@ -616,9 +638,449 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
       );
     }
 
+    case 'compare': {
+      const items = Array.isArray(block.items)
+        ? block.items
+        : block.wrong || block.right
+        ? [
+            {
+              wrong: block.wrong,
+              right: block.right,
+              wrongLabel: block.wrongLabel,
+              rightLabel: block.rightLabel,
+              reason: block.reason,
+            },
+          ]
+        : [];
+
+      return (
+        <div className="flex flex-col gap-3">
+          {block.title && (
+            <div
+              className={`flex items-center gap-2 font-bold text-sm sm:text-base ${
+                isLightMode ? 'text-slate-900' : 'text-white'
+              }`}
+            >
+              <Scale size={17} className="text-rose-500 shrink-0" />
+              <span>
+                <InlineFormattedText content={block.title} isLightMode={isLightMode} />
+              </span>
+            </div>
+          )}
+
+          <div className="flex flex-col gap-3">
+            {items.map((item, idx) => (
+              <div
+                key={idx}
+                className={`rounded-xl border overflow-hidden ${
+                  isLightMode ? 'border-slate-200 bg-white' : 'border-slate-800 bg-slate-900/60'
+                }`}
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
+                  {/* WRONG SIDE */}
+                  <div
+                    className={`p-3.5 flex flex-col gap-1.5 ${
+                      isLightMode ? 'bg-rose-50/75 text-rose-950' : 'bg-rose-950/30 text-rose-100'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                      <XCircle size={14} className="shrink-0" />
+                      <span>{item.wrongLabel || 'Sai (hay nhầm)'}</span>
+                    </span>
+                    <div className="text-sm sm:text-base font-semibold leading-relaxed">
+                      <InlineFormattedText
+                        content={item.wrong || ''}
+                        isLightMode={isLightMode}
+                        tone="rose"
+                      />
+                    </div>
+                  </div>
+
+                  {/* RIGHT SIDE */}
+                  <div
+                    className={`p-3.5 flex flex-col gap-1.5 ${
+                      isLightMode
+                        ? 'bg-emerald-50/75 text-emerald-950'
+                        : 'bg-emerald-950/30 text-emerald-100'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                      <CheckCircle2 size={14} className="shrink-0" />
+                      <span>{item.rightLabel || 'Đúng'}</span>
+                    </span>
+                    <div className="text-sm sm:text-base font-semibold leading-relaxed">
+                      <InlineFormattedText
+                        content={item.right || ''}
+                        isLightMode={isLightMode}
+                        tone="emerald"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {item.reason && (
+                  <div
+                    className={`px-3.5 py-2.5 border-t text-xs sm:text-sm leading-relaxed ${
+                      isLightMode
+                        ? 'bg-slate-50 border-slate-200 text-slate-700'
+                        : 'bg-[#070e28] border-slate-800 text-slate-300'
+                    }`}
+                  >
+                    <strong className={isLightMode ? 'text-slate-900 mr-1' : 'text-white mr-1'}>
+                      Vì sao?
+                    </strong>
+                    <InlineFormattedText content={item.reason} isLightMode={isLightMode} tone="indigo" />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    case 'anatomy': {
+      const parts = Array.isArray(block.parts) ? block.parts : [];
+      return (
+        <div
+          className={`rounded-xl border p-3.5 sm:p-5 flex flex-col gap-3 ${
+            isLightMode
+              ? 'bg-slate-50/90 border-slate-200 text-slate-800'
+              : 'bg-slate-900/60 border-slate-800 text-slate-100'
+          }`}
+        >
+          {block.title && (
+            <div
+              className={`flex items-center gap-2 font-bold text-sm sm:text-base ${
+                isLightMode ? 'text-slate-900' : 'text-white'
+              }`}
+            >
+              <Puzzle size={16} className="text-indigo-500 shrink-0" />
+              <span>
+                <InlineFormattedText content={block.title} isLightMode={isLightMode} />
+              </span>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-stretch gap-2">
+            {parts.map((part, idx) => {
+              const tone = part.tone || 'indigo';
+              const badgeCls =
+                (TONE_BADGE_CLASSES[tone] || TONE_BADGE_CLASSES.indigo)[
+                  isLightMode ? 'light' : 'dark'
+                ];
+              const cardStyle = CARD_TONE_STYLES[tone] || CARD_TONE_STYLES.indigo;
+              const isFocus = Boolean(part.highlight);
+
+              return (
+                <div
+                  key={idx}
+                  className={`rounded-xl border px-3 py-2 flex flex-col items-center justify-center text-center gap-1 min-w-[68px] ${
+                    isFocus
+                      ? isLightMode
+                        ? `${cardStyle.light} ring-2 ring-indigo-300/70 shadow-xs`
+                        : `${cardStyle.dark} ring-1 ring-cyan-400/50`
+                      : isLightMode
+                      ? 'bg-white border-slate-200'
+                      : 'bg-[#08122b] border-slate-700/80'
+                  }`}
+                >
+                  <span
+                    className={`text-sm sm:text-base font-extrabold leading-tight ${
+                      isLightMode ? 'text-slate-900' : 'text-white'
+                    }`}
+                  >
+                    {part.text}
+                  </span>
+                  {part.label && (
+                    <span
+                      className={`px-2 py-0.5 rounded-md border text-[11px] font-bold leading-tight ${badgeCls}`}
+                    >
+                      {part.label}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {block.translation && (
+            <div
+              className={`text-xs sm:text-sm italic leading-relaxed ${
+                isLightMode ? 'text-slate-600' : 'text-slate-300'
+              }`}
+            >
+              → <InlineFormattedText content={block.translation} isLightMode={isLightMode} />
+            </div>
+          )}
+
+          {block.note && (
+            <div
+              className={`px-3 py-2 rounded-lg border text-xs sm:text-sm leading-relaxed ${
+                isLightMode
+                  ? 'bg-indigo-50/80 border-indigo-200 text-indigo-950'
+                  : 'bg-indigo-950/40 border-indigo-500/40 text-indigo-100'
+              }`}
+            >
+              <InlineFormattedText content={block.note} isLightMode={isLightMode} tone="indigo" />
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    case 'steps': {
+      const items = Array.isArray(block.items) ? block.items : [];
+      return (
+        <div
+          className={`rounded-xl border p-3.5 sm:p-5 flex flex-col gap-3 ${
+            isLightMode
+              ? 'bg-slate-50/90 border-slate-200 text-slate-800'
+              : 'bg-slate-900/60 border-slate-800 text-slate-100'
+          }`}
+        >
+          {block.title && (
+            <div
+              className={`flex items-center gap-2 font-bold text-sm sm:text-base ${
+                isLightMode ? 'text-slate-900' : 'text-white'
+              }`}
+            >
+              <ListOrdered size={17} className="text-indigo-500 shrink-0" />
+              <span>
+                <InlineFormattedText content={block.title} isLightMode={isLightMode} />
+              </span>
+            </div>
+          )}
+
+          <div className="flex flex-col">
+            {items.map((st, idx) => {
+              const tStyle = CARD_TONE_STYLES[st.tone] || CARD_TONE_STYLES.indigo;
+              const isLast = idx === items.length - 1;
+              return (
+                <div key={idx} className="flex items-stretch gap-3">
+                  <div className="flex flex-col items-center shrink-0">
+                    <span
+                      className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-extrabold shadow-2xs ${tStyle.badge}`}
+                    >
+                      {st.step || idx + 1}
+                    </span>
+                    {!isLast && (
+                      <div
+                        className={`w-0.5 flex-1 my-1 ${
+                          isLightMode ? 'bg-slate-200' : 'bg-slate-700'
+                        }`}
+                      />
+                    )}
+                  </div>
+                  <div className={`flex-1 min-w-0 ${isLast ? 'pb-0' : 'pb-3.5'}`}>
+                    {st.title && (
+                      <div
+                        className={`font-extrabold text-sm sm:text-base leading-snug ${
+                          isLightMode ? 'text-slate-900' : 'text-white'
+                        }`}
+                      >
+                        <InlineFormattedText
+                          content={st.title}
+                          isLightMode={isLightMode}
+                          tone={st.tone || 'indigo'}
+                        />
+                      </div>
+                    )}
+                    {st.content && (
+                      <div
+                        className={`mt-0.5 text-xs sm:text-sm leading-relaxed ${
+                          isLightMode ? 'text-slate-600' : 'text-slate-300'
+                        }`}
+                      >
+                        <InlineFormattedText
+                          content={st.content}
+                          isLightMode={isLightMode}
+                          tone={st.tone || 'indigo'}
+                        />
+                      </div>
+                    )}
+                    {st.example && (
+                      <div
+                        className={`mt-1.5 px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-semibold leading-relaxed ${
+                          isLightMode
+                            ? 'bg-white border-slate-200 text-slate-800'
+                            : 'bg-[#08122b] border-slate-700 text-slate-100'
+                        }`}
+                      >
+                        <InlineFormattedText
+                          content={st.example}
+                          isLightMode={isLightMode}
+                          tone={st.tone || 'indigo'}
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    case 'quick_check':
+      return <QuickCheckBlock block={block} isLightMode={isLightMode} />;
+
     default:
       return null;
   }
+};
+
+const QuickCheckBlock = ({ block, isLightMode = true }) => {
+  const [selectedId, setSelectedId] = useState(null);
+
+  useEffect(() => {
+    setSelectedId(null);
+  }, [block?.prompt, block?.correct_answer]);
+
+  const rawOptions = Array.isArray(block.options) ? block.options : [];
+  const options = rawOptions.map((opt, idx) =>
+    typeof opt === 'object' ? opt : { id: String.fromCharCode(65 + idx), text: String(opt) }
+  );
+  const correctId = String(block.correct_answer || block.correct_id || '')
+    .trim()
+    .toUpperCase();
+  const hasAnswered = selectedId !== null;
+  const isCorrect = hasAnswered && String(selectedId).trim().toUpperCase() === correctId;
+
+  return (
+    <div
+      className={`rounded-xl border p-3.5 sm:p-4 flex flex-col gap-3 ${
+        isLightMode
+          ? 'bg-indigo-50/60 border-indigo-200 text-slate-800'
+          : 'bg-indigo-950/35 border-indigo-500/40 text-slate-100'
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span
+          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wider ${
+            isLightMode ? 'bg-indigo-600 text-white' : 'bg-indigo-500 text-white'
+          }`}
+        >
+          <HelpCircle size={13} />
+          <span>{block.title || 'Chạm thử nhanh (không tính điểm)'}</span>
+        </span>
+        {hasAnswered && (
+          <button
+            type="button"
+            onClick={() => setSelectedId(null)}
+            className={`inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-md border cursor-pointer ${
+              isLightMode
+                ? 'bg-white border-slate-200 text-slate-600'
+                : 'bg-slate-900 border-slate-700 text-slate-300'
+            }`}
+          >
+            <RotateCcw size={12} />
+            <span>Thử lại</span>
+          </button>
+        )}
+      </div>
+
+      {block.prompt && (
+        <div
+          className={`text-sm sm:text-base font-semibold leading-relaxed ${
+            isLightMode ? 'text-slate-900' : 'text-white'
+          }`}
+        >
+          <InlineFormattedText
+            content={block.prompt}
+            isLightMode={isLightMode}
+            tone={block.tone || 'indigo'}
+          />
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        {options.map((opt) => {
+          const optId = String(opt.id).trim().toUpperCase();
+          const isPicked = selectedId === optId;
+          const isRightOpt = optId === correctId;
+
+          let btnCls = isLightMode
+            ? 'bg-white border-slate-200 text-slate-800 active:bg-indigo-50'
+            : 'bg-[#08122b] border-slate-700 text-slate-100 active:bg-indigo-950';
+
+          if (hasAnswered) {
+            if (isRightOpt) {
+              btnCls = isLightMode
+                ? 'bg-emerald-50 border-emerald-500 text-emerald-900 font-bold'
+                : 'bg-emerald-950/60 border-emerald-400 text-emerald-200 font-bold';
+            } else if (isPicked && !isRightOpt) {
+              btnCls = isLightMode
+                ? 'bg-rose-50 border-rose-500 text-rose-900'
+                : 'bg-rose-950/60 border-rose-500 text-rose-200';
+            } else {
+              btnCls = isLightMode
+                ? 'bg-slate-50 border-slate-200 text-slate-400'
+                : 'bg-slate-900/50 border-slate-800 text-slate-500';
+            }
+          }
+
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => !hasAnswered && setSelectedId(optId)}
+              className={`px-3 py-2.5 rounded-xl border text-left text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 transition-all ${
+                hasAnswered ? 'cursor-default' : 'cursor-pointer'
+              } ${btnCls}`}
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <span
+                  className={`w-6 h-6 rounded-md text-xs font-extrabold flex items-center justify-center shrink-0 ${
+                    hasAnswered && isRightOpt
+                      ? 'bg-emerald-600 text-white'
+                      : hasAnswered && isPicked && !isRightOpt
+                      ? 'bg-rose-600 text-white'
+                      : isLightMode
+                      ? 'bg-slate-100 text-slate-700'
+                      : 'bg-slate-800 text-slate-300'
+                  }`}
+                >
+                  {optId}
+                </span>
+                <span className="leading-snug">
+                  <InlineFormattedText content={opt.text} isLightMode={isLightMode} />
+                </span>
+              </span>
+              {hasAnswered && isRightOpt && <CheckCircle2 size={16} className="text-emerald-500 shrink-0" />}
+              {hasAnswered && isPicked && !isRightOpt && <XCircle size={16} className="text-rose-500 shrink-0" />}
+            </button>
+          );
+        })}
+      </div>
+
+      {hasAnswered && (
+        <div
+          className={`px-3 py-2.5 rounded-lg border text-xs sm:text-sm leading-relaxed ${
+            isCorrect
+              ? isLightMode
+                ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                : 'bg-emerald-950/40 border-emerald-500/50 text-emerald-100'
+              : isLightMode
+              ? 'bg-amber-50 border-amber-300 text-amber-950'
+              : 'bg-amber-950/40 border-amber-500/50 text-amber-100'
+          }`}
+        >
+          <strong className="mr-1">
+            {isCorrect ? 'Chuẩn rồi!' : 'Chưa đúng, xem nhanh nhé:'}
+          </strong>
+          {block.explanation && (
+            <InlineFormattedText
+              content={block.explanation}
+              isLightMode={isLightMode}
+              tone={isCorrect ? 'emerald' : 'amber'}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  );
 };
 
 export default TheoryBlockRenderer;

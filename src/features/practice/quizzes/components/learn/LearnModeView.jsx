@@ -27,7 +27,7 @@ const LearnModeView = ({
   const theory = learn?.theory || { sections: [] };
   const stages = Array.isArray(learn?.stages) ? learn.stages : [];
 
-  const [subView, setSubView] = useState('theory'); // 'theory' | 'stages'
+  const [subView, setSubView] = useState(() => (stages.length > 0 ? 'stages' : 'theory')); // 'theory' | 'stages'
   const [completedStageIds, setCompletedStageIds] = useState([]);
 
   useEffect(() => {
@@ -39,8 +39,8 @@ const LearnModeView = ({
     } catch {
       setCompletedStageIds([]);
     }
-    setSubView('theory');
-  }, [data?.id]);
+    setSubView(stages.length > 0 ? 'stages' : 'theory');
+  }, [data?.id, stages.length]);
 
   const handleMarkStageCompleted = useCallback(
     (stageId) => {
