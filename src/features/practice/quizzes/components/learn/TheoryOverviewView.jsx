@@ -46,7 +46,7 @@ const TheoryOverviewView = ({
             : 'bg-[#070b24] border-slate-800 shadow-md'
         }`}
       >
-        <div className="max-w-4xl mx-auto px-2.5 sm:px-4 h-[50px] flex items-center justify-between gap-2">
+        <div className="max-w-4xl mx-auto px-2.5 sm:px-4 h-11 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             {onBack && (
               <button
@@ -104,7 +104,7 @@ const TheoryOverviewView = ({
               <button
                 type="button"
                 onClick={onStartLearn}
-                className="h-8 px-3 rounded-lg bg-indigo-600 active:bg-indigo-700 text-white border-none text-xs font-bold inline-flex items-center gap-1 cursor-pointer shadow-xs"
+                className="hidden sm:inline-flex h-8 px-3 rounded-lg bg-indigo-600 active:bg-indigo-700 text-white border-none text-xs font-bold items-center gap-1 cursor-pointer shadow-xs"
               >
                 <Play size={12} className="fill-current" />
                 <span>{hasProgress ? 'Học tiếp' : 'Học ngay'}</span>
@@ -116,7 +116,7 @@ const TheoryOverviewView = ({
         {/* Horizontal Section Chips */}
         {sections.length > 1 && (
           <div
-            className={`max-w-4xl mx-auto px-2.5 sm:px-4 h-[40px] flex items-center gap-1.5 overflow-x-auto border-t ${
+            className={`max-w-4xl mx-auto px-2.5 sm:px-4 h-9 flex items-center gap-1.5 overflow-x-auto border-t ${
               isLightMode ? 'border-slate-100' : 'border-slate-800/80'
             }`}
             style={{ scrollbarWidth: 'none' }}
@@ -124,7 +124,7 @@ const TheoryOverviewView = ({
             <button
               type="button"
               onClick={() => setSelectedSectionIdx('all')}
-              className={`shrink-0 h-7 px-2.5 rounded-full text-xs font-semibold border cursor-pointer transition-all ${
+              className={`shrink-0 h-6 px-2.5 rounded-full text-[11px] font-semibold border cursor-pointer transition-all ${
                 selectedSectionIdx === 'all'
                   ? 'bg-indigo-600 border-indigo-600 text-white'
                   : isLightMode
@@ -140,7 +140,7 @@ const TheoryOverviewView = ({
                 key={sec.id || idx}
                 type="button"
                 onClick={() => setSelectedSectionIdx(idx)}
-                className={`shrink-0 h-7 px-2.5 rounded-full text-xs font-semibold border cursor-pointer transition-all ${
+                className={`shrink-0 h-6 px-2.5 rounded-full text-[11px] font-semibold border cursor-pointer transition-all ${
                   selectedSectionIdx === idx
                     ? 'bg-indigo-600 border-indigo-600 text-white'
                     : isLightMode
@@ -156,10 +156,10 @@ const TheoryOverviewView = ({
       </div>
 
       {/* Theory Content (flat on mobile, clean cards on desktop) */}
-      <div className="flex-1 max-w-4xl w-full mx-auto px-0 sm:px-4 py-0 sm:py-5 pb-20">
+      <div className="flex-1 max-w-4xl w-full mx-auto px-0 sm:px-4 py-0 sm:py-4 pb-6 sm:pb-12">
         {visibleSections.length === 0 ? (
           <div
-            className={`m-3 sm:m-0 rounded-2xl border p-8 text-center text-sm ${
+            className={`m-3 sm:m-0 rounded-2xl border p-6 text-center text-sm ${
               isLightMode
                 ? 'bg-white border-slate-200 text-slate-500'
                 : 'bg-[#08102d] border-slate-800 text-slate-400'
@@ -169,26 +169,26 @@ const TheoryOverviewView = ({
           </div>
         ) : (
           <div
-            className={`flex flex-col sm:gap-5 divide-y sm:divide-y-0 ${
+            className={`flex flex-col sm:gap-4 divide-y sm:divide-y-0 ${
               isLightMode ? 'divide-slate-200' : 'divide-slate-800'
             }`}
           >
             {visibleSections.map(({ sec, idx }) => (
               <section
                 key={sec.id || idx}
-                className={`px-3.5 py-4 sm:p-6 sm:rounded-2xl sm:border flex flex-col gap-3.5 ${
+                className={`px-3 py-3.5 sm:p-5 sm:rounded-2xl sm:border flex flex-col gap-2.5 sm:gap-3.5 ${
                   isLightMode
                     ? 'bg-white sm:border-slate-200 sm:shadow-xs'
                     : 'bg-[#08102d] sm:border-slate-800'
                 }`}
               >
-                <div className="flex items-start gap-2.5">
-                  <span className="shrink-0 w-7 h-7 rounded-lg bg-indigo-600 text-white font-bold text-xs flex items-center justify-center">
+                <div className="flex items-start gap-2">
+                  <span className="shrink-0 w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-indigo-600 text-white font-bold text-xs flex items-center justify-center mt-0.5">
                     {idx + 1}
                   </span>
                   <div className="flex-1 min-w-0">
                     <h2
-                      className={`text-base sm:text-lg font-extrabold m-0 leading-snug ${
+                      className={`text-[15px] sm:text-lg font-extrabold m-0 leading-snug ${
                         isLightMode ? 'text-slate-900' : 'text-white'
                       }`}
                     >
@@ -206,7 +206,7 @@ const TheoryOverviewView = ({
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-2.5">
                   {(sec.blocks || []).map((block, bIdx) => (
                     <TheoryBlockRenderer key={bIdx} block={block} isLightMode={isLightMode} />
                   ))}
@@ -220,16 +220,16 @@ const TheoryOverviewView = ({
       {/* Sticky Bottom CTA on Mobile */}
       {stages.length > 0 && (
         <div
-          className={`sticky bottom-0 z-20 border-t px-3.5 py-2.5 sm:hidden ${
+          className={`sticky bottom-0 z-20 border-t px-3 py-2 sm:hidden ${
             isLightMode ? 'bg-white border-slate-200' : 'bg-[#070b24] border-slate-800'
           }`}
         >
           <button
             type="button"
             onClick={onStartLearn}
-            className="w-full h-11 rounded-xl bg-indigo-600 active:bg-indigo-700 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 cursor-pointer border-none"
+            className="w-full h-10 rounded-xl bg-indigo-600 active:bg-indigo-700 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 cursor-pointer border-none"
           >
-            <Play size={15} className="fill-current" />
+            <Play size={14} className="fill-current" />
             <span>
               {hasProgress
                 ? `Tiếp tục học (${completedStageIds.length}/${stages.length} trạm)`

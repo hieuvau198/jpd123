@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { Button } from 'antd';
 import {
   Dumbbell,
   BookOpen,
@@ -6,15 +7,17 @@ import {
   XCircle,
   ArrowLeft,
   ArrowRight,
-  Trophy,
-  AlertTriangle,
   RotateCcw,
   Sun,
   Moon,
   Maximize2,
   Minimize2,
+  ClipboardCheck,
+  AlertTriangle,
+  Trophy,
 } from 'lucide-react';
 import LearnQuestionCard from '@/features/practice/quizzes/components/learn/LearnQuestionCard';
+import ExerciseReviewView from '@/features/practice/quizzes/components/ExerciseReviewView';
 import SessionResult from '@/shared/components/practice/SessionResult';
 import {
   canSubmitLearnQuestion,
@@ -45,84 +48,160 @@ const PracticeModeView = ({
   const questions = useMemo(() => extractPracticeQuestions(practice), [practice]);
   const practiceTitle = practice?.title || data?.title || 'Thực hành bài tập';
 
-  // phase: 'doing' | 'review_wrong' | 'result'
+  // phase: 'doing' | 'result'
   const [phase, setPhase] = useState('doing');
   const [questionIdx, setQuestionIdx] = useState(0);
-  const [currentAnswer, setCurrentAnswer] = useState(null);
-  const [checked, setChecked] = useState(false);
-  const [currentGrade, setCurrentGrade] = useState(null);
-  const [records, setRecords] = useState([]);
-  const [wrongReviewIdx, setWrongReviewIdx] = useState(0);
+  const [draftAnswers, setDraftAnswers] = useState({});
+  const [records, setRecords] = useState({});
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewFilter, setReviewFilter] = useState('all');
+
+  const topAnchorRef = useRef(null);
+  const stripRef = useRef(null);
 
   useEffect(() => {
     setPhase('doing');
     setQuestionIdx(0);
-    setCurrentAnswer(null);
-    setChecked(false);
-    setCurrentGrade(null);
-    setRecords([]);
-    setWrongReviewIdx(0);
+    setDraftAnswers({});
+    setRecords({});
+    setReviewOpen(false);
+    setReviewFilter('all');
   }, [data?.id]);
 
+  // Auto-scroll active question chip into view
+  useEffect(() => {
+    if (phase !== 'doing') return;
+    const container = stripRef.current;
+    if (!container) return;
+    const activeEl = container.querySelector('[data-active="true"]');
+    if (activeEl && typeof activeEl.scrollIntoView === 'function') {
+      activeEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  }, [questionIdx, phase]);
+
+  // Scroll to top when switching question or phase
+  useEffect(() => {
+    const el = topAnchorRef.current;
+    if (!el) return;
+    const scrollParent = el.closest('.overflow-y-auto');
+    if (scrollParent) {
+      scrollParent.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [questionIdx, phase]);
+
   const currentQuestion = questions[questionIdx];
+  const activeRecord = records[questionIdx] || null;
+  const checked = Boolean(activeRecord);
+  const currentAnswer = checked ? activeRecord.userAnswer : draftAnswers[questionIdx] ?? null;
+  const currentGrade = activeRecord?.gradeResult || null;
 
-  const wrongRecords = useMemo(
-    () => records.filter((rec) => rec && !rec.gradeResult?.isCorrect),
-    [records]
+  const { correctCount, wrongCount, answeredCount } = useMemo(() => {
+    let correct = 0;
+    let wrong = 0;
+    Object.values(records).forEach((rec) => {
+      if (!rec) return;
+      if (rec.gradeResult?.isCorrect) correct += 1;
+      else wrong += 1;
+    });
+    return { correctCount: correct, wrongCount: wrong, answeredCount: correct + wrong };
+  }, [records]);
+
+  const firstUnansweredIdx = useMemo(() => {
+    for (let i = 0; i < questions.length; i += 1) {
+      if (!records[i]) return i;
+    }
+    return -1;
+  }, [questions.length, records]);
+
+  const reviewItems = useMemo(
+    () =>
+      questions.map((q, idx) => {
+        const rec = records[idx];
+        if (rec) {
+          return {
+            id: q.id || `q_${idx}`,
+            question: q,
+            questionIndex: idx,
+            totalInGroup: questions.length,
+            userAnswer: rec.userAnswer,
+            gradeResult: rec.gradeResult,
+            isUnanswered: false,
+          };
+        }
+        return {
+          id: q.id || `q_${idx}`,
+          question: q,
+          questionIndex: idx,
+          totalInGroup: questions.length,
+          userAnswer: null,
+          gradeResult: gradeLearnQuestion(q, null),
+          isUnanswered: true,
+        };
+      }),
+    [questions, records]
   );
 
-  const correctCount = useMemo(
-    () => records.filter((rec) => rec && rec.gradeResult?.isCorrect).length,
-    [records]
+  const reviewWrongCount = useMemo(
+    () => reviewItems.filter((it) => !it.gradeResult?.isCorrect).length,
+    [reviewItems]
   );
 
-  const wrongCount = wrongRecords.length;
-  const answeredCount = records.filter(Boolean).length;
+  const handleAnswerChange = (nextVal) => {
+    if (checked) return;
+    setDraftAnswers((prev) => ({
+      ...prev,
+      [questionIdx]: nextVal,
+    }));
+  };
 
   const handleCheckAnswer = () => {
     if (!currentQuestion || checked) return;
     if (!canSubmitLearnQuestion(currentQuestion, currentAnswer)) return;
 
     const result = gradeLearnQuestion(currentQuestion, currentAnswer);
-    setCurrentGrade(result);
-    setChecked(true);
-    setRecords((prev) => {
-      const next = [...prev];
-      next[questionIdx] = {
+    setRecords((prev) => ({
+      ...prev,
+      [questionIdx]: {
         question: currentQuestion,
         questionIndex: questionIdx,
         userAnswer: currentAnswer,
         gradeResult: result,
-      };
-      return next;
-    });
+      },
+    }));
+  };
+
+  const handleGoToQuestion = (targetIdx) => {
+    if (targetIdx < 0 || targetIdx >= questions.length) return;
+    setQuestionIdx(targetIdx);
   };
 
   const handleNextQuestion = () => {
     if (questionIdx + 1 < questions.length) {
-      setQuestionIdx((prev) => prev + 1);
-      setCurrentAnswer(null);
-      setChecked(false);
-      setCurrentGrade(null);
+      setQuestionIdx(questionIdx + 1);
       return;
     }
+    setPhase('result');
+  };
 
-    if (wrongRecords.length > 0) {
-      setWrongReviewIdx(0);
-      setPhase('review_wrong');
-    } else {
-      setPhase('result');
-    }
+  const handleFinishPractice = () => {
+    setReviewOpen(false);
+    setPhase('result');
   };
 
   const handleRestart = () => {
     setPhase('doing');
     setQuestionIdx(0);
-    setCurrentAnswer(null);
-    setChecked(false);
-    setCurrentGrade(null);
-    setRecords([]);
-    setWrongReviewIdx(0);
+    setDraftAnswers({});
+    setRecords({});
+    setReviewOpen(false);
+    setReviewFilter('all');
+  };
+
+  const openReview = (initialFilter = 'all') => {
+    setReviewFilter(initialFilter);
+    setReviewOpen(true);
   };
 
   const renderThemeButton = () =>
@@ -202,166 +281,62 @@ const PracticeModeView = ({
     );
   }
 
-  // PHASE 3: FINAL SCORE RESULT
+  // PHASE 2: FINAL SCORE RESULT + INTEGRATED REVIEW VIEW
   if (phase === 'result') {
     const score = questions.length > 0 ? Math.round((correctCount / questions.length) * 100) : 100;
 
     return (
-      <div className="w-full py-4">
-        {wrongRecords.length > 0 && (
-          <div className="max-w-4xl mx-auto px-4 pt-2 flex justify-center">
-            <button
-              type="button"
-              onClick={() => {
-                setWrongReviewIdx(0);
-                setPhase('review_wrong');
-              }}
-              className={`px-4 py-2.5 rounded-xl border font-bold text-sm flex items-center gap-2 cursor-pointer ${
-                isLightMode
-                  ? 'bg-rose-50 border-rose-300 text-rose-700'
-                  : 'bg-rose-950/50 border-rose-500/50 text-rose-300'
-              }`}
-            >
-              <AlertTriangle size={15} />
-              <span>Xem lại {wrongRecords.length} câu làm sai</span>
-            </button>
-          </div>
+      <div className="w-full min-h-full flex flex-col">
+        {reviewOpen && (
+          <ExerciseReviewView
+            items={reviewItems}
+            initialFilter={reviewFilter}
+            title="Xem lại bài làm"
+            backLabel="Kết quả"
+            onClose={() => setReviewOpen(false)}
+            isLightMode={isLightMode}
+            onToggleTheme={onToggleTheme}
+          />
         )}
 
-        <SessionResult
-          score={score}
-          practiceId={data?.id}
-          practiceType="Quiz"
-          practiceName={practiceTitle}
-          practiceMode="practice"
-          availableModes={availableModes}
-          backText="Danh sách bài tập"
-          restartText="Làm lại"
-          resultMessage={`Hoàn thành bài Thực hành! Đạt ${correctCount}/${questions.length} câu đúng (${score}%).`}
-          onBack={onHome}
-          onRestart={handleRestart}
-        />
-      </div>
-    );
-  }
-
-  // PHASE 2: SEQUENTIAL WRONG-QUESTION REVIEW
-  if (phase === 'review_wrong' && wrongRecords.length > 0) {
-    const activeWrong = wrongRecords[wrongReviewIdx] || wrongRecords[0];
-    const isLastWrong = wrongReviewIdx >= wrongRecords.length - 1;
-    const isWideWrong =
-      activeWrong.question?.type === 'reading_comprehension' ||
-      activeWrong.question?.type === 'sentence_order';
-
-    return (
-      <div className="w-full min-h-full flex flex-col">
-        {/* Sticky Top Bar */}
-        <div
-          className={`sticky top-0 z-30 border-b ${
-            isLightMode ? 'bg-white border-rose-200 shadow-xs' : 'bg-[#070b24] border-rose-900/60'
-          }`}
-        >
-          <div
-            className={`${
-              isWideWrong ? 'max-w-6xl' : 'max-w-4xl'
-            } mx-auto px-2.5 sm:px-4 h-[48px] flex items-center justify-between gap-2`}
-          >
-            <div className="flex items-center gap-1.5 overflow-x-auto flex-1 min-w-0" style={{ scrollbarWidth: 'none' }}>
-              <span className="shrink-0 text-xs font-extrabold text-rose-600 dark:text-rose-400 mr-1">
-                Câu sai ({wrongReviewIdx + 1}/{wrongRecords.length})
-              </span>
-              {wrongRecords.map((rec, idx) => {
-                const isCurrent = idx === wrongReviewIdx;
-                return (
-                  <button
-                    key={rec.question.id || rec.questionIndex}
-                    type="button"
-                    onClick={() => setWrongReviewIdx(idx)}
-                    className={`shrink-0 min-w-[28px] h-7 px-1.5 rounded-lg text-xs font-bold border cursor-pointer transition-all ${
-                      isCurrent
-                        ? 'bg-rose-600 border-rose-600 text-white'
-                        : isLightMode
-                        ? 'bg-rose-50 border-rose-200 text-rose-700'
-                        : 'bg-rose-950/60 border-rose-500/40 text-rose-200'
-                    }`}
+        {/* Keep SessionResult mounted while reviewing so history/mission saving only runs once */}
+        <div className={reviewOpen ? 'hidden' : 'w-full'}>
+          <SessionResult
+            score={score}
+            practiceId={data?.id}
+            practiceType="Quiz"
+            practiceName={practiceTitle}
+            practiceMode="practice"
+            availableModes={availableModes}
+            backText="Danh sách bài tập"
+            restartText="Làm lại"
+            resultMessage={`Hoàn thành bài Thực hành! Đạt ${correctCount}/${questions.length} câu đúng (${score}%).`}
+            onBack={onHome}
+            onRestart={handleRestart}
+            extraActions={
+              <>
+                <Button
+                  size="large"
+                  icon={<ClipboardCheck size={16} />}
+                  onClick={() => openReview('all')}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                >
+                  Xem lại bài làm
+                </Button>
+                {reviewWrongCount > 0 && (
+                  <Button
+                    size="large"
+                    danger
+                    icon={<AlertTriangle size={16} />}
+                    onClick={() => openReview('wrong')}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
                   >
-                    {rec.questionIndex + 1}
-                  </button>
-                );
-              })}
-            </div>
-            {renderThemeButton()}
-          </div>
-        </div>
-
-        {/* Review Question */}
-        <div
-          className={`flex-1 w-full ${
-            isWideWrong ? 'max-w-6xl' : 'max-w-4xl'
-          } mx-auto px-3 sm:px-4 py-3 sm:py-5`}
-        >
-          <LearnQuestionCard
-            key={`review_${activeWrong.question.id || activeWrong.questionIndex}`}
-            question={activeWrong.question}
-            questionIndex={activeWrong.questionIndex}
-            totalQuestions={questions.length}
-            answer={activeWrong.userAnswer}
-            onChange={() => {}}
-            checked={true}
-            gradeResult={activeWrong.gradeResult}
-            isLightMode={isLightMode}
+                    Xem {reviewWrongCount} câu sai
+                  </Button>
+                )}
+              </>
+            }
           />
-        </div>
-
-        {/* Sticky Bottom Bar */}
-        <div
-          className={`sticky bottom-0 z-20 border-t px-3 sm:px-4 py-2.5 ${
-            isLightMode ? 'bg-white border-slate-200' : 'bg-[#070b24] border-slate-800'
-          }`}
-        >
-          <div
-            className={`${
-              isWideWrong ? 'max-w-6xl' : 'max-w-4xl'
-            } mx-auto flex items-center justify-between gap-2.5`}
-          >
-            <button
-              type="button"
-              disabled={wrongReviewIdx === 0}
-              onClick={() => setWrongReviewIdx((prev) => Math.max(0, prev - 1))}
-              className={`h-11 px-4 rounded-xl border font-bold text-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed shrink-0 ${
-                isLightMode
-                  ? 'bg-white border-slate-200 text-slate-700'
-                  : 'bg-slate-900 border-slate-700 text-slate-200'
-              }`}
-            >
-              <ArrowLeft size={15} />
-              <span>Trước</span>
-            </button>
-
-            {!isLastWrong ? (
-              <button
-                type="button"
-                onClick={() =>
-                  setWrongReviewIdx((prev) => Math.min(wrongRecords.length - 1, prev + 1))
-                }
-                className="flex-1 sm:flex-none h-11 px-6 rounded-xl bg-rose-600 active:bg-rose-700 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-1.5 cursor-pointer border-none"
-              >
-                <span>
-                  Câu sai tiếp ({wrongReviewIdx + 2}/{wrongRecords.length})
-                </span>
-                <ArrowRight size={16} />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setPhase('result')}
-                className="flex-1 sm:flex-none h-11 px-6 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-1.5 cursor-pointer border-none"
-              >
-                <Trophy size={16} />
-                <span>Xem điểm số</span>
-              </button>
-            )}
-          </div>
         </div>
       </div>
     );
@@ -372,11 +347,12 @@ const PracticeModeView = ({
     currentQuestion?.type === 'reading_comprehension' ||
     currentQuestion?.type === 'sentence_order';
   const isLastQuestion = questionIdx >= questions.length - 1;
+  const allAnswered = answeredCount === questions.length;
   const progressPercent = Math.round((answeredCount / questions.length) * 100);
 
   return (
-    <div className="w-full min-h-full flex flex-col">
-      {/* SINGLE STICKY OPAQUE TOP BAR */}
+    <div ref={topAnchorRef} className="w-full min-h-full flex flex-col">
+      {/* COMPACT STICKY OPAQUE TOP BAR */}
       <div
         className={`sticky top-0 z-30 border-b transition-colors ${
           isLightMode
@@ -384,11 +360,11 @@ const PracticeModeView = ({
             : 'bg-[#070b24] border-slate-800 shadow-md'
         }`}
       >
-        {/* Row 1: Back + Progress + Live Score + Restart + Theme */}
+        {/* Row 1: Back + Progress + Live Score + Actions */}
         <div
           className={`${
             isWideQuestion ? 'max-w-6xl' : 'max-w-4xl'
-          } mx-auto px-2.5 sm:px-4 h-[48px] flex items-center justify-between gap-2`}
+          } mx-auto px-2.5 sm:px-4 h-11 flex items-center justify-between gap-2`}
         >
           <div className="flex items-center gap-2 min-w-0">
             {onBack && (
@@ -406,7 +382,7 @@ const PracticeModeView = ({
               </button>
             )}
 
-            <span className="text-xs sm:text-sm font-extrabold shrink-0">
+            <span className="text-xs sm:text-sm font-extrabold shrink-0 tabular-nums">
               Câu {questionIdx + 1}/{questions.length}
             </span>
 
@@ -423,6 +399,17 @@ const PracticeModeView = ({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            {allAnswered && (
+              <button
+                type="button"
+                onClick={handleFinishPractice}
+                className="h-8 px-2.5 rounded-lg bg-emerald-600 active:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer border-none"
+              >
+                <Trophy size={13} />
+                <span>Kết quả</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={handleRestart}
@@ -456,11 +443,12 @@ const PracticeModeView = ({
           </div>
         </div>
 
-        {/* Row 2: Compact Horizontal Question Strip */}
+        {/* Row 2: Clickable Horizontal Question Strip */}
         <div
+          ref={stripRef}
           className={`${
             isWideQuestion ? 'max-w-6xl' : 'max-w-4xl'
-          } mx-auto px-2.5 sm:px-4 h-[38px] flex items-center gap-1.5 overflow-x-auto border-t ${
+          } mx-auto px-2.5 sm:px-4 h-9 flex items-center gap-1.5 overflow-x-auto border-t ${
             isLightMode ? 'border-slate-100' : 'border-slate-800/80'
           }`}
           style={{ scrollbarWidth: 'none' }}
@@ -468,10 +456,11 @@ const PracticeModeView = ({
           {questions.map((q, idx) => {
             const rec = records[idx];
             const isCurrent = idx === questionIdx;
+            const hasDraft = !rec && canSubmitLearnQuestion(q, draftAnswers[idx]);
 
             let dotClass = isLightMode
-              ? 'bg-slate-100 border-slate-200 text-slate-400'
-              : 'bg-slate-900 border-slate-800 text-slate-500';
+              ? 'bg-slate-100 border-slate-200 text-slate-500 hover:border-amber-400'
+              : 'bg-slate-900 border-slate-800 text-slate-400 hover:border-amber-400/60';
 
             if (rec) {
               if (rec.gradeResult?.isCorrect) {
@@ -485,15 +474,23 @@ const PracticeModeView = ({
               }
             } else if (isCurrent) {
               dotClass = 'bg-amber-500 border-amber-500 text-white font-extrabold';
+            } else if (hasDraft) {
+              dotClass = isLightMode
+                ? 'bg-amber-50 border-amber-300 text-amber-800'
+                : 'bg-amber-950/50 border-amber-500/40 text-amber-300';
             }
 
             return (
-              <div
+              <button
                 key={q.id || idx}
-                className={`shrink-0 min-w-[26px] h-6 px-1.5 rounded-md border text-[11px] font-bold flex items-center justify-center transition-all ${dotClass}`}
+                type="button"
+                data-active={isCurrent ? 'true' : 'false'}
+                onClick={() => handleGoToQuestion(idx)}
+                aria-label={`Câu ${idx + 1}`}
+                className={`shrink-0 min-w-[26px] h-6 px-1.5 rounded-md border text-[11px] font-bold flex items-center justify-center transition-all cursor-pointer ${dotClass}`}
               >
                 {idx + 1}
-              </div>
+              </button>
             );
           })}
         </div>
@@ -507,11 +504,11 @@ const PracticeModeView = ({
         </div>
       </div>
 
-      {/* ACTIVE QUESTION */}
+      {/* ACTIVE QUESTION (flat edge-to-edge on mobile, card on desktop) */}
       <div
         className={`flex-1 w-full ${
           isWideQuestion ? 'max-w-6xl' : 'max-w-4xl'
-        } mx-auto px-3 sm:px-4 py-3 sm:py-5`}
+        } mx-auto px-0 sm:px-4 py-0 sm:py-4`}
       >
         {currentQuestion && (
           <LearnQuestionCard
@@ -519,54 +516,120 @@ const PracticeModeView = ({
             questionIndex={questionIdx}
             totalQuestions={questions.length}
             answer={currentAnswer}
-            onChange={setCurrentAnswer}
+            onChange={handleAnswerChange}
             checked={checked}
             gradeResult={currentGrade}
             onSubmitShortcut={handleCheckAnswer}
             isLightMode={isLightMode}
+            hideQuestionNumber={true}
           />
         )}
       </div>
 
-      {/* STICKY BOTTOM ACTION BAR */}
+      {/* COMPACT STICKY BOTTOM ACTION BAR */}
       <div
-        className={`sticky bottom-0 z-20 border-t px-3 sm:px-4 py-2.5 ${
+        className={`sticky bottom-0 z-20 border-t px-2.5 sm:px-4 py-2 ${
           isLightMode ? 'bg-white border-slate-200' : 'bg-[#070b24] border-slate-800'
         }`}
       >
         <div
           className={`${
             isWideQuestion ? 'max-w-6xl' : 'max-w-4xl'
-          } mx-auto flex justify-end`}
+          } mx-auto flex items-center justify-between gap-2`}
         >
+          {/* Prev Question */}
+          <button
+            type="button"
+            disabled={questionIdx <= 0}
+            onClick={() => handleGoToQuestion(questionIdx - 1)}
+            aria-label="Câu trước"
+            className={`h-10 sm:h-11 px-3 sm:px-4 rounded-xl border font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed shrink-0 ${
+              isLightMode
+                ? 'bg-white border-slate-200 text-slate-700 active:bg-slate-100'
+                : 'bg-slate-900 border-slate-700 text-slate-200 active:bg-slate-800'
+            }`}
+          >
+            <ArrowLeft size={15} />
+            <span className="hidden sm:inline">Trước</span>
+          </button>
+
+          {/* Center Primary CTA */}
           {!checked ? (
             <button
               type="button"
               disabled={!canSubmitLearnQuestion(currentQuestion, currentAnswer)}
               onClick={handleCheckAnswer}
-              className="w-full sm:w-auto h-11 px-7 rounded-xl bg-amber-500 active:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-sm shadow-sm cursor-pointer border-none"
+              className="flex-1 sm:flex-none sm:min-w-[180px] h-10 sm:h-11 px-5 rounded-xl bg-amber-500 active:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs sm:text-sm shadow-sm cursor-pointer border-none"
             >
               Kiểm tra đáp án
             </button>
-          ) : (
+          ) : !isLastQuestion ? (
             <button
               type="button"
               onClick={handleNextQuestion}
-              className={`w-full sm:w-auto h-11 px-7 rounded-xl text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 cursor-pointer border-none ${
-                isLastQuestion && wrongRecords.length > 0
-                  ? 'bg-rose-600 active:bg-rose-700'
-                  : 'bg-emerald-600 active:bg-emerald-700'
-              }`}
+              className="flex-1 sm:flex-none sm:min-w-[180px] h-10 sm:h-11 px-5 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-sm flex items-center justify-center gap-1.5 cursor-pointer border-none"
             >
-              <span>
-                {!isLastQuestion
-                  ? 'Câu tiếp theo'
-                  : wrongRecords.length > 0
-                  ? `Xem lại ${wrongRecords.length} câu sai`
-                  : 'Xem điểm số'}
-              </span>
-              <ArrowRight size={16} />
+              <span>Câu tiếp theo</span>
+              <ArrowRight size={15} />
             </button>
+          ) : (
+            <div className="flex-1 sm:flex-none flex items-center justify-end gap-2">
+              {!allAnswered && firstUnansweredIdx >= 0 && (
+                <button
+                  type="button"
+                  onClick={() => handleGoToQuestion(firstUnansweredIdx)}
+                  className={`h-10 sm:h-11 px-3 rounded-xl border font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1 cursor-pointer shrink-0 ${
+                    isLightMode
+                      ? 'bg-amber-50 border-amber-300 text-amber-800'
+                      : 'bg-amber-950/50 border-amber-500/40 text-amber-300'
+                  }`}
+                >
+                  <span>Câu {firstUnansweredIdx + 1}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleFinishPractice}
+                className="flex-1 sm:flex-none sm:min-w-[160px] h-10 sm:h-11 px-5 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-sm flex items-center justify-center gap-1.5 cursor-pointer border-none"
+              >
+                <Trophy size={15} />
+                <span>Xem kết quả</span>
+              </button>
+            </div>
+          )}
+
+          {/* Right Next Question (always allows skipping to next question when not checked) */}
+          {!checked && (
+            !isLastQuestion ? (
+              <button
+                type="button"
+                onClick={() => handleGoToQuestion(questionIdx + 1)}
+                aria-label="Câu tiếp theo"
+                className={`h-10 sm:h-11 px-3 sm:px-4 rounded-xl border font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1 cursor-pointer shrink-0 ${
+                  isLightMode
+                    ? 'bg-white border-slate-200 text-slate-700 active:bg-slate-100'
+                    : 'bg-slate-900 border-slate-700 text-slate-200 active:bg-slate-800'
+                }`}
+              >
+                <span>Sau</span>
+                <ArrowRight size={15} />
+              </button>
+            ) : answeredCount > 0 ? (
+              <button
+                type="button"
+                onClick={handleFinishPractice}
+                className={`h-10 sm:h-11 px-3 sm:px-4 rounded-xl border font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1 cursor-pointer shrink-0 ${
+                  isLightMode
+                    ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                    : 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
+                }`}
+              >
+                <Trophy size={14} />
+                <span>Kết thúc</span>
+              </button>
+            ) : (
+              <div className="w-10 sm:w-20 shrink-0" />
+            )
           )}
         </div>
       </div>

@@ -117,7 +117,7 @@ const LearnModeView = ({
 
   return (
     <TheoryOverviewView
-      title={data.title}
+      title={data.shortTitle || data.title}
       description={data.description}
       theory={theory}
       stages={stages}

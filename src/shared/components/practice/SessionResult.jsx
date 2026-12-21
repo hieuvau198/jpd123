@@ -188,33 +188,24 @@ const SessionResult = ({
 
   return (
     <Spin spinning={isCheckingMission} tip="Saving your progress..." size="large">
-      <div className="min-h-screen flex items-center justify-center p-4 sm:p-8">
+      <div className="min-h-screen flex items-center justify-center p-3 sm:p-8">
         {/* Isolated Session Result Card Frame */}
-        <div 
+        <div
+          className="w-full max-w-[1000px] p-5 sm:p-9 rounded-2xl sm:rounded-3xl"
           style={{
-            maxWidth: 1000,
-            width: '100%',
             backgroundColor: 'rgba(255, 255, 255, 0.96)',
             backdropFilter: 'blur(16px)',
-            borderRadius: 24,
             boxShadow: '0 20px 40px rgba(0, 0, 0, 0.12)',
             border: '1px solid rgba(255, 255, 255, 0.6)',
-            padding: '40px 32px'
           }}
         >
-          <Flex justify="center" align="center" gap={60} wrap="wrap">
+          <div className="flex flex-wrap justify-center items-center gap-6 sm:gap-12">
             {/* Left Side: Performance Summary */}
-            <Flex vertical align="center" gap="large">
+            <Flex vertical align="center" gap="middle">
               <img
                 src={rating.img}
                 alt={rating.title}
-                style={{
-                  width: 320,
-                  height: 320,
-                  objectFit: 'cover',
-                  borderRadius: 20,
-                  boxShadow: '0 8px 24px rgba(0,0,0,0.12)'
-                }}
+                className="w-44 h-44 sm:w-72 sm:h-72 object-cover rounded-2xl shadow-md"
               />
               {formattedPracticeHeader && (
                 <Title level={4} style={{ margin: 0, color: '#1890ff', textAlign: 'center' }}>
@@ -225,16 +216,16 @@ const SessionResult = ({
                 {rating.title}: {score}/100
               </Title>
               {practiceCoinsEarned > 0 && (
-                <Tag color="gold" style={{ fontSize: 16, padding: '4px 16px', marginTop: 4, borderRadius: 20 }}>
+                <Tag color="gold" style={{ fontSize: 15, padding: '3px 14px', marginTop: 2, borderRadius: 20 }}>
                   +{practiceCoinsEarned} Coins Earned!
                 </Tag>
               )}
               {resultMessage && (
-                <Text style={{ fontSize: 16, marginTop: 8, textAlign: 'center', maxWidth: 380, color: '#595959' }}>
+                <Text style={{ fontSize: 14, marginTop: 4, textAlign: 'center', maxWidth: 380, color: '#595959' }}>
                   {resultMessage}
                 </Text>
               )}
-              <Flex gap="middle" wrap="wrap" justify="center" style={{ marginTop: 16 }}>
+              <Flex gap="small" wrap="wrap" justify="center" style={{ marginTop: 10 }}>
                 {extraActions}
                 <Button size="large" onClick={onBack} disabled={isCheckingMission}>
                   {backText}
@@ -246,11 +237,11 @@ const SessionResult = ({
             </Flex>
 
             {/* Right Side: Tier Badges */}
-            <Flex vertical gap="middle" align="center">
-              <Text strong style={{ fontSize: 18, display: 'block', marginBottom: 6, color: '#262626' }}>
+            <Flex vertical gap="small" align="center">
+              <Text strong style={{ fontSize: 16, display: 'block', marginBottom: 4, color: '#262626' }}>
                 Ranking Levels
               </Text>
-              <Flex vertical gap="small" style={{ maxHeight: '520px', overflowY: 'auto', paddingRight: 8 }}>
+              <Flex vertical gap="small" style={{ maxHeight: '460px', overflowY: 'auto', paddingRight: 6 }}>
                 {ALL_LEVELS.map(lvl => (
                   <Card
                     key={lvl.title}
@@ -281,7 +272,7 @@ const SessionResult = ({
                 ))}
               </Flex>
             </Flex>
-          </Flex>
+          </div>
         </div>
       </div>
 

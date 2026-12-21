@@ -240,17 +240,17 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
       const label = block.label || variantCfg.defaultLabel;
       return (
         <div
-          className={`rounded-xl border-l-4 border p-4 sm:p-5 shadow-xs ${
+          className={`rounded-xl border-l-4 border p-3 sm:p-4 shadow-xs ${
             isLightMode ? variantCfg.light : variantCfg.dark
           }`}
         >
-          <div className="flex items-center gap-2 mb-2">
+          <div className="flex items-center gap-1.5 mb-1.5">
             <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider ${
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${
                 isLightMode ? variantCfg.badgeLight : variantCfg.badgeDark
               }`}
             >
-              <IconComp size={13} />
+              <IconComp size={12} />
               <span>{label}</span>
             </span>
           </div>
@@ -264,7 +264,7 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
           </div>
           {block.note && (
             <div
-              className={`mt-2 text-xs sm:text-sm leading-relaxed opacity-90 ${
+              className={`mt-1.5 text-xs sm:text-sm leading-relaxed opacity-90 ${
                 isLightMode ? 'text-slate-600' : 'text-slate-300'
               }`}
             >
@@ -282,7 +282,7 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
     case 'list':
       return (
         <div
-          className={`rounded-xl border p-4 sm:p-5 ${
+          className={`rounded-xl border p-3 sm:p-4 ${
             isLightMode
               ? 'bg-slate-50/90 border-slate-200 text-slate-700'
               : 'bg-slate-900/60 border-slate-800 text-slate-200'
@@ -290,32 +290,32 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
         >
           {block.title && (
             <div
-              className={`flex items-center gap-2 font-bold text-sm sm:text-base mb-3 ${
+              className={`flex items-center gap-1.5 font-bold text-sm sm:text-base mb-2 ${
                 isLightMode ? 'text-slate-900' : 'text-white'
               }`}
             >
-              <ListChecks size={17} className="text-indigo-500 shrink-0" />
+              <ListChecks size={15} className="text-indigo-500 shrink-0" />
               <span>
                 <InlineFormattedText content={block.title} isLightMode={isLightMode} />
               </span>
             </div>
           )}
-          <ul className="space-y-2.5 m-0 p-0 list-none">
+          <ul className="space-y-1.5 sm:space-y-2 m-0 p-0 list-none">
             {(block.items || []).map((item, idx) => {
               const isObj = item && typeof item === 'object';
               return (
-                <li key={idx} className="flex items-start gap-2.5 text-sm sm:text-base leading-relaxed">
+                <li key={idx} className="flex items-start gap-2 text-[13px] sm:text-base leading-relaxed">
                   <span
-                    className={`mt-2 w-2 h-2 rounded-full shrink-0 ${
+                    className={`mt-2 w-1.5 h-1.5 rounded-full shrink-0 ${
                       isLightMode ? 'bg-indigo-500' : 'bg-cyan-400'
                     }`}
                   />
-                  <div className="flex-1">
+                  <div className="flex-1 min-w-0">
                     {isObj ? (
                       <>
                         {item.lead && (
                           <strong
-                            className={`mr-1.5 ${
+                            className={`mr-1 ${
                               isLightMode ? 'text-slate-900' : 'text-white'
                             }`}
                           >
@@ -351,20 +351,20 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
         >
           {block.title && (
             <div
-              className={`px-4 py-2.5 border-b flex items-center gap-2 text-xs sm:text-sm font-bold uppercase tracking-wider ${
+              className={`px-3 py-2 border-b flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider ${
                 isLightMode
                   ? 'bg-slate-100/90 border-slate-200 text-slate-700'
                   : 'bg-slate-800/80 border-slate-700 text-cyan-300'
               }`}
             >
-              <Table2 size={15} className="shrink-0" />
+              <Table2 size={14} className="shrink-0" />
               <span>
                 <InlineFormattedText content={block.title} isLightMode={isLightMode} />
               </span>
             </div>
           )}
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-sm sm:text-base">
+            <table className="w-full border-collapse text-left text-xs sm:text-sm">
               {headers.length > 0 && (
                 <thead>
                   <tr
@@ -377,7 +377,7 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
                     {headers.map((head, hIdx) => (
                       <th
                         key={hIdx}
-                        className="px-4 py-3 font-bold text-xs sm:text-sm uppercase tracking-wide whitespace-nowrap"
+                        className="px-2.5 py-2 sm:px-4 sm:py-2.5 font-bold text-[11px] sm:text-xs uppercase tracking-wide whitespace-nowrap"
                       >
                         {typeof head === 'object' ? head.text : head}
                       </th>
@@ -413,13 +413,13 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
                         return (
                           <td
                             key={cIdx}
-                            className={`px-4 py-3 align-top leading-relaxed ${
+                            className={`px-2.5 py-2 sm:px-4 sm:py-2.5 align-top leading-relaxed ${
                               isLightMode ? 'text-slate-700' : 'text-slate-200'
                             }`}
                           >
                             {isObj && cell.highlight ? (
                               <span
-                                className={`inline-block px-2 py-0.5 rounded-md border font-bold ${badgeClass}`}
+                                className={`inline-block px-1.5 py-0.5 rounded-md border font-bold ${badgeClass}`}
                               >
                                 {renderWithNewlines(cellText)}
                               </span>
@@ -454,37 +454,36 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
 
       return (
         <div
-          className={`rounded-xl border p-4 sm:p-5 ${
+          className={`rounded-xl border p-3 sm:p-4 ${
             isLightMode
               ? 'bg-emerald-50/50 border-emerald-200'
               : 'bg-emerald-950/25 border-emerald-800/50'
           }`}
         >
-          <div className="flex items-center gap-2 mb-3">
+          <div className="flex items-center gap-1.5 mb-2">
             <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider ${
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${
                 isLightMode
                   ? 'bg-emerald-600 text-white'
                   : 'bg-emerald-500 text-slate-950'
               }`}
             >
-              <Quote size={12} />
-              <span>{block.title || 'Ví dụ minh họa'}</span>
+              <Quote size={11} />
+              <span>{block.title || 'Ví dụ'}</span>
             </span>
           </div>
 
-          <div className="flex flex-col gap-3">
+          <div
+            className={`rounded-lg border divide-y overflow-hidden ${
+              isLightMode
+                ? 'bg-white border-emerald-200/80 divide-emerald-100'
+                : 'bg-[#081229] border-emerald-800/40 divide-emerald-900/50'
+            }`}
+          >
             {items.map((ex, idx) => (
-              <div
-                key={idx}
-                className={`rounded-lg border p-3.5 ${
-                  isLightMode
-                    ? 'bg-white border-emerald-200/80 shadow-2xs'
-                    : 'bg-[#081229] border-emerald-800/40'
-                }`}
-              >
+              <div key={idx} className="px-3 py-2.5 sm:p-3">
                 <div
-                  className={`text-base sm:text-lg font-semibold leading-relaxed ${
+                  className={`text-sm sm:text-base font-semibold leading-relaxed ${
                     isLightMode ? 'text-slate-900' : 'text-slate-100'
                   }`}
                 >
@@ -496,7 +495,7 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
                   />
                 </div>
                 {(ex.translation || ex.note) && (
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs sm:text-sm leading-relaxed">
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm leading-relaxed">
                     {ex.translation && (
                       <span className={isLightMode ? 'text-slate-600 italic' : 'text-slate-400 italic'}>
                         → <InlineFormattedText content={ex.translation} isLightMode={isLightMode} tone="emerald" />
@@ -504,7 +503,7 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
                     )}
                     {ex.note && (
                       <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold border ${
+                        className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-semibold border ${
                           isLightMode
                             ? 'bg-amber-50 border-amber-200 text-amber-800'
                             : 'bg-amber-950/50 border-amber-500/40 text-amber-300'
@@ -533,34 +532,34 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
           : 'grid-cols-1';
 
       return (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2">
           {block.title && (
             <div
-              className={`flex items-center gap-2 font-bold text-sm sm:text-base ${
+              className={`flex items-center gap-1.5 font-bold text-sm sm:text-base ${
                 isLightMode ? 'text-slate-900' : 'text-white'
               }`}
             >
-              <LayoutGrid size={17} className="text-indigo-500 shrink-0" />
+              <LayoutGrid size={15} className="text-indigo-500 shrink-0" />
               <span>
                 <InlineFormattedText content={block.title} isLightMode={isLightMode} />
               </span>
             </div>
           )}
-          <div className={`grid ${gridClass} gap-3.5`}>
+          <div className={`grid ${gridClass} gap-2 sm:gap-3`}>
             {items.map((card, idx) => {
               const tStyle = CARD_TONE_STYLES[card.tone] || CARD_TONE_STYLES.indigo;
               return (
                 <div
                   key={idx}
-                  className={`rounded-xl border p-4 flex flex-col justify-between gap-3 shadow-2xs ${
+                  className={`rounded-xl border p-3 sm:p-4 flex flex-col justify-between gap-2 shadow-2xs ${
                     isLightMode ? tStyle.light : tStyle.dark
                   }`}
                 >
-                  <div className="flex flex-col gap-2.5">
-                    <div className="flex items-center gap-2 flex-wrap">
+                  <div className="flex flex-col gap-1.5 sm:gap-2">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       {card.badge && (
                         <span
-                          className={`px-2.5 py-0.5 rounded-lg text-xs sm:text-sm font-extrabold tracking-wide shadow-2xs ${tStyle.badge}`}
+                          className={`px-2 py-0.5 rounded-md text-xs font-extrabold tracking-wide shadow-2xs ${tStyle.badge}`}
                         >
                           {card.badge}
                         </span>
@@ -595,7 +594,7 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
                     )}
 
                     {Array.isArray(card.points) && card.points.length > 0 && (
-                      <ul className="space-y-1.5 m-0 p-0 list-none">
+                      <ul className="space-y-1 m-0 p-0 list-none">
                         {card.points.map((pt, pIdx) => (
                           <li
                             key={pIdx}
@@ -619,7 +618,7 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
 
                   {card.example && (
                     <div
-                      className={`mt-1 px-3 py-2 rounded-lg border text-xs sm:text-sm font-semibold leading-relaxed ${
+                      className={`mt-0.5 px-2.5 py-1.5 rounded-lg border text-xs sm:text-sm font-semibold leading-relaxed ${
                         isLightMode ? tStyle.exampleLight : tStyle.exampleDark
                       }`}
                     >
@@ -654,21 +653,21 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
         : [];
 
       return (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2">
           {block.title && (
             <div
-              className={`flex items-center gap-2 font-bold text-sm sm:text-base ${
+              className={`flex items-center gap-1.5 font-bold text-sm sm:text-base ${
                 isLightMode ? 'text-slate-900' : 'text-white'
               }`}
             >
-              <Scale size={17} className="text-rose-500 shrink-0" />
+              <Scale size={15} className="text-rose-500 shrink-0" />
               <span>
                 <InlineFormattedText content={block.title} isLightMode={isLightMode} />
               </span>
             </div>
           )}
 
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2 sm:gap-2.5">
             {items.map((item, idx) => (
               <div
                 key={idx}
@@ -679,15 +678,15 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
                   {/* WRONG SIDE */}
                   <div
-                    className={`p-3.5 flex flex-col gap-1.5 ${
+                    className={`p-2.5 sm:p-3.5 flex flex-col gap-1 ${
                       isLightMode ? 'bg-rose-50/75 text-rose-950' : 'bg-rose-950/30 text-rose-100'
                     }`}
                   >
-                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-rose-600 dark:text-rose-400">
-                      <XCircle size={14} className="shrink-0" />
+                    <span className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                      <XCircle size={13} className="shrink-0" />
                       <span>{item.wrongLabel || 'Sai'}</span>
                     </span>
-                    <div className="text-sm sm:text-base font-semibold leading-relaxed">
+                    <div className="text-[13px] sm:text-[15px] font-semibold leading-relaxed">
                       <InlineFormattedText
                         content={item.wrong || ''}
                         isLightMode={isLightMode}
@@ -698,17 +697,17 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
 
                   {/* RIGHT SIDE */}
                   <div
-                    className={`p-3.5 flex flex-col gap-1.5 ${
+                    className={`p-2.5 sm:p-3.5 flex flex-col gap-1 ${
                       isLightMode
                         ? 'bg-emerald-50/75 text-emerald-950'
                         : 'bg-emerald-950/30 text-emerald-100'
                     }`}
                   >
-                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                      <CheckCircle2 size={14} className="shrink-0" />
+                    <span className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                      <CheckCircle2 size={13} className="shrink-0" />
                       <span>{item.rightLabel || 'Đúng'}</span>
                     </span>
-                    <div className="text-sm sm:text-base font-semibold leading-relaxed">
+                    <div className="text-[13px] sm:text-[15px] font-semibold leading-relaxed">
                       <InlineFormattedText
                         content={item.right || ''}
                         isLightMode={isLightMode}
@@ -720,7 +719,7 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
 
                 {item.reason && (
                   <div
-                    className={`px-3.5 py-2.5 border-t text-xs sm:text-sm leading-relaxed ${
+                    className={`px-3 py-2 border-t text-xs sm:text-sm leading-relaxed ${
                       isLightMode
                         ? 'bg-slate-50 border-slate-200 text-slate-700'
                         : 'bg-[#070e28] border-slate-800 text-slate-300'
@@ -743,7 +742,7 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
       const parts = Array.isArray(block.parts) ? block.parts : [];
       return (
         <div
-          className={`rounded-xl border p-3.5 sm:p-5 flex flex-col gap-3 ${
+          className={`rounded-xl border p-3 sm:p-4 flex flex-col gap-2.5 ${
             isLightMode
               ? 'bg-slate-50/90 border-slate-200 text-slate-800'
               : 'bg-slate-900/60 border-slate-800 text-slate-100'
@@ -751,18 +750,18 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
         >
           {block.title && (
             <div
-              className={`flex items-center gap-2 font-bold text-sm sm:text-base ${
+              className={`flex items-center gap-1.5 font-bold text-sm sm:text-base ${
                 isLightMode ? 'text-slate-900' : 'text-white'
               }`}
             >
-              <Puzzle size={16} className="text-indigo-500 shrink-0" />
+              <Puzzle size={15} className="text-indigo-500 shrink-0" />
               <span>
                 <InlineFormattedText content={block.title} isLightMode={isLightMode} />
               </span>
             </div>
           )}
 
-          <div className="flex flex-wrap items-stretch gap-2">
+          <div className="flex flex-wrap items-stretch gap-1.5 sm:gap-2">
             {parts.map((part, idx) => {
               const tone = part.tone || 'indigo';
               const badgeCls =
@@ -775,10 +774,10 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
               return (
                 <div
                   key={idx}
-                  className={`rounded-xl border px-3 py-2 flex flex-col items-center justify-center text-center gap-1 min-w-[68px] ${
+                  className={`rounded-lg border px-2.5 py-1.5 flex flex-col items-center justify-center text-center gap-0.5 min-w-[56px] ${
                     isFocus
                       ? isLightMode
-                        ? `${cardStyle.light} ring-2 ring-indigo-300/70 shadow-xs`
+                        ? `${cardStyle.light} ring-1 ring-indigo-300/70 shadow-xs`
                         : `${cardStyle.dark} ring-1 ring-cyan-400/50`
                       : isLightMode
                       ? 'bg-white border-slate-200'
@@ -786,7 +785,7 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
                   }`}
                 >
                   <span
-                    className={`text-sm sm:text-base font-extrabold leading-tight ${
+                    className={`text-xs sm:text-sm font-extrabold leading-tight ${
                       isLightMode ? 'text-slate-900' : 'text-white'
                     }`}
                   >
@@ -794,7 +793,7 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
                   </span>
                   {part.label && (
                     <span
-                      className={`px-2 py-0.5 rounded-md border text-[11px] font-bold leading-tight ${badgeCls}`}
+                      className={`px-1.5 py-0.5 rounded border text-[10px] sm:text-[11px] font-bold leading-tight ${badgeCls}`}
                     >
                       {part.label}
                     </span>
@@ -816,7 +815,7 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
 
           {block.note && (
             <div
-              className={`px-3 py-2 rounded-lg border text-xs sm:text-sm leading-relaxed ${
+              className={`px-2.5 py-1.5 rounded-lg border text-xs sm:text-sm leading-relaxed ${
                 isLightMode
                   ? 'bg-indigo-50/80 border-indigo-200 text-indigo-950'
                   : 'bg-indigo-950/40 border-indigo-500/40 text-indigo-100'
@@ -833,7 +832,7 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
       const items = Array.isArray(block.items) ? block.items : [];
       return (
         <div
-          className={`rounded-xl border p-3.5 sm:p-5 flex flex-col gap-3 ${
+          className={`rounded-xl border p-3 sm:p-4 flex flex-col gap-2.5 ${
             isLightMode
               ? 'bg-slate-50/90 border-slate-200 text-slate-800'
               : 'bg-slate-900/60 border-slate-800 text-slate-100'
@@ -841,11 +840,11 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
         >
           {block.title && (
             <div
-              className={`flex items-center gap-2 font-bold text-sm sm:text-base ${
+              className={`flex items-center gap-1.5 font-bold text-sm sm:text-base ${
                 isLightMode ? 'text-slate-900' : 'text-white'
               }`}
             >
-              <ListOrdered size={17} className="text-indigo-500 shrink-0" />
+              <ListOrdered size={15} className="text-indigo-500 shrink-0" />
               <span>
                 <InlineFormattedText content={block.title} isLightMode={isLightMode} />
               </span>
@@ -857,10 +856,10 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
               const tStyle = CARD_TONE_STYLES[st.tone] || CARD_TONE_STYLES.indigo;
               const isLast = idx === items.length - 1;
               return (
-                <div key={idx} className="flex items-stretch gap-3">
+                <div key={idx} className="flex items-stretch gap-2.5">
                   <div className="flex flex-col items-center shrink-0">
                     <span
-                      className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-extrabold shadow-2xs ${tStyle.badge}`}
+                      className={`w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-xs font-extrabold shadow-2xs ${tStyle.badge}`}
                     >
                       {st.step || idx + 1}
                     </span>
@@ -872,10 +871,10 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
                       />
                     )}
                   </div>
-                  <div className={`flex-1 min-w-0 ${isLast ? 'pb-0' : 'pb-3.5'}`}>
+                  <div className={`flex-1 min-w-0 ${isLast ? 'pb-0' : 'pb-2.5 sm:pb-3'}`}>
                     {st.title && (
                       <div
-                        className={`font-extrabold text-sm sm:text-base leading-snug ${
+                        className={`font-extrabold text-[13px] sm:text-base leading-snug ${
                           isLightMode ? 'text-slate-900' : 'text-white'
                         }`}
                       >
@@ -901,7 +900,7 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
                     )}
                     {st.example && (
                       <div
-                        className={`mt-1.5 px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-semibold leading-relaxed ${
+                        className={`mt-1 px-2.5 py-1 rounded-lg border text-xs sm:text-sm font-semibold leading-relaxed ${
                           isLightMode
                             ? 'bg-white border-slate-200 text-slate-800'
                             : 'bg-[#08122b] border-slate-700 text-slate-100'
@@ -950,7 +949,7 @@ const QuickCheckBlock = ({ block, isLightMode = true }) => {
 
   return (
     <div
-      className={`rounded-xl border p-3.5 sm:p-4 flex flex-col gap-3 ${
+      className={`rounded-xl border p-3 sm:p-4 flex flex-col gap-2 sm:gap-2.5 ${
         isLightMode
           ? 'bg-indigo-50/60 border-indigo-200 text-slate-800'
           : 'bg-indigo-950/35 border-indigo-500/40 text-slate-100'
@@ -958,11 +957,11 @@ const QuickCheckBlock = ({ block, isLightMode = true }) => {
     >
       <div className="flex items-center justify-between gap-2">
         <span
-          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wider ${
+          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider ${
             isLightMode ? 'bg-indigo-600 text-white' : 'bg-indigo-500 text-white'
           }`}
         >
-          <HelpCircle size={13} />
+          <HelpCircle size={12} />
           <span>{block.title || 'CHỌN NHANH'}</span>
         </span>
         {hasAnswered && (
@@ -975,7 +974,7 @@ const QuickCheckBlock = ({ block, isLightMode = true }) => {
                 : 'bg-slate-900 border-slate-700 text-slate-300'
             }`}
           >
-            <RotateCcw size={12} />
+            <RotateCcw size={11} />
             <span>Thử lại</span>
           </button>
         )}
@@ -983,7 +982,7 @@ const QuickCheckBlock = ({ block, isLightMode = true }) => {
 
       {block.prompt && (
         <div
-          className={`text-sm sm:text-base font-semibold leading-relaxed ${
+          className={`text-[13px] sm:text-[15px] font-semibold leading-relaxed ${
             isLightMode ? 'text-slate-900' : 'text-white'
           }`}
         >
@@ -995,7 +994,7 @@ const QuickCheckBlock = ({ block, isLightMode = true }) => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2">
         {options.map((opt) => {
           const optId = String(opt.id).trim().toUpperCase();
           const isPicked = selectedId === optId;
@@ -1026,13 +1025,13 @@ const QuickCheckBlock = ({ block, isLightMode = true }) => {
               key={opt.id}
               type="button"
               onClick={() => !hasAnswered && setSelectedId(optId)}
-              className={`px-3 py-2.5 rounded-xl border text-left text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 transition-all ${
+              className={`px-2.5 py-2 rounded-xl border text-left text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 transition-all ${
                 hasAnswered ? 'cursor-default' : 'cursor-pointer'
               } ${btnCls}`}
             >
               <span className="flex items-center gap-2 min-w-0">
                 <span
-                  className={`w-6 h-6 rounded-md text-xs font-extrabold flex items-center justify-center shrink-0 ${
+                  className={`w-5 h-5 sm:w-6 sm:h-6 rounded-md text-[11px] font-extrabold flex items-center justify-center shrink-0 ${
                     hasAnswered && isRightOpt
                       ? 'bg-emerald-600 text-white'
                       : hasAnswered && isPicked && !isRightOpt
@@ -1048,8 +1047,8 @@ const QuickCheckBlock = ({ block, isLightMode = true }) => {
                   <InlineFormattedText content={opt.text} isLightMode={isLightMode} />
                 </span>
               </span>
-              {hasAnswered && isRightOpt && <CheckCircle2 size={16} className="text-emerald-500 shrink-0" />}
-              {hasAnswered && isPicked && !isRightOpt && <XCircle size={16} className="text-rose-500 shrink-0" />}
+              {hasAnswered && isRightOpt && <CheckCircle2 size={15} className="text-emerald-500 shrink-0" />}
+              {hasAnswered && isPicked && !isRightOpt && <XCircle size={15} className="text-rose-500 shrink-0" />}
             </button>
           );
         })}
@@ -1057,7 +1056,7 @@ const QuickCheckBlock = ({ block, isLightMode = true }) => {
 
       {hasAnswered && (
         <div
-          className={`px-3 py-2.5 rounded-lg border text-xs sm:text-sm leading-relaxed ${
+          className={`px-2.5 py-2 rounded-lg border text-xs sm:text-sm leading-relaxed ${
             isCorrect
               ? isLightMode
                 ? 'bg-emerald-50 border-emerald-300 text-emerald-950'

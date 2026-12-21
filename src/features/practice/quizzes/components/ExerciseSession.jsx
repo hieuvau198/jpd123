@@ -136,17 +136,17 @@ const ExerciseSession = ({ data, initialMode = null, onHome }) => {
 
     return (
       <div
-        className={`w-full min-h-screen min-h-[100dvh] font-sans pb-12 pt-16 px-3.5 sm:px-6 transition-colors duration-300 ${
+        className={`w-full min-h-screen min-h-[100dvh] font-sans pb-8 pt-14 px-3 sm:px-6 transition-colors duration-300 ${
           isLightMode ? 'bg-slate-100 text-slate-800' : 'bg-[#030719] text-slate-100'
         }`}
       >
-        <div className="max-w-2xl mx-auto flex flex-col gap-4">
+        <div className="max-w-2xl mx-auto flex flex-col gap-3">
           {/* Compact Top Bar */}
           <div className="flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={onHome}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                 isLightMode
                   ? 'bg-white border-slate-200 text-slate-700 active:bg-slate-100'
                   : 'bg-slate-900 border-slate-700 text-slate-200 active:bg-slate-800'
@@ -160,21 +160,21 @@ const ExerciseSession = ({ data, initialMode = null, onHome }) => {
               type="button"
               onClick={toggleTheme}
               title={isLightMode ? 'Chuyển sang nền tối' : 'Chuyển sang nền sáng'}
-              className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-all cursor-pointer ${
+              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center transition-all cursor-pointer ${
                 isLightMode
                   ? 'bg-amber-50 border-amber-300 text-amber-700'
                   : 'bg-slate-900 border-cyan-500/40 text-yellow-300'
               }`}
             >
-              {isLightMode ? <Moon size={16} /> : <Sun size={16} />}
+              {isLightMode ? <Moon size={15} /> : <Sun size={15} />}
             </button>
           </div>
 
           {/* Compact Title Block */}
-          <div className="px-0.5 pt-1">
+          <div className="px-0.5">
             {data?.subject && (
               <span
-                className={`inline-block mb-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider ${
+                className={`inline-block mb-1 px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider ${
                   isLightMode
                     ? 'bg-indigo-100 text-indigo-700'
                     : 'bg-indigo-950/80 text-cyan-300'
@@ -184,7 +184,7 @@ const ExerciseSession = ({ data, initialMode = null, onHome }) => {
               </span>
             )}
             <h1
-              className={`text-xl sm:text-2xl font-extrabold m-0 leading-snug ${
+              className={`text-lg sm:text-2xl font-extrabold m-0 leading-snug ${
                 isLightMode ? 'text-slate-900' : 'text-white'
               }`}
             >
@@ -192,7 +192,7 @@ const ExerciseSession = ({ data, initialMode = null, onHome }) => {
             </h1>
             {data?.description && (
               <p
-                className={`text-xs sm:text-sm m-0 mt-1.5 leading-relaxed line-clamp-2 ${
+                className={`text-xs sm:text-sm m-0 mt-1 leading-relaxed line-clamp-2 ${
                   isLightMode ? 'text-slate-500' : 'text-slate-400'
                 }`}
               >
@@ -202,13 +202,13 @@ const ExerciseSession = ({ data, initialMode = null, onHome }) => {
           </div>
 
           {/* 2 Compact Full-Row Action Cards */}
-          <div className="flex flex-col gap-3 mt-1">
+          <div className="flex flex-col gap-2.5 mt-0.5">
             {/* Learn Mode */}
             <button
               type="button"
               disabled={!hasLearn}
               onClick={() => hasLearn && handleSelectMode('learn')}
-              className={`w-full p-4 sm:p-5 rounded-2xl border-2 text-left transition-all flex items-center gap-3.5 ${
+              className={`w-full p-3.5 sm:p-5 rounded-2xl border-2 text-left transition-all flex items-center gap-3 ${
                 hasLearn
                   ? isLightMode
                     ? 'bg-white border-indigo-200 hover:border-indigo-500 active:scale-[0.99] shadow-xs cursor-pointer'
@@ -219,7 +219,7 @@ const ExerciseSession = ({ data, initialMode = null, onHome }) => {
               }`}
             >
               <div
-                className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
+                className={`w-11 h-11 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center shrink-0 ${
                   hasLearn
                     ? 'bg-indigo-600 text-white shadow-xs'
                     : isLightMode
@@ -227,13 +227,13 @@ const ExerciseSession = ({ data, initialMode = null, onHome }) => {
                     : 'bg-slate-800 text-slate-500'
                 }`}
               >
-                <BookOpen size={22} />
+                <BookOpen size={20} />
               </div>
 
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                   <span
-                    className={`text-base sm:text-lg font-extrabold leading-tight ${
+                    className={`text-[15px] sm:text-lg font-extrabold leading-tight ${
                       isLightMode ? 'text-slate-900' : 'text-white'
                     }`}
                   >
@@ -257,7 +257,7 @@ const ExerciseSession = ({ data, initialMode = null, onHome }) => {
                   )}
                 </div>
                 <div
-                  className={`text-xs sm:text-sm mt-1 truncate ${
+                  className={`text-xs sm:text-sm mt-0.5 truncate ${
                     isLightMode ? 'text-slate-500' : 'text-slate-400'
                   }`}
                 >
@@ -269,7 +269,7 @@ const ExerciseSession = ({ data, initialMode = null, onHome }) => {
 
               {hasLearn && (
                 <ChevronRight
-                  size={20}
+                  size={18}
                   className={isLightMode ? 'text-indigo-500 shrink-0' : 'text-cyan-400 shrink-0'}
                 />
               )}
@@ -280,7 +280,7 @@ const ExerciseSession = ({ data, initialMode = null, onHome }) => {
               type="button"
               disabled={!hasPractice}
               onClick={() => hasPractice && handleSelectMode('practice')}
-              className={`w-full p-4 sm:p-5 rounded-2xl border-2 text-left transition-all flex items-center gap-3.5 ${
+              className={`w-full p-3.5 sm:p-5 rounded-2xl border-2 text-left transition-all flex items-center gap-3 ${
                 hasPractice
                   ? isLightMode
                     ? 'bg-white border-amber-200 hover:border-amber-500 active:scale-[0.99] shadow-xs cursor-pointer'
@@ -291,7 +291,7 @@ const ExerciseSession = ({ data, initialMode = null, onHome }) => {
               }`}
             >
               <div
-                className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
+                className={`w-11 h-11 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center shrink-0 ${
                   hasPractice
                     ? 'bg-amber-500 text-white shadow-xs'
                     : isLightMode
@@ -299,13 +299,13 @@ const ExerciseSession = ({ data, initialMode = null, onHome }) => {
                     : 'bg-slate-800 text-slate-500'
                 }`}
               >
-                <Dumbbell size={22} />
+                <Dumbbell size={20} />
               </div>
 
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                   <span
-                    className={`text-base sm:text-lg font-extrabold leading-tight ${
+                    className={`text-[15px] sm:text-lg font-extrabold leading-tight ${
                       isLightMode ? 'text-slate-900' : 'text-white'
                     }`}
                   >
@@ -329,19 +329,19 @@ const ExerciseSession = ({ data, initialMode = null, onHome }) => {
                   )}
                 </div>
                 <div
-                  className={`text-xs sm:text-sm mt-1 truncate ${
+                  className={`text-xs sm:text-sm mt-0.5 truncate ${
                     isLightMode ? 'text-slate-500' : 'text-slate-400'
                   }`}
                 >
                   {hasPractice && practiceCount > 0
-                    ? `${practiceCount} câu hỏi vận dụng · ôn lại câu sai`
+                    ? `${practiceCount} câu hỏi vận dụng · xem lại bài làm`
                     : 'Chưa có dữ liệu'}
                 </div>
               </div>
 
               {hasPractice && (
                 <ChevronRight
-                  size={20}
+                  size={18}
                   className={isLightMode ? 'text-amber-500 shrink-0' : 'text-amber-400 shrink-0'}
                 />
               )}
