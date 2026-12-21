@@ -75,7 +75,7 @@ const UserModal = ({ open, onCancel, onSubmit, user = null, groups = [], subject
           rules={
             !isEditing && (selectedRole || 'Student') === 'Student'
               ? []
-              : [{ required: true, message: 'Please enter username' }]
+              : [{ required: true, whitespace: true, message: 'Please enter username' }]
           }
         >
           <Input

@@ -235,6 +235,7 @@ const StudentQuickDetailPanel = ({
     if (!user?.id) return;
     quickInfoForm.setFieldsValue({
       name: user.name || '',
+      username: user.username || '',
       grade: user.grade || gradesData[0],
       status: user.status || 'active',
       phone: user.phone === 'Chưa rõ' ? '' : (user.phone || ''),
@@ -809,6 +810,7 @@ const StudentQuickDetailPanel = ({
       setSavingInfo(true);
       await updateUser(user.id, {
         name: values.name?.trim() || user.name,
+        ...(values.username?.trim() ? { username: values.username.trim() } : {}),
         grade: values.grade || user.grade || 'Khác',
         status: values.status || 'active',
         phone: values.phone?.trim() || 'Chưa rõ',
@@ -1931,6 +1933,19 @@ const StudentQuickDetailPanel = ({
                   </Form.Item>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-2.5">
+                  <Form.Item
+                    name="username"
+                    label="Tên đăng nhập"
+                    rules={[{ required: true, whitespace: true, message: 'Nhập tên đăng nhập' }]}
+                    style={{ marginBottom: 8 }}
+                  >
+                    <Input />
+                  </Form.Item>
+                  <Form.Item name="password" label="Mật khẩu" style={{ marginBottom: 8 }}>
+                    <Input placeholder="Để trống nếu không đổi" />
+                  </Form.Item>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-2.5">
                   <Form.Item name="status" label="Trạng thái" style={{ marginBottom: 8 }}>
                     <Select
                       options={[
@@ -1938,9 +1953,6 @@ const StudentQuickDetailPanel = ({
                         { value: 'inactive', label: 'Đã nghỉ' },
                       ]}
                     />
-                  </Form.Item>
-                  <Form.Item name="password" label="Mật khẩu" style={{ marginBottom: 8 }}>
-                    <Input placeholder="Để trống nếu không đổi" />
                   </Form.Item>
                 </div>
                 <div className="flex justify-end pt-1">

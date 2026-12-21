@@ -134,7 +134,7 @@ const ClassStudentsPanel = ({
       if (onRefresh) await onRefresh();
     } catch (error) {
       if (!error?.errorFields) {
-        message.error('Không thể cập nhật thông tin học sinh');
+        message.error(error?.message || 'Không thể cập nhật thông tin học sinh');
       }
     } finally {
       setActionLoading(false);
@@ -282,8 +282,12 @@ const ClassStudentsPanel = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
-            <Form.Item name="username" label="Tên đăng nhập">
-              <Input disabled />
+            <Form.Item
+              name="username"
+              label="Tên đăng nhập"
+              rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập tên đăng nhập' }]}
+            >
+              <Input />
             </Form.Item>
             <Form.Item
               name="password"

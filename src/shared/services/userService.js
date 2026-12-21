@@ -336,6 +336,7 @@ export const updateUser = async (id, userData) => {
       const lowerNew = trimmedUsername.toLowerCase();
       const duplicate = allUsersSnap.docs.find((d) => {
         if (d.id === id) return false;
+        if (d.id.toLowerCase() === lowerNew) return true;
         const uname = d.data()?.username;
         return uname && String(uname).trim().toLowerCase() === lowerNew;
       });

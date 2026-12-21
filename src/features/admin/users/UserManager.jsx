@@ -268,6 +268,24 @@ const UserManager = () => {
       let createdId = null;
       if (editingUser) {
         await updateUser(editingUser.id, values);
+        try {
+          const rawSession = localStorage.getItem('userSession');
+          if (rawSession) {
+            const parsedSession = JSON.parse(rawSession);
+            if (parsedSession?.id === editingUser.id && values.username !== undefined) {
+              const trimmedUsername = String(values.username).trim();
+              if (trimmedUsername) {
+                localStorage.setItem(
+                  'userSession',
+                  JSON.stringify({ ...parsedSession, username: trimmedUsername })
+                );
+                window.dispatchEvent(new Event('storage'));
+              }
+            }
+          }
+        } catch {
+          // Ignore storage sync error
+        }
         message.success('Đã cập nhật người dùng');
       } else {
         const res = await createUser(values);
