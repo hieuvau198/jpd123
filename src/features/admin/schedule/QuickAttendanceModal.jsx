@@ -60,6 +60,59 @@ const doesStudentMatchClassGrade = (studentGrade, classGrade) => {
   return Boolean(classNum && studentNum && classNum === studentNum);
 };
 
+const isClosedClass = (cls) =>
+  cls?.status === 'completed' || cls?.status === 'cancelled';
+
+const isClassActiveOnDate = (cls, dateStr) => {
+  if (!cls || !dateStr) return false;
+  if (cls.startDate && cls.endDate) {
+    return dateStr >= cls.startDate && dateStr <= cls.endDate;
+  }
+  const targetYm = dateStr.slice(0, 7);
+  if (cls.startDate && cls.startDate.slice(0, 7) === targetYm) return true;
+  if (cls.endDate && cls.endDate.slice(0, 7) === targetYm) return true;
+  return false;
+};
+
+const getStudentClassChoices = (allClasses = [], student, dateStr) => {
+  if (!student) return { enrolledClasses: [], matchingNewClasses: [] };
+
+  const enrolled = [];
+  const newMatching = [];
+
+  (allClasses || []).forEach((cls) => {
+    if (isClosedClass(cls)) return;
+
+    const isEnrolled = Array.isArray(cls.studentIds) && cls.studentIds.includes(student.id);
+    const isGradeMatch = doesStudentMatchClassGrade(student.grade, cls.grade);
+    const isDateMatch = isClassActiveOnDate(cls, dateStr);
+
+    if (isEnrolled) {
+      enrolled.push({ ...cls, isGradeMatch, isDateMatch });
+    } else if (isGradeMatch) {
+      newMatching.push({ ...cls, isDateMatch });
+    }
+  });
+
+  // Prioritize grade-matching, active ('teaching'), and date-matching classes first
+  enrolled.sort((a, b) => {
+    if (a.isGradeMatch !== b.isGradeMatch) return a.isGradeMatch ? -1 : 1;
+    if (a.status === 'teaching' && b.status !== 'teaching') return -1;
+    if (b.status === 'teaching' && a.status !== 'teaching') return 1;
+    if (a.isDateMatch !== b.isDateMatch) return a.isDateMatch ? -1 : 1;
+    return (a.name || '').localeCompare(b.name || '', 'vi', { numeric: true, sensitivity: 'base' });
+  });
+
+  newMatching.sort((a, b) => {
+    if (a.status === 'teaching' && b.status !== 'teaching') return -1;
+    if (b.status === 'teaching' && a.status !== 'teaching') return 1;
+    if (a.isDateMatch !== b.isDateMatch) return a.isDateMatch ? -1 : 1;
+    return (a.name || '').localeCompare(b.name || '', 'vi', { numeric: true, sensitivity: 'base' });
+  });
+
+  return { enrolledClasses: enrolled, matchingNewClasses: newMatching };
+};
+
 const QuickAttendanceModal = ({
   open,
   slotContext,
@@ -109,33 +162,10 @@ const QuickAttendanceModal = ({
     return attendees.filter((a) => a.studentId === selectedStudentId);
   }, [attendees, selectedStudentId]);
 
-  const { enrolledClasses, matchingNewClasses } = useMemo(() => {
-    if (!selectedStudent) return { enrolledClasses: [], matchingNewClasses: [] };
-
-    const enrolled = [];
-    const newMatching = [];
-
-    (classes || []).forEach((cls) => {
-      const isEnrolled = Array.isArray(cls.studentIds) && cls.studentIds.includes(selectedStudent.id);
-      const isGradeMatch = doesStudentMatchClassGrade(selectedStudent.grade, cls.grade);
-
-      if (isEnrolled) {
-        enrolled.push({ ...cls, isGradeMatch });
-      } else if (cls.status !== 'cancelled' && isGradeMatch) {
-        newMatching.push(cls);
-      }
-    });
-
-    // Prioritize grade-matching & active classes first in enrolledClasses
-    enrolled.sort((a, b) => {
-      if (a.isGradeMatch !== b.isGradeMatch) return a.isGradeMatch ? -1 : 1;
-      if (a.status === 'teaching' && b.status !== 'teaching') return -1;
-      if (b.status === 'teaching' && a.status !== 'teaching') return 1;
-      return (a.name || '').localeCompare(b.name || '', 'vi', { numeric: true, sensitivity: 'base' });
-    });
-
-    return { enrolledClasses: enrolled, matchingNewClasses: newMatching };
-  }, [classes, selectedStudent]);
+  const { enrolledClasses, matchingNewClasses } = useMemo(
+    () => getStudentClassChoices(classes, selectedStudent, slotContext?.dateStr),
+    [classes, selectedStudent, slotContext?.dateStr]
+  );
 
   // Reset modal state whenever opened/closed or slot changes
   useEffect(() => {
@@ -188,26 +218,14 @@ const QuickAttendanceModal = ({
 
       setAttendanceStatus('present');
 
-      // Auto-select grade-matching enrolled class if the student already belongs to one
+      // Auto-select best open enrolled class (excluding completed/cancelled classes)
       if (stu) {
-        const stuEnrolled = (classes || []).filter(
-          (c) => Array.isArray(c.studentIds) && c.studentIds.includes(stu.id)
-        );
-        const gradeMatched = stuEnrolled.find((c) =>
-          doesStudentMatchClassGrade(stu.grade, c.grade)
-        );
-        if (gradeMatched) {
-          setSelectedClassId(gradeMatched.id);
-        } else if (stuEnrolled.length > 0) {
+        const { enrolledClasses: stuEnrolled, matchingNewClasses: stuNewMatching } =
+          getStudentClassChoices(classes, stu, slotContext?.dateStr);
+        if (stuEnrolled.length > 0) {
           setSelectedClassId(stuEnrolled[0].id);
         } else {
-          const hasMatchingNew = (classes || []).some(
-            (c) =>
-              !(Array.isArray(c.studentIds) && c.studentIds.includes(stu.id)) &&
-              c.status !== 'cancelled' &&
-              doesStudentMatchClassGrade(stu.grade, c.grade)
-          );
-          setSelectedClassId(hasMatchingNew ? undefined : '');
+          setSelectedClassId(stuNewMatching.length > 0 ? undefined : '');
         }
       }
     }
@@ -285,6 +303,10 @@ const QuickAttendanceModal = ({
     if (!selectedStudent || !slotContext) return;
     if (selectedClassId === undefined) {
       message.warning('Vui lòng chọn lớp học cho buổi này (hoặc chọn Không gắn lớp)');
+      return;
+    }
+    if (selectedClassObj && isClosedClass(selectedClassObj)) {
+      message.warning('Lớp học này đã đóng, không thể chọn để điểm danh');
       return;
     }
 
