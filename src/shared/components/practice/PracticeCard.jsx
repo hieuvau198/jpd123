@@ -1,6 +1,6 @@
 // src/components/PracticeCard.jsx
 import React from 'react';
-import { Tag as TagIcon, CheckCircle2, GraduationCap, ChevronRight } from 'lucide-react';
+import { Tag as TagIcon, CheckCircle2, GraduationCap, ChevronRight, BookOpen } from 'lucide-react';
 import { normalizeText } from '@/shared/utils/textUtils';
 
 const resolveTagName = (tagValue, tagLabelMap) => {
@@ -21,16 +21,21 @@ const PracticeCard = ({
   tagLabelMap,
   variant = 'card', // 'card' | 'row'
   metaText = null,
+  showSubject = false,
 }) => {
   const isCompleted = userProgress !== undefined && userProgress !== null;
   const score = isCompleted ? (userProgress.completion ?? 0) : null;
   const displayTitle = practice.shortTitle || practice.title;
+  const displaySubject = showSubject && practice.subject ? practice.subject : '';
 
   if (variant === 'row') {
     const resolvedTags = (practice.tags || [])
       .slice(0, 2)
       .map((tagId) => resolveTagName(tagId, tagLabelMap))
       .filter(Boolean);
+    const hasMetaLine = Boolean(
+      practice.grade || displaySubject || resolvedTags.length > 0 || metaText
+    );
 
     return (
       <div
@@ -50,15 +55,26 @@ const PracticeCard = ({
             {displayTitle}
           </div>
 
-          {(practice.grade || resolvedTags.length > 0 || metaText) && (
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 font-medium">
+          {hasMetaLine && (
+            <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-slate-500 font-medium">
               {practice.grade && (
                 <span className="text-indigo-600 font-semibold">{practice.grade}</span>
               )}
-              {metaText && <span>{practice.grade ? `· ${metaText}` : metaText}</span>}
+              {displaySubject && (
+                <span className="text-sky-600 font-semibold">
+                  {practice.grade ? '· ' : ''}
+                  {displaySubject}
+                </span>
+              )}
+              {metaText && (
+                <span>
+                  {practice.grade || displaySubject ? '· ' : ''}
+                  {metaText}
+                </span>
+              )}
               {!metaText && resolvedTags.length > 0 && (
                 <span className="truncate">
-                  {practice.grade ? '· ' : ''}
+                  {practice.grade || displaySubject ? '· ' : ''}
                   {resolvedTags.join(' · ')}
                 </span>
               )}
@@ -111,12 +127,18 @@ const PracticeCard = ({
 
       <div className="flex justify-between items-end mt-auto">
         <div className="flex flex-col gap-3 w-full">
-          {(practice.grade || (practice.tags && practice.tags.length > 0)) && (
+          {(practice.grade || displaySubject || (practice.tags && practice.tags.length > 0)) && (
             <div className="flex flex-wrap gap-1.5 border-t border-gray-100 pt-3 w-full">
               {practice.grade && (
                 <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-semibold border border-blue-200">
                   <GraduationCap size={10} />
                   {practice.grade}
+                </span>
+              )}
+              {displaySubject && (
+                <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 text-[10px] font-semibold border border-sky-200">
+                  <BookOpen size={10} />
+                  {displaySubject}
                 </span>
               )}
               {practice.tags &&

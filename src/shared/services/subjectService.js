@@ -20,9 +20,57 @@ import {
   removePersistentCache,
   writePersistentCache,
 } from '@/shared/utils/cacheManager';
+import { normalizeText } from '@/shared/utils/textUtils';
 
 const SUBJECTS_COLLECTION = 'subjects';
 const IDB_KEY = 'col:subjects:all';
+
+const SUBJECT_ALIASES = {
+  hoa: 'Hóa',
+  'hoa hoc': 'Hóa',
+  chemistry: 'Hóa',
+  su: 'Sử',
+  'lich su': 'Sử',
+  history: 'Sử',
+  ly: 'Lý',
+  'vat ly': 'Lý',
+  'vat li': 'Lý',
+  physics: 'Lý',
+  van: 'Văn',
+  'ngu van': 'Văn',
+  literature: 'Văn',
+  toan: 'Toán',
+  'toan hoc': 'Toán',
+  math: 'Toán',
+  mathematics: 'Toán',
+  'tieng anh': 'Tiếng Anh',
+  english: 'Tiếng Anh',
+  anh: 'Tiếng Anh',
+  'tieng viet': 'Tiếng Việt',
+  'cong nghe': 'Công nghệ',
+};
+
+export const normalizeSubjectName = (rawSubject = '', fallbackSource = '') => {
+  const trimmed = String(rawSubject || '').trim();
+  if (!trimmed) {
+    if (fallbackSource === 'chem_quiz' || fallbackSource === 'chemistry') {
+      return 'Hóa';
+    }
+    return '';
+  }
+  const key = normalizeText(trimmed);
+  return SUBJECT_ALIASES[key] || trimmed;
+};
+
+export const itemMatchesSubject = (item, selectedSubject) => {
+  if (!selectedSubject || selectedSubject === 'all') return true;
+  const itemSubj = normalizeSubjectName(
+    item?.subject,
+    item?._source || item?.type || ''
+  );
+  if (!itemSubj) return false;
+  return normalizeText(itemSubj) === normalizeText(normalizeSubjectName(selectedSubject));
+};
 
 let subjectsCache = null;
 let subjectsCacheAt = 0;

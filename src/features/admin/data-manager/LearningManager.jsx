@@ -439,7 +439,13 @@ const LearningManager = ({
               Chưa gán khối
             </AntTag>
           )}
-          {record.subject && <AntTag color={color}>{record.subject}</AntTag>}
+          {record.subject ? (
+            <AntTag color={color}>{record.subject}</AntTag>
+          ) : (
+            <AntTag color="warning" style={{ borderStyle: 'dashed' }}>
+              Chưa gắn môn
+            </AntTag>
+          )}
           {record.author && <AntTag color="purple">GV: {record.author}</AntTag>}
           {record.tags?.map((tag, i) => (
             <AntTag key={i}>{tagLabelMap[normalizeText(tag)] || tag}</AntTag>

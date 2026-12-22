@@ -4,11 +4,30 @@ import { GraduationCap, Tag as TagIcon, FileJson, BookOpen, UserPen, FolderKanba
 import gradesData from '@/shared/data/grades.json';
 import fallbackSubjectsData from '@/shared/data/subjects.json';
 import { getTagsByType } from '@/shared/services/tagService';
-import { getAllSubjects } from '@/shared/services/subjectService';
+import { getAllSubjects, normalizeSubjectName } from '@/shared/services/subjectService';
 import { getAllTeachers } from '@/shared/services/userService';
 
 const { Text } = Typography;
 const EMPTY_ARRAY = [];
+
+const readJsonSubject = (file) =>
+  new Promise((resolve) => {
+    if (!file || typeof FileReader === 'undefined') {
+      resolve('');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const parsed = JSON.parse(e.target.result);
+        resolve(normalizeSubjectName(parsed?.subject || ''));
+      } catch {
+        resolve('');
+      }
+    };
+    reader.onerror = () => resolve('');
+    reader.readAsText(file);
+  });
 
 const ImportGradeTagModal = ({
   open,
@@ -21,6 +40,7 @@ const ImportGradeTagModal = ({
   onConfirm,
   onCancel,
 }) => {
+  const requireSubject = dataType === 'quiz';
   const [grade, setGrade] = useState(defaultGrade || undefined);
   const [subject, setSubject] = useState(undefined);
   const [authorId, setAuthorId] = useState(undefined);
@@ -48,18 +68,22 @@ const ImportGradeTagModal = ({
     const loadMetadata = async () => {
       setLoadingMeta(true);
       try {
-        const [tagList, subjectList, teacherList] = await Promise.all([
+        const [tagList, subjectList, teacherList, detectedSubject] = await Promise.all([
           dataType ? getTagsByType(dataType) : Promise.resolve([]),
           getAllSubjects(),
           getAllTeachers(),
+          files?.[0] ? readJsonSubject(files[0]) : Promise.resolve(''),
         ]);
         if (!active) return;
         setAvailableTags(tagList || []);
-        setSubjects(
+        const resolvedSubjects =
           Array.isArray(subjectList) && subjectList.length > 0
             ? subjectList
-            : fallbackSubjectsData
-        );
+            : fallbackSubjectsData;
+        setSubjects(resolvedSubjects);
+        if (detectedSubject) {
+          setSubject(detectedSubject);
+        }
         setTeachers(teacherList || []);
       } finally {
         if (active) setLoadingMeta(false);
@@ -85,6 +109,7 @@ const ImportGradeTagModal = ({
 
   const handleOk = () => {
     if (!grade) return;
+    if (requireSubject && !subject) return;
     onConfirm?.({
       files,
       grade,
@@ -110,7 +135,9 @@ const ImportGradeTagModal = ({
       onCancel={onCancel}
       okText={`Import ${files.length} file`}
       cancelText="Hủy"
-      okButtonProps={{ disabled: !grade || files.length === 0 }}
+      okButtonProps={{
+        disabled: !grade || (requireSubject && !subject) || files.length === 0,
+      }}
       confirmLoading={confirmLoading}
       width={600}
       destroyOnHidden
@@ -169,10 +196,10 @@ const ImportGradeTagModal = ({
           <Col xs={24} sm={12}>
             <Text strong style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
               <BookOpen size={15} color="#722ed1" />
-              Môn học
+              Môn học {requireSubject && <Text type="danger">*</Text>}
             </Text>
             <Select
-              allowClear
+              allowClear={!requireSubject}
               showSearch
               optionFilterProp="label"
               loading={loadingMeta}

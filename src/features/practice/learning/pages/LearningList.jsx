@@ -14,6 +14,10 @@ import {
   itemMatchesDynamicTag,
   itemMatchesGrade,
 } from '@/shared/services/tagService';
+import {
+  itemMatchesSubject,
+  normalizeSubjectName,
+} from '@/shared/services/subjectService';
 import { normalizeText, sortItemsByTitle } from '@/shared/utils/textUtils';
 import PracticeCard from '@/shared/components/practice/PracticeCard';
 import gradesData from '@/shared/data/grades.json';
@@ -26,20 +30,28 @@ const mergeLearningCatalogs = (learningItems = [], chemItems = []) => {
   (learningItems || []).forEach((item) => {
     if (!item?.id || seen.has(item.id)) return;
     seen.add(item.id);
-    merged.push({ ...item, _source: 'quizzes' });
+    merged.push({
+      ...item,
+      subject: normalizeSubjectName(item.subject, 'quizzes'),
+      _source: 'quizzes',
+    });
   });
 
   (chemItems || []).forEach((item) => {
     if (!item?.id || seen.has(item.id)) return;
     seen.add(item.id);
-    merged.push({ ...item, _source: 'chem_quiz' });
+    merged.push({
+      ...item,
+      subject: normalizeSubjectName(item.subject, 'chem_quiz'),
+      _source: 'chem_quiz',
+    });
   });
 
-  return merged;
+  return sortItemsByTitle(merged);
 };
 
 const LearningList = () => {
-  const [data, setData] = useState([]);
+  const [allItems, setAllItems] = useState([]);
   const [dynamicTags, setDynamicTags] = useState([]);
   const [userHistory, setUserHistory] = useState({});
   const [loading, setLoading] = useState(true);
@@ -58,31 +70,44 @@ const LearningList = () => {
       return 'all';
     }
   }, []);
-  const selectedGrade = searchParams.get('grade') || defaultGrade;
+
   const selectedTag = searchParams.get('tag') || '';
+  const selectedSubject = searchParams.get('subject') || 'all';
+  const gradeParam = searchParams.get('grade');
+  // When filtering by topic (Chủ đề), ignore grade filter by default and take all grades.
+  const selectedGrade = selectedTag ? 'all' : gradeParam || defaultGrade;
   const navigate = useNavigate();
 
   useEffect(() => {
-    const fetchInitial = async () => {
+    let cancelled = false;
+
+    const fetchAll = async () => {
+      setLoading(true);
       try {
         const storedUser = JSON.parse(safeLocalStorageGet('userSession', '{}') || '{}');
-        const [historyMap, tags] = await Promise.all([
+        const [historyMap, tags, learningItems, chemItems] = await Promise.all([
           storedUser?.id ? getUserHistory(storedUser.id) : Promise.resolve({}),
           getTagsByType('quiz'),
+          getLearningCatalog(),
+          getChemistryCatalog(),
         ]);
+        if (cancelled) return;
         setUserHistory(historyMap || {});
         setDynamicTags(tags || []);
+        setAllItems(mergeLearningCatalogs(learningItems, chemItems));
       } catch (err) {
-        console.error('Failed to load initial LearningList metadata:', err);
+        console.error('Failed to load LearningList data:', err);
+        if (!cancelled) setAllItems([]);
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     };
-    fetchInitial();
-  }, []);
 
-  const visibleTags = useMemo(() => {
-    if (!selectedGrade || selectedGrade === 'all') return dynamicTags;
-    return dynamicTags.filter((t) => !t.grade || t.grade === selectedGrade);
-  }, [dynamicTags, selectedGrade]);
+    fetchAll();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const tagLabelMap = useMemo(() => {
     const map = {};
@@ -93,60 +118,89 @@ const LearningList = () => {
     return map;
   }, [dynamicTags]);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    const fetchLearnings = async () => {
-      setLoading(true);
-      try {
-        const [learningItems, chemItems] = await Promise.all([
-          getLearningCatalog(),
-          getChemistryCatalog(),
-        ]);
-        if (cancelled) return;
-
-        let filtered = mergeLearningCatalogs(learningItems, chemItems);
-        if (selectedGrade && selectedGrade !== 'all') {
-          filtered = filtered.filter((item) => itemMatchesGrade(item, selectedGrade));
-        }
-        if (selectedTag && selectedTag !== 'all') {
-          const tagObj =
-            dynamicTags.find((t) => t.id === selectedTag || t.tagKey === selectedTag) ||
-            selectedTag;
-          filtered = filtered.filter((item) => itemMatchesDynamicTag(item, tagObj));
-        }
-
-        setData(sortItemsByTitle(filtered));
-      } catch (error) {
-        console.error('Error fetching learnings:', error);
-        if (!cancelled) setData([]);
-      } finally {
-        if (!cancelled) setLoading(false);
+  const availableSubjects = useMemo(() => {
+    const map = new Map();
+    allItems.forEach((item) => {
+      const subj = normalizeSubjectName(item.subject, item._source || item.type || '');
+      if (!subj) return;
+      const key = normalizeText(subj);
+      if (!map.has(key)) {
+        map.set(key, subj);
       }
-    };
+    });
+    return Array.from(map.values()).sort((a, b) =>
+      a.localeCompare(b, 'vi', { sensitivity: 'base' })
+    );
+  }, [allItems]);
 
-    fetchLearnings();
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedGrade, selectedTag, dynamicTags]);
+  const filteredData = useMemo(() => {
+    let list = allItems;
+
+    // Topic (Chủ đề) does not filter by grade; Grade only filters when no topic is selected.
+    if (selectedTag && selectedTag !== 'all') {
+      const tagObj =
+        dynamicTags.find((t) => t.id === selectedTag || t.tagKey === selectedTag) || selectedTag;
+      list = list.filter((item) => itemMatchesDynamicTag(item, tagObj));
+    } else if (selectedGrade && selectedGrade !== 'all') {
+      list = list.filter((item) => itemMatchesGrade(item, selectedGrade));
+    }
+
+    // Subject (Môn học) can be combined with either Grade or Topic.
+    if (selectedSubject && selectedSubject !== 'all') {
+      list = list.filter((item) => itemMatchesSubject(item, selectedSubject));
+    }
+
+    return list;
+  }, [allItems, selectedGrade, selectedSubject, selectedTag, dynamicTags]);
 
   const displayedData = useMemo(() => {
     const q = normalizeText(searchText);
-    if (!q) return data;
-    return data.filter((item) =>
-      normalizeText(`${item.title || ''} ${item.shortTitle || ''}`).includes(q)
+    if (!q) return filteredData;
+    return filteredData.filter((item) =>
+      normalizeText(`${item.title || ''} ${item.shortTitle || ''} ${item.subject || ''}`).includes(q)
     );
-  }, [data, searchText]);
+  }, [filteredData, searchText]);
+
+  const hasSubjectItemsInOtherGrades = useMemo(() => {
+    if (displayedData.length > 0 || selectedTag || selectedGrade === 'all' || selectedSubject === 'all') {
+      return false;
+    }
+    return allItems.some((item) => itemMatchesSubject(item, selectedSubject));
+  }, [allItems, displayedData.length, selectedTag, selectedGrade, selectedSubject]);
+
+  const updateFilters = ({ grade, subject, tag }) => {
+    const nextParams = {};
+    if (grade) nextParams.grade = grade;
+    if (subject && subject !== 'all') nextParams.subject = subject;
+    if (tag) nextParams.tag = tag;
+    setSearchParams(nextParams, { replace: true });
+  };
 
   const handleSelectGrade = (grade) => {
-    setSearchParams({ grade }, { replace: true });
+    // Selecting a grade clears topic, preserves selected subject.
+    updateFilters({
+      grade,
+      subject: selectedSubject,
+      tag: '',
+    });
+  };
+
+  const handleSelectSubject = (subject) => {
+    // Subject combines with either active topic or active grade.
+    updateFilters({
+      grade: selectedTag ? 'all' : selectedGrade,
+      subject,
+      tag: selectedTag,
+    });
   };
 
   const handleSelectTag = (tagId) => {
-    const nextParams = { grade: selectedGrade };
-    if (tagId) nextParams.tag = tagId;
-    setSearchParams(nextParams, { replace: true });
+    // Selecting a topic ignores grade (defaults to 'all'), preserves selected subject.
+    updateFilters({
+      grade: 'all',
+      subject: selectedSubject,
+      tag: tagId || '',
+    });
   };
 
   const handleRefresh = async () => {
@@ -159,19 +213,8 @@ const LearningList = () => {
         getLearningCatalog(true),
         getChemistryCatalog(true),
       ]);
-      const nextTags = freshTags || [];
-      setDynamicTags(nextTags);
-
-      let filtered = mergeLearningCatalogs(freshLearnings, freshChem);
-      if (selectedGrade && selectedGrade !== 'all') {
-        filtered = filtered.filter((item) => itemMatchesGrade(item, selectedGrade));
-      }
-      if (selectedTag && selectedTag !== 'all') {
-        const tagObj =
-          nextTags.find((t) => t.id === selectedTag || t.tagKey === selectedTag) || selectedTag;
-        filtered = filtered.filter((item) => itemMatchesDynamicTag(item, tagObj));
-      }
-      setData(sortItemsByTitle(filtered));
+      setDynamicTags(freshTags || []);
+      setAllItems(mergeLearningCatalogs(freshLearnings, freshChem));
     } catch (error) {
       console.error('Error refreshing learnings:', error);
     } finally {
@@ -182,6 +225,7 @@ const LearningList = () => {
   const buildDetailQuery = (item) => {
     const qs = new URLSearchParams();
     if (selectedGrade) qs.set('grade', selectedGrade);
+    if (selectedSubject && selectedSubject !== 'all') qs.set('subject', selectedSubject);
     if (selectedTag) qs.set('tag', selectedTag);
     if (item?._source === 'chem_quiz' || item?.type === 'chemistry') {
       qs.set('source', 'chem_quiz');
@@ -250,12 +294,12 @@ const LearningList = () => {
           type="button"
           onClick={() => handleSelectGrade('all')}
           className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer transition-all ${
-            selectedGrade === 'all'
+            !selectedTag && selectedGrade === 'all'
               ? 'bg-yellow-400 border-yellow-300 text-slate-950 shadow-xs'
               : 'bg-white/15 border-white/25 text-white'
           }`}
         >
-          Tất cả
+          Tất cả khối
         </button>
         {gradesData.map((grade) => (
           <button
@@ -263,7 +307,7 @@ const LearningList = () => {
             type="button"
             onClick={() => handleSelectGrade(grade)}
             className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer transition-all ${
-              selectedGrade === grade
+              !selectedTag && selectedGrade === grade
                 ? 'bg-yellow-400 border-yellow-300 text-slate-950 shadow-xs'
                 : 'bg-white/15 border-white/25 text-white'
             }`}
@@ -273,8 +317,42 @@ const LearningList = () => {
         ))}
       </div>
 
-      {/* Horizontal Tag Chips */}
-      {visibleTags.length > 0 && (
+      {/* Horizontal Subject Chips (combinable with Grade or Topic) */}
+      {availableSubjects.length > 0 && (
+        <div
+          className="flex items-center gap-1.5 overflow-x-auto pb-2"
+          style={{ scrollbarWidth: 'none' }}
+        >
+          <button
+            type="button"
+            onClick={() => handleSelectSubject('all')}
+            className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold border cursor-pointer transition-all ${
+              selectedSubject === 'all'
+                ? 'bg-sky-400 border-sky-300 text-slate-950 shadow-xs'
+                : 'bg-white/12 border-white/20 text-white/90'
+            }`}
+          >
+            Tất cả môn
+          </button>
+          {availableSubjects.map((subjectName) => (
+            <button
+              key={subjectName}
+              type="button"
+              onClick={() => handleSelectSubject(subjectName)}
+              className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold border cursor-pointer transition-all ${
+                normalizeText(selectedSubject) === normalizeText(subjectName)
+                  ? 'bg-sky-400 border-sky-300 text-slate-950 shadow-xs'
+                  : 'bg-white/12 border-white/20 text-white/90'
+              }`}
+            >
+              {subjectName}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Horizontal Topic Chips (independent of Grade — selecting a topic fetches all grades) */}
+      {dynamicTags.length > 0 && (
         <div
           className="flex items-center gap-1.5 overflow-x-auto pb-3"
           style={{ scrollbarWidth: 'none' }}
@@ -290,7 +368,7 @@ const LearningList = () => {
           >
             Tất cả chủ đề
           </button>
-          {visibleTags.map((tag) => (
+          {dynamicTags.map((tag) => (
             <button
               key={tag.id}
               type="button"
@@ -313,8 +391,17 @@ const LearningList = () => {
           <Loader2 className="w-9 h-9 text-white animate-spin opacity-80" />
         </div>
       ) : displayedData.length === 0 ? (
-        <div className="rounded-2xl bg-white/95 p-8 text-center text-slate-500 text-sm shadow-sm mt-1">
-          Chưa có bài học nào cho mục này.
+        <div className="rounded-2xl bg-white/95 p-8 text-center text-slate-500 text-sm shadow-sm mt-1 flex flex-col items-center gap-3">
+          <span>Chưa có bài học nào cho mục này.</span>
+          {hasSubjectItemsInOtherGrades && (
+            <button
+              type="button"
+              onClick={() => handleSelectGrade('all')}
+              className="px-4 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold border-none cursor-pointer"
+            >
+              Xem môn {selectedSubject} ở tất cả khối
+            </button>
+          )}
         </div>
       ) : (
         <>
@@ -325,6 +412,7 @@ const LearningList = () => {
                 key={item.id}
                 variant="row"
                 practice={item}
+                showSubject={true}
                 tagLabelMap={tagLabelMap}
                 userProgress={userHistory[item.id]}
                 onClick={() => navigate(`/learning/${item.id}${buildDetailQuery(item)}`)}
@@ -338,6 +426,7 @@ const LearningList = () => {
               <PracticeCard
                 key={item.id}
                 practice={item}
+                showSubject={true}
                 tagLabelMap={tagLabelMap}
                 userProgress={userHistory[item.id]}
                 onClick={() => navigate(`/learning/${item.id}${buildDetailQuery(item)}`)}

@@ -15,6 +15,7 @@ const LearningDetail = () => {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
   const backGrade = searchParams.get('grade');
+  const backSubject = searchParams.get('subject');
   const backTag = searchParams.get('tag');
   const initialMode = searchParams.get('mode');
   const requestedSource = searchParams.get('source');
@@ -28,10 +29,11 @@ const LearningDetail = () => {
   const fallbackPath = useMemo(() => {
     const qs = new URLSearchParams();
     if (backGrade) qs.set('grade', backGrade);
+    if (backSubject) qs.set('subject', backSubject);
     if (backTag) qs.set('tag', backTag);
     const queryStr = qs.toString();
     return queryStr ? `/learning?${queryStr}` : '/learning';
-  }, [backGrade, backTag]);
+  }, [backGrade, backSubject, backTag]);
 
   const handleBackToList = useSmartBack(fallbackPath);
 
