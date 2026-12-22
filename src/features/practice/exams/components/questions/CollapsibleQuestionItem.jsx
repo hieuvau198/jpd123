@@ -16,6 +16,7 @@ const getPlainPreview = (question, qNumber, fallbackLabel) => {
     .replace(/\\n|\n/g, ' ')
     .replace(/<[^>]*>/g, '')
     .replace(/\*\*/g, '')
+    .replace(/\[\[(.*?)\]\]/g, '$1')
     .replace(/\[([A-D]):([^\]]+)\]/g, '$2')
     .replace(/\s+/g, ' ')
     .trim();

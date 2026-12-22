@@ -12,19 +12,16 @@ import {
   ArrowUp,
   ArrowDown,
   X,
-  BookOpen,
-  HelpCircle,
   ListOrdered,
-  BookMarked,
 } from 'lucide-react';
 import {
   getQuestionBlanks,
   getSentenceOrderItems,
-  getReadingSubQuestions,
   joinWordTokens,
   shuffleDistinct,
 } from '@/features/practice/learning/utils/learnUtils';
 import { InlineFormattedText } from './TheoryBlockRenderer';
+import LearnReadingView from './LearnReadingView';
 
 const QUESTION_TYPE_LABELS = {
   multiple_choice: 'Trắc nghiệm',
@@ -34,6 +31,7 @@ const QUESTION_TYPE_LABELS = {
   word_order: 'Sắp xếp từ',
   sentence_order: 'Sắp xếp câu',
   reading_comprehension: 'Đọc hiểu',
+  reading_cloze: 'Đọc điền từ',
 };
 
 const LearnQuestionCard = ({
@@ -48,15 +46,12 @@ const LearnQuestionCard = ({
   isLightMode = true,
   hideQuestionNumber = false,
   isUnanswered = false,
+  mobileStickyTopClass = 'top-[86px]',
 }) => {
   const [showHint, setShowHint] = useState(false);
-  const [readingMobileTab, setReadingMobileTab] = useState(checked ? 'questions' : 'passage');
-  const [showGlossary, setShowGlossary] = useState(false);
 
   useEffect(() => {
     setShowHint(false);
-    setReadingMobileTab(checked ? 'questions' : 'passage');
-    setShowGlossary(false);
   }, [question?.id, questionIndex]);
 
   // Shuffled tokens for word_order
@@ -1084,327 +1079,17 @@ const LearnQuestionCard = ({
     );
   };
 
-  const renderReadingComprehension = () => {
-    const subQuestions = getReadingSubQuestions(question);
-    const ansMap = answer && typeof answer === 'object' ? answer : {};
-    const answeredCount = subQuestions.filter(
-      (sq) => ansMap[sq.id] && String(ansMap[sq.id]).trim() !== ''
-    ).length;
-    const paragraphs = String(question.passage || '')
-      .replace(/\\n/g, '\n')
-      .split(/\n{2,}/)
-      .map((p) => p.trim())
-      .filter(Boolean);
-    const glossary = Array.isArray(question.glossary) ? question.glossary : [];
-
-    const handleSelectSubOption = (sqId, optId) => {
-      if (checked) return;
-      onChange({
-        ...ansMap,
-        [sqId]: optId,
-      });
-    };
-
-    const passagePanel = (
-      <div
-        className={`rounded-xl border p-3 sm:p-4 flex flex-col gap-2.5 sm:gap-3 lg:sticky lg:top-20 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto ${
-          isLightMode
-            ? 'bg-amber-50/55 border-amber-200/90 text-slate-800'
-            : 'bg-[#0b1335] border-amber-500/30 text-slate-100'
-        }`}
-      >
-        {(question.passage_title || glossary.length > 0) && (
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-amber-200/70 dark:border-slate-700">
-            <div className="flex items-center gap-1.5 min-w-0 flex-1">
-              <BookOpen size={15} className="text-amber-600 dark:text-amber-400 shrink-0" />
-              {question.passage_title ? (
-                <h3
-                  className={`text-sm sm:text-base font-extrabold m-0 leading-snug ${
-                    isLightMode ? 'text-slate-900' : 'text-white'
-                  }`}
-                >
-                  <InlineFormattedText content={question.passage_title} isLightMode={isLightMode} />
-                </h3>
-              ) : (
-                <span
-                  className={`text-xs font-extrabold uppercase tracking-wider ${
-                    isLightMode ? 'text-amber-800' : 'text-amber-300'
-                  }`}
-                >
-                  Bài đọc
-                </span>
-              )}
-            </div>
-            {glossary.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setShowGlossary((prev) => !prev)}
-                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold border transition-all cursor-pointer shrink-0 ${
-                  showGlossary
-                    ? 'bg-amber-500 text-white border-amber-500'
-                    : isLightMode
-                    ? 'bg-white border-amber-300 text-amber-800 hover:bg-amber-100'
-                    : 'bg-amber-950/50 border-amber-500/40 text-amber-300'
-                }`}
-              >
-                <BookMarked size={12} />
-                <span>Từ vựng ({glossary.length})</span>
-              </button>
-            )}
-          </div>
-        )}
-
-        <div className="flex flex-col gap-2.5 text-sm sm:text-[15px] leading-[1.75]">
-          {paragraphs.map((para, pIdx) => (
-            <p key={pIdx} className="m-0">
-              <InlineFormattedText content={para} isLightMode={isLightMode} />
-            </p>
-          ))}
-        </div>
-
-        {showGlossary && glossary.length > 0 && (
-          <div
-            className={`pt-2.5 border-t flex flex-col gap-1.5 ${
-              isLightMode ? 'border-amber-200' : 'border-slate-700'
-            }`}
-          >
-            <div className="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
-              Từ vựng
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {glossary.map((g, gIdx) => (
-                <div
-                  key={gIdx}
-                  className={`px-2 py-0.5 rounded-lg text-xs border ${
-                    isLightMode
-                      ? 'bg-white border-amber-200 text-slate-700'
-                      : 'bg-slate-900/70 border-slate-700 text-slate-200'
-                  }`}
-                >
-                  <strong className={isLightMode ? 'text-indigo-700' : 'text-cyan-300'}>
-                    {g.word}
-                  </strong>
-                  <span className="mx-1 opacity-60">:</span>
-                  <span>{g.meaning}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Mobile quick button to jump to questions */}
-        <div className="lg:hidden pt-1">
-          <button
-            type="button"
-            onClick={() => setReadingMobileTab('questions')}
-            className="w-full py-2 px-3 rounded-xl bg-indigo-600 active:bg-indigo-700 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer border-none"
-          >
-            <span>Trả lời câu hỏi ({answeredCount}/{subQuestions.length})</span>
-            <ArrowRight size={15} />
-          </button>
-        </div>
-      </div>
-    );
-
-    const questionsPanel = (
-      <div className="flex flex-col gap-3">
-        {subQuestions.map((sq, sqIdx) => {
-          const selectedOptId = String(ansMap[sq.id] || '').trim().toUpperCase();
-          const subRes = gradeResult?.subResults?.[sqIdx];
-
-          return (
-            <div
-              key={sq.id}
-              className={`p-3 sm:p-4 rounded-xl border flex flex-col gap-2.5 transition-all ${
-                checked
-                  ? subRes?.isCorrect
-                    ? isLightMode
-                      ? 'bg-emerald-50/40 border-emerald-300'
-                      : 'bg-emerald-950/20 border-emerald-500/50'
-                    : isLightMode
-                    ? 'bg-rose-50/40 border-rose-300'
-                    : 'bg-rose-950/20 border-rose-500/50'
-                  : isLightMode
-                  ? 'bg-slate-50/70 border-slate-200'
-                  : 'bg-[#05081f] border-slate-800'
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div
-                  className={`text-[13px] sm:text-[15px] font-bold leading-snug ${
-                    isLightMode ? 'text-slate-900' : 'text-slate-100'
-                  }`}
-                >
-                  <span className="inline-block mr-1.5 px-1.5 py-0.5 rounded-md text-[11px] font-extrabold bg-indigo-600 text-white align-middle">
-                    {subQuestions.length > 1 ? `Câu ${sqIdx + 1}` : 'Câu hỏi'}
-                  </span>
-                  <InlineFormattedText content={sq.prompt} isLightMode={isLightMode} />
-                </div>
-
-                {checked && (
-                  <span className="shrink-0 mt-0.5">
-                    {subRes?.isCorrect ? (
-                      <CheckCircle2 size={17} className="text-emerald-500" />
-                    ) : (
-                      <XCircle size={17} className="text-rose-500" />
-                    )}
-                  </span>
-                )}
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                {sq.options.map((opt) => {
-                  const optId = String(opt.id).trim().toUpperCase();
-                  const isSelected = selectedOptId === optId;
-                  const isCorrectOpt = optId === sq.correct_answer;
-
-                  let btnStyle = isLightMode
-                    ? 'bg-white border-slate-200 text-slate-800 hover:border-indigo-400 hover:bg-indigo-50/40'
-                    : 'bg-[#0b1438] border-slate-700 text-slate-200 hover:border-cyan-400/70';
-
-                  if (checked) {
-                    if (isCorrectOpt) {
-                      btnStyle = isLightMode
-                        ? 'bg-emerald-50 border-emerald-500 text-emerald-900 font-bold ring-1 ring-emerald-300'
-                        : 'bg-emerald-950/60 border-emerald-400 text-emerald-200 font-bold';
-                    } else if (isSelected && !isCorrectOpt) {
-                      btnStyle = isLightMode
-                        ? 'bg-rose-50 border-rose-500 text-rose-900 ring-1 ring-rose-300'
-                        : 'bg-rose-950/60 border-rose-500 text-rose-200';
-                    } else {
-                      btnStyle = isLightMode
-                        ? 'bg-slate-50 border-slate-200 text-slate-400'
-                        : 'bg-[#060b21] border-slate-800 text-slate-500';
-                    }
-                  } else if (isSelected) {
-                    btnStyle = isLightMode
-                      ? 'bg-indigo-50 border-indigo-600 text-indigo-950 font-semibold ring-1 ring-indigo-200'
-                      : 'bg-indigo-950/70 border-cyan-400 text-cyan-100 font-semibold ring-1 ring-cyan-400/40';
-                  }
-
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      disabled={checked}
-                      onClick={() => handleSelectSubOption(sq.id, opt.id)}
-                      className={`w-full px-2.5 py-2 sm:p-2.5 rounded-xl border-2 text-left transition-all flex items-center justify-between gap-2 text-[13px] sm:text-sm ${
-                        checked ? 'cursor-default' : 'cursor-pointer'
-                      } ${btnStyle}`}
-                    >
-                      <div className="flex items-start gap-2 flex-1 min-w-0">
-                        <span
-                          className={`w-6 h-6 rounded-md flex items-center justify-center text-xs font-extrabold shrink-0 ${
-                            checked && isCorrectOpt
-                              ? 'bg-emerald-600 text-white'
-                              : checked && isSelected && !isCorrectOpt
-                              ? 'bg-rose-600 text-white'
-                              : isSelected
-                              ? 'bg-indigo-600 text-white'
-                              : isLightMode
-                              ? 'bg-slate-100 text-slate-600'
-                              : 'bg-slate-800 text-slate-300'
-                          }`}
-                        >
-                          {opt.id}
-                        </span>
-                        <span className="leading-snug pt-0.5 break-words">
-                          <InlineFormattedText content={opt.text} isLightMode={isLightMode} />
-                        </span>
-                      </div>
-
-                      {checked && isCorrectOpt && (
-                        <CheckCircle2 size={16} className="text-emerald-500 shrink-0" />
-                      )}
-                      {checked && isSelected && !isCorrectOpt && (
-                        <XCircle size={16} className="text-rose-500 shrink-0" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {checked && sq.explanation && (
-                <div
-                  className={`p-2.5 rounded-lg border text-xs sm:text-sm leading-relaxed flex items-start gap-2 ${
-                    isLightMode
-                      ? 'bg-sky-50 border-sky-200 text-slate-700'
-                      : 'bg-[#0b1742] border-cyan-500/30 text-slate-200'
-                  }`}
-                >
-                  <Brain size={14} className="text-sky-500 shrink-0 mt-0.5" />
-                  <div>
-                    <strong className="text-sky-600 dark:text-cyan-300 mr-1">Giải thích:</strong>
-                    <InlineFormattedText content={sq.explanation} isLightMode={isLightMode} />
-                  </div>
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    );
-
-    return (
-      <div className="flex flex-col gap-3">
-        {/* Sticky Narrow-screen Tab Switcher */}
-        <div
-          className={`lg:hidden sticky top-[84px] z-20 grid grid-cols-2 p-1 rounded-xl border shadow-xs ${
-            isLightMode ? 'bg-slate-100/95 border-slate-200' : 'bg-[#060d29]/95 border-slate-800'
-          }`}
-        >
-          <button
-            type="button"
-            onClick={() => setReadingMobileTab('passage')}
-            className={`py-1.5 px-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer border-none ${
-              readingMobileTab === 'passage'
-                ? 'bg-amber-500 text-white shadow-xs'
-                : isLightMode
-                ? 'bg-transparent text-slate-600'
-                : 'bg-transparent text-slate-400'
-            }`}
-          >
-            <BookOpen size={14} />
-            <span>Bài đọc</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setReadingMobileTab('questions')}
-            className={`py-1.5 px-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer border-none ${
-              readingMobileTab === 'questions'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : isLightMode
-                ? 'bg-transparent text-slate-600'
-                : 'bg-transparent text-slate-400'
-            }`}
-          >
-            <HelpCircle size={14} />
-            <span>
-              Câu hỏi ({answeredCount}/{subQuestions.length})
-            </span>
-          </button>
-        </div>
-
-        {/* Wide-screen split layout / Narrow-screen active tab */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          <div
-            className={`lg:col-span-6 ${
-              readingMobileTab === 'passage' ? 'block' : 'hidden lg:block'
-            }`}
-          >
-            {passagePanel}
-          </div>
-          <div
-            className={`lg:col-span-6 ${
-              readingMobileTab === 'questions' ? 'block' : 'hidden lg:block'
-            }`}
-          >
-            {questionsPanel}
-          </div>
-        </div>
-      </div>
-    );
-  };
+  const renderReadingComprehension = () => (
+    <LearnReadingView
+      question={question}
+      answer={answer}
+      onChange={onChange}
+      checked={checked}
+      gradeResult={gradeResult}
+      isLightMode={isLightMode}
+      mobileStickyTopClass={mobileStickyTopClass}
+    />
+  );
 
   const renderBody = () => {
     switch (question.type) {
@@ -1421,6 +1106,7 @@ const LearnQuestionCard = ({
       case 'sentence_order':
         return renderSentenceOrder();
       case 'reading_comprehension':
+      case 'reading_cloze':
         return renderReadingComprehension();
       default:
         return <div className="text-rose-500">Không hỗ trợ dạng câu hỏi: {question.type}</div>;
@@ -1543,7 +1229,8 @@ const LearnQuestionCard = ({
               <>
                 <XCircle size={17} className="shrink-0" />
                 <span>
-                  {question.type === 'reading_comprehension' &&
+                  {(question.type === 'reading_comprehension' ||
+                    question.type === 'reading_cloze') &&
                   typeof gradeResult?.correctSubCount === 'number'
                     ? `Đúng ${gradeResult.correctSubCount}/${gradeResult.totalSubCount} câu đọc hiểu.`
                     : 'Chưa chính xác. Xem đáp án và giải thích bên dưới.'}

@@ -94,6 +94,7 @@ const LearningReviewView = ({
   const activeItem = filteredItems[currentIdx] || null;
   const isWideQuestion =
     activeItem?.question?.type === 'reading_comprehension' ||
+    activeItem?.question?.type === 'reading_cloze' ||
     activeItem?.question?.type === 'sentence_order';
 
   return (
@@ -316,6 +317,7 @@ const LearningReviewView = ({
               gradeResult={activeItem.gradeResult}
               isUnanswered={activeItem.isUnanswered}
               isLightMode={isLightMode}
+              mobileStickyTopClass={filteredItems.length > 0 ? 'top-[82px]' : 'top-[45px]'}
             />
           </div>
         )}

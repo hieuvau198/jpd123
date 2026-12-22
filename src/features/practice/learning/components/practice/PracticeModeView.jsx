@@ -345,6 +345,7 @@ const PracticeModeView = ({
   // PHASE 1: DOING PRACTICE QUESTIONS
   const isWideQuestion =
     currentQuestion?.type === 'reading_comprehension' ||
+    currentQuestion?.type === 'reading_cloze' ||
     currentQuestion?.type === 'sentence_order';
   const isLastQuestion = questionIdx >= questions.length - 1;
   const allAnswered = answeredCount === questions.length;
@@ -522,6 +523,7 @@ const PracticeModeView = ({
             onSubmitShortcut={handleCheckAnswer}
             isLightMode={isLightMode}
             hideQuestionNumber={true}
+            mobileStickyTopClass="top-[86px]"
           />
         )}
       </div>

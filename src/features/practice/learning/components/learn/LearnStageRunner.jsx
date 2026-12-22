@@ -432,6 +432,7 @@ const LearnStageRunner = ({
   const isWideQuestion =
     phase === 'questions' &&
     (currentQuestion?.type === 'reading_comprehension' ||
+      currentQuestion?.type === 'reading_cloze' ||
       currentQuestion?.type === 'sentence_order');
 
   const questionProgressPercent =
@@ -722,6 +723,7 @@ const LearnStageRunner = ({
             onSubmitShortcut={handleCheckAnswer}
             isLightMode={isLightMode}
             hideQuestionNumber={true}
+            mobileStickyTopClass={stages.length > 1 ? 'top-[86px]' : 'top-[49px]'}
           />
         )}
 

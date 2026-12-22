@@ -270,7 +270,8 @@ export const canSubmitLearnQuestion = (question, answer) => {
       return items.length > 0 && Array.isArray(answer) && answer.length === items.length;
     }
 
-    case 'reading_comprehension': {
+    case 'reading_comprehension':
+    case 'reading_cloze': {
       const subQuestions = getReadingSubQuestions(question);
       if (subQuestions.length === 0) return false;
       const ansMap = answer && typeof answer === 'object' ? answer : {};
@@ -446,7 +447,8 @@ export const gradeLearnQuestion = (question, answer) => {
       };
     }
 
-    case 'reading_comprehension': {
+    case 'reading_comprehension':
+    case 'reading_cloze': {
       const subQuestions = getReadingSubQuestions(question);
       const ansMap = answer && typeof answer === 'object' ? answer : {};
       const subResults = subQuestions.map((sq) => {
