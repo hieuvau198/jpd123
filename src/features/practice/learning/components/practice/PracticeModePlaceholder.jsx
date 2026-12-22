@@ -37,7 +37,7 @@ const PracticeModePlaceholder = ({ hasLearn, hasPracticeData, onGoToLearn, isLig
         Tính năng Chế độ Thực hành hiện tạm thời để trống và sẽ được cập nhật trong phiên bản sắp
         tới.
         {hasPracticeData
-          ? ' Dữ liệu Thực hành của bài tập này đã được lưu sẵn trong hệ thống.'
+          ? ' Dữ liệu Thực hành của bài học này đã được lưu sẵn trong hệ thống.'
           : ''}
       </p>
 

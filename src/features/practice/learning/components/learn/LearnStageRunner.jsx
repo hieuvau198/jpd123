@@ -19,19 +19,19 @@ import {
 } from 'lucide-react';
 import TheoryBlockRenderer from './TheoryBlockRenderer';
 import LearnQuestionCard from './LearnQuestionCard';
-import ExerciseReviewView from '@/features/practice/quizzes/components/ExerciseReviewView';
+import LearningReviewView from '@/features/practice/learning/components/LearningReviewView';
 import SessionResult from '@/shared/components/practice/SessionResult';
 import useIsMobile from '@/shared/hooks/useIsMobile';
 import {
   canSubmitLearnQuestion,
   gradeLearnQuestion,
-} from '@/features/practice/quizzes/utils/learnUtils';
+} from '@/features/practice/learning/utils/learnUtils';
 
 const getStageKey = (stage, idx) => stage?.id || `stage_${idx}`;
 
 const LearnStageRunner = ({
-  quizId,
-  quizTitle,
+  learningId,
+  learningTitle,
   availableModes = null,
   stages = [],
   completedStageIds = [],
@@ -324,7 +324,7 @@ const LearnStageRunner = ({
     return (
       <div className="max-w-2xl mx-auto px-4 py-12 text-center">
         <p className={isLightMode ? 'text-slate-600' : 'text-slate-300'}>
-          Chưa có trạm học nào trong dữ liệu bài tập này.
+          Chưa có trạm học nào trong dữ liệu bài học này.
         </p>
         <button
           type="button"
@@ -349,7 +349,7 @@ const LearnStageRunner = ({
     return (
       <div className="w-full min-h-full flex flex-col">
         {isReviewingAll && (
-          <ExerciseReviewView
+          <LearningReviewView
             items={allStagesReviewItems}
             initialFilter={reviewConfig.filter}
             title="Xem lại bài học"
@@ -364,12 +364,12 @@ const LearnStageRunner = ({
         <div className={isReviewingAll ? 'hidden' : 'w-full'}>
           <SessionResult
             score={overallScore}
-            practiceId={quizId}
+            practiceId={learningId}
             practiceType="Quiz"
-            practiceName={quizTitle}
+            practiceName={learningTitle}
             practiceMode="learn"
             availableModes={availableModes}
-            backText="Danh sách bài tập"
+            backText="Danh sách bài học"
             restartText="Học lại từ đầu"
             resultMessage={`Bạn đã hoàn thành tất cả ${stages.length} trạm kiến thức!${
               totalQs > 0 ? ` Đạt ${totalCorrect}/${totalQs} câu chính xác.` : ''
@@ -410,7 +410,7 @@ const LearnStageRunner = ({
   // Stage-level interactive review overlay (from stage_result)
   if (phase === 'stage_result' && reviewConfig?.scope === 'stage') {
     return (
-      <ExerciseReviewView
+      <LearningReviewView
         items={currentStageReviewItems}
         initialFilter={reviewConfig.filter}
         initialIndex={reviewConfig.index || 0}

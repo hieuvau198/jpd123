@@ -12,6 +12,7 @@ const RELOAD_GUARD_KEY = 'nedu_version_reload_guard';
 
 const ACTIVE_SESSION_ROUTE_PATTERNS = [
   /^\/exam\/[^/]+/i,
+  /^\/learning\/[^/]+/i,
   /^\/practice\/[^/]+/i,
   /^\/flashcard\/[^/]+/i,
   /^\/reading\/[^/]+/i,

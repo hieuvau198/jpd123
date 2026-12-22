@@ -849,7 +849,7 @@ const RoadmapManager = () => {
                         <Button icon={<Download size={14} />} onClick={() => handleExportJson(rm)} />
                         <Popconfirm
                           title="Xóa lộ trình này?"
-                          description="Các dữ liệu bài học gốc (từ vựng, bài tập, đề thi) sẽ không bị xóa."
+                          description="Các dữ liệu gốc (từ vựng, bài học, đề thi) sẽ không bị xóa."
                           onConfirm={() => handleDeleteRoadmap(rm)}
                           okText="Xóa"
                           cancelText="Hủy"

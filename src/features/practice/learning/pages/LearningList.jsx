@@ -1,9 +1,9 @@
-// src/pages/QuizList.jsx
+// src/features/practice/learning/pages/LearningList.jsx
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Loader2, RefreshCw, Search, X } from 'lucide-react';
 import { Input } from 'antd';
-import { getQuizCatalog } from '@/features/practice/quizzes/services/quizService';
+import { getLearningCatalog } from '@/features/practice/learning/services/learningService';
 import {
   clearChemistryCache,
   getChemistryCatalog,
@@ -19,11 +19,11 @@ import PracticeCard from '@/shared/components/practice/PracticeCard';
 import gradesData from '@/shared/data/grades.json';
 import { safeLocalStorageGet } from '@/shared/utils/storageUtils';
 
-const mergePracticeCatalogs = (quizItems = [], chemItems = []) => {
+const mergeLearningCatalogs = (learningItems = [], chemItems = []) => {
   const seen = new Set();
   const merged = [];
 
-  (quizItems || []).forEach((item) => {
+  (learningItems || []).forEach((item) => {
     if (!item?.id || seen.has(item.id)) return;
     seen.add(item.id);
     merged.push({ ...item, _source: 'quizzes' });
@@ -38,7 +38,7 @@ const mergePracticeCatalogs = (quizItems = [], chemItems = []) => {
   return merged;
 };
 
-const QuizList = () => {
+const LearningList = () => {
   const [data, setData] = useState([]);
   const [dynamicTags, setDynamicTags] = useState([]);
   const [userHistory, setUserHistory] = useState({});
@@ -73,7 +73,7 @@ const QuizList = () => {
         setUserHistory(historyMap || {});
         setDynamicTags(tags || []);
       } catch (err) {
-        console.error('Failed to load initial QuizList metadata:', err);
+        console.error('Failed to load initial LearningList metadata:', err);
       }
     };
     fetchInitial();
@@ -96,16 +96,16 @@ const QuizList = () => {
   useEffect(() => {
     let cancelled = false;
 
-    const fetchQuizzes = async () => {
+    const fetchLearnings = async () => {
       setLoading(true);
       try {
-        const [quizItems, chemItems] = await Promise.all([
-          getQuizCatalog(),
+        const [learningItems, chemItems] = await Promise.all([
+          getLearningCatalog(),
           getChemistryCatalog(),
         ]);
         if (cancelled) return;
 
-        let filtered = mergePracticeCatalogs(quizItems, chemItems);
+        let filtered = mergeLearningCatalogs(learningItems, chemItems);
         if (selectedGrade && selectedGrade !== 'all') {
           filtered = filtered.filter((item) => itemMatchesGrade(item, selectedGrade));
         }
@@ -118,14 +118,14 @@ const QuizList = () => {
 
         setData(sortItemsByTitle(filtered));
       } catch (error) {
-        console.error('Error fetching quizzes:', error);
+        console.error('Error fetching learnings:', error);
         if (!cancelled) setData([]);
       } finally {
         if (!cancelled) setLoading(false);
       }
     };
 
-    fetchQuizzes();
+    fetchLearnings();
     return () => {
       cancelled = true;
     };
@@ -154,15 +154,15 @@ const QuizList = () => {
     setRefreshing(true);
     try {
       clearChemistryCache();
-      const [freshTags, freshQuizzes, freshChem] = await Promise.all([
+      const [freshTags, freshLearnings, freshChem] = await Promise.all([
         getTagsByType('quiz', true),
-        getQuizCatalog(true),
+        getLearningCatalog(true),
         getChemistryCatalog(true),
       ]);
       const nextTags = freshTags || [];
       setDynamicTags(nextTags);
 
-      let filtered = mergePracticeCatalogs(freshQuizzes, freshChem);
+      let filtered = mergeLearningCatalogs(freshLearnings, freshChem);
       if (selectedGrade && selectedGrade !== 'all') {
         filtered = filtered.filter((item) => itemMatchesGrade(item, selectedGrade));
       }
@@ -173,7 +173,7 @@ const QuizList = () => {
       }
       setData(sortItemsByTitle(filtered));
     } catch (error) {
-      console.error('Error refreshing quizzes:', error);
+      console.error('Error refreshing learnings:', error);
     } finally {
       setRefreshing(false);
     }
@@ -194,7 +194,7 @@ const QuizList = () => {
     <div className="min-h-screen max-w-6xl mx-auto px-3 sm:px-6 pt-16 pb-12">
       {/* Compact Header */}
       <div className="flex items-center justify-between gap-2 mb-3">
-        <h1 className="text-[20px] sm:text-2xl font-bold text-white m-0">Bài tập</h1>
+        <h1 className="text-[20px] sm:text-2xl font-bold text-white m-0">Bài Học</h1>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
@@ -204,7 +204,7 @@ const QuizList = () => {
                 return !prev;
               });
             }}
-            aria-label="Tìm bài tập"
+            aria-label="Tìm bài học"
             className={`w-9 h-9 rounded-full border backdrop-blur-md flex items-center justify-center cursor-pointer transition-colors ${
               searchOpen || searchText
                 ? 'bg-white text-slate-900 border-white'
@@ -233,7 +233,7 @@ const QuizList = () => {
             allowClear
             size="large"
             prefix={<Search size={15} className="text-slate-400" />}
-            placeholder="Tìm bài tập..."
+            placeholder="Tìm bài học..."
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
             style={{ borderRadius: 14 }}
@@ -314,7 +314,7 @@ const QuizList = () => {
         </div>
       ) : displayedData.length === 0 ? (
         <div className="rounded-2xl bg-white/95 p-8 text-center text-slate-500 text-sm shadow-sm mt-1">
-          Chưa có bài tập nào cho mục này.
+          Chưa có bài học nào cho mục này.
         </div>
       ) : (
         <>
@@ -327,7 +327,7 @@ const QuizList = () => {
                 practice={item}
                 tagLabelMap={tagLabelMap}
                 userProgress={userHistory[item.id]}
-                onClick={() => navigate(`/practice/${item.id}${buildDetailQuery(item)}`)}
+                onClick={() => navigate(`/learning/${item.id}${buildDetailQuery(item)}`)}
               />
             ))}
           </div>
@@ -340,7 +340,7 @@ const QuizList = () => {
                 practice={item}
                 tagLabelMap={tagLabelMap}
                 userProgress={userHistory[item.id]}
-                onClick={() => navigate(`/practice/${item.id}${buildDetailQuery(item)}`)}
+                onClick={() => navigate(`/learning/${item.id}${buildDetailQuery(item)}`)}
               />
             ))}
           </div>
@@ -350,4 +350,4 @@ const QuizList = () => {
   );
 };
 
-export default QuizList;
+export default LearningList;

@@ -23,7 +23,7 @@ import {
   getReadingSubQuestions,
   joinWordTokens,
   shuffleDistinct,
-} from '@/features/practice/quizzes/utils/learnUtils';
+} from '@/features/practice/learning/utils/learnUtils';
 import { InlineFormattedText } from './TheoryBlockRenderer';
 
 const QUESTION_TYPE_LABELS = {

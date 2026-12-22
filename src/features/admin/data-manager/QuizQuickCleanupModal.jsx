@@ -14,7 +14,7 @@ import {
 import { Trash2 } from 'lucide-react';
 import gradesData from '@/shared/data/grades.json';
 import { normalizeText } from '@/shared/utils/textUtils';
-import { detectQuizModes, MODE_LABELS } from '@/features/practice/quizzes/services/quizService';
+import { detectLearningModes, MODE_LABELS } from '@/features/practice/learning/services/learningService';
 import { itemMatchesDynamicTag, itemMatchesGrade } from '@/shared/services/tagService';
 
 const { Text } = Typography;
@@ -319,7 +319,7 @@ const QuizQuickCleanupModal = ({
                     <Text code>{item.id}</Text> {item.title || ''}
                     {showQuizModes &&
                       (() => {
-                        const { modes } = detectQuizModes(item);
+                        const { modes } = detectLearningModes(item);
                         return modes.length
                           ? ` [${modes.map((m) => MODE_LABELS[m]).join(', ')}]`
                           : '';

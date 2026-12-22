@@ -16,7 +16,7 @@ import {
   HelpCircle,
   RotateCcw,
 } from 'lucide-react';
-import { parseHighlightMarkup } from '@/features/practice/quizzes/utils/learnUtils';
+import { parseHighlightMarkup } from '@/features/practice/learning/utils/learnUtils';
 
 const TONE_BADGE_CLASSES = {
   indigo: {

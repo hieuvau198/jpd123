@@ -16,13 +16,13 @@ import {
   AlertTriangle,
   Trophy,
 } from 'lucide-react';
-import LearnQuestionCard from '@/features/practice/quizzes/components/learn/LearnQuestionCard';
-import ExerciseReviewView from '@/features/practice/quizzes/components/ExerciseReviewView';
+import LearnQuestionCard from '@/features/practice/learning/components/learn/LearnQuestionCard';
+import LearningReviewView from '@/features/practice/learning/components/LearningReviewView';
 import SessionResult from '@/shared/components/practice/SessionResult';
 import {
   canSubmitLearnQuestion,
   gradeLearnQuestion,
-} from '@/features/practice/quizzes/utils/learnUtils';
+} from '@/features/practice/learning/utils/learnUtils';
 
 const extractPracticeQuestions = (practice) => {
   if (!practice) return [];
@@ -46,7 +46,7 @@ const PracticeModeView = ({
 }) => {
   const practice = data?.practice ?? data?.modes?.practice;
   const questions = useMemo(() => extractPracticeQuestions(practice), [practice]);
-  const practiceTitle = practice?.title || data?.title || 'Thực hành bài tập';
+  const practiceTitle = practice?.title || data?.title || 'Thực hành bài học';
 
   // phase: 'doing' | 'result'
   const [phase, setPhase] = useState('doing');
@@ -288,7 +288,7 @@ const PracticeModeView = ({
     return (
       <div className="w-full min-h-full flex flex-col">
         {reviewOpen && (
-          <ExerciseReviewView
+          <LearningReviewView
             items={reviewItems}
             initialFilter={reviewFilter}
             title="Xem lại bài làm"
@@ -308,7 +308,7 @@ const PracticeModeView = ({
             practiceName={practiceTitle}
             practiceMode="practice"
             availableModes={availableModes}
-            backText="Danh sách bài tập"
+            backText="Danh sách bài học"
             restartText="Làm lại"
             resultMessage={`Hoàn thành bài Thực hành! Đạt ${correctCount}/${questions.length} câu đúng (${score}%).`}
             onBack={onHome}

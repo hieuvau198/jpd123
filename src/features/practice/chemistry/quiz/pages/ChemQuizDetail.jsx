@@ -16,7 +16,7 @@ const ChemQuizDetail = () => {
   const qs = new URLSearchParams();
   if (grade) qs.set('grade', grade);
   if (tag) qs.set('tag', tag);
-  const backPath = qs.toString() ? `/practice?${qs.toString()}` : '/practice';
+  const backPath = qs.toString() ? `/learning?${qs.toString()}` : '/learning';
   const handleBack = useSmartBack(backPath);
 
   const [data, setData] = useState(null);

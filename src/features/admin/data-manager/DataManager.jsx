@@ -16,7 +16,7 @@ import {
   GraduationCap,
 } from 'lucide-react';
 
-import QuizManager from './QuizManager';
+import LearningManager from './LearningManager';
 import FlashcardManager from './FlashcardManager';
 import ChemistryManager from './ChemistryManager';
 import ChemReactionManager from './ChemReactionManager';
@@ -47,7 +47,7 @@ const { Title } = Typography;
 
 const TAB_CONFIGS = [
   { key: 'flashcard', label: 'Từ vựng', mode: 'dynamic' },
-  { key: 'quiz', label: 'Ngữ pháp', mode: 'dynamic' },
+  { key: 'quiz', label: 'Bài Học', mode: 'dynamic' },
   { key: 'exam', label: 'Đề thi', mode: 'dynamic' },
   { key: 'tag_cleanup', label: 'Quản lý Tag & Dọn dẹp', mode: 'management' },
   { key: 'reading', label: 'Đọc hiểu', tags: readingTagsData },
@@ -178,10 +178,10 @@ const DataManager = () => {
         );
       case 'quiz':
         return (
-          <QuizManager
+          <LearningManager
             icon={<FileQuestion color="#52c41a" size={24} />}
             color="green"
-            uploadText="Import Bài tập (JSON — Học / Thực hành)"
+            uploadText="Import Bài Học (JSON — Học / Thực hành)"
             uploadColor="#52c41a"
             externalGrade={selectedGrade}
             externalTag={selectedTag}

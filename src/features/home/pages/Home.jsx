@@ -97,7 +97,7 @@ const Home = () => {
             </Col>
 
             <Col xs={24} sm={12} md={8}>
-              <Link to="/practice" style={{ textDecoration: 'none' }}>
+              <Link to="/learning" style={{ textDecoration: 'none' }}>
                 <Card
                   hoverable
                   style={{
@@ -110,7 +110,7 @@ const Home = () => {
                 >
                   <FileQuestion size={48} color="#52c41a" style={{ marginBottom: 16 }} />
                   <Title level={3} style={{ color: '#52c41a', margin: 0 }}>
-                    Bài tập
+                    Bài Học
                   </Title>
                 </Card>
               </Link>

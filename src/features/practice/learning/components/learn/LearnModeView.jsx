@@ -3,13 +3,23 @@ import { BookOpen } from 'lucide-react';
 import TheoryOverviewView from './TheoryOverviewView';
 import LearnStageRunner from './LearnStageRunner';
 
-const getProgressStorageKey = (quizId) => {
+const getProgressStorageKey = (learningId) => {
   try {
     const storedUser = JSON.parse(localStorage.getItem('userSession') || '{}');
     const userPart = storedUser?.id || 'guest';
-    return `exercise_learn_progress_${userPart}_${quizId}`;
+    return `learning_learn_progress_${userPart}_${learningId}`;
   } catch {
-    return `exercise_learn_progress_guest_${quizId}`;
+    return `learning_learn_progress_guest_${learningId}`;
+  }
+};
+
+const getLegacyProgressStorageKey = (learningId) => {
+  try {
+    const storedUser = JSON.parse(localStorage.getItem('userSession') || '{}');
+    const userPart = storedUser?.id || 'guest';
+    return `exercise_learn_progress_${userPart}_${learningId}`;
+  } catch {
+    return `exercise_learn_progress_guest_${learningId}`;
   }
 };
 
@@ -33,7 +43,9 @@ const LearnModeView = ({
   useEffect(() => {
     if (!data?.id) return;
     try {
-      const raw = localStorage.getItem(getProgressStorageKey(data.id));
+      const raw =
+        localStorage.getItem(getProgressStorageKey(data.id)) ??
+        localStorage.getItem(getLegacyProgressStorageKey(data.id));
       const parsed = raw ? JSON.parse(raw) : [];
       setCompletedStageIds(Array.isArray(parsed) ? parsed : []);
     } catch {
@@ -64,6 +76,7 @@ const LearnModeView = ({
     setCompletedStageIds([]);
     try {
       localStorage.removeItem(getProgressStorageKey(data.id));
+      localStorage.removeItem(getLegacyProgressStorageKey(data.id));
     } catch {
       // ignore
     }
@@ -86,8 +99,8 @@ const LearnModeView = ({
             Chưa có dữ liệu Chế độ Học
           </h2>
           <p className="text-sm sm:text-base m-0 opacity-80 max-w-md">
-            Bài tập này hiện chưa được import dữ liệu cho chế độ Học. Quản trị viên có thể bổ sung
-            file JSON chế độ Học với cùng mã bài tập <code>{data?.id}</code>.
+            Bài học này hiện chưa được import dữ liệu cho chế độ Học. Quản trị viên có thể bổ sung
+            file JSON chế độ Học với cùng mã bài học <code>{data?.id}</code>.
           </p>
         </div>
       </div>
@@ -97,8 +110,8 @@ const LearnModeView = ({
   if (subView === 'stages') {
     return (
       <LearnStageRunner
-        quizId={data.id}
-        quizTitle={data.title}
+        learningId={data.id}
+        learningTitle={data.title}
         availableModes={availableModes}
         stages={stages}
         completedStageIds={completedStageIds}

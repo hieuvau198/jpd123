@@ -9,7 +9,7 @@ import {
   Moon,
   ChevronRight,
 } from 'lucide-react';
-import { detectQuizModes } from '@/features/practice/quizzes/services/quizService';
+import { detectLearningModes } from '@/features/practice/learning/services/learningService';
 import { getUserHistory } from '@/shared/services/historyService';
 import {
   useStudyingExitGuard,
@@ -21,8 +21,8 @@ import { safeLocalStorageGet, safeLocalStorageSet } from '@/shared/utils/storage
 import LearnModeView from './learn/LearnModeView';
 import PracticeModeView from './practice/PracticeModeView';
 
-const ExerciseSession = ({ data, initialMode = null, onHome }) => {
-  const { hasLearn, hasPractice, modes: availableModes } = detectQuizModes(data);
+const LearningSession = ({ data, initialMode = null, onHome }) => {
+  const { hasLearn, hasPractice, modes: availableModes } = detectLearningModes(data);
 
   const resolveInitialMode = useCallback(() => {
     if (initialMode === 'learn' && hasLearn) return 'learn';
@@ -31,24 +31,24 @@ const ExerciseSession = ({ data, initialMode = null, onHome }) => {
   }, [initialMode, hasLearn, hasPractice]);
 
   const [activeMode, setActiveMode] = useState(resolveInitialMode);
-  const [quizHistory, setQuizHistory] = useState(null);
+  const [learningHistory, setLearningHistory] = useState(null);
 
   const [isLightMode, setIsLightMode] = useState(() => {
-    const saved = safeLocalStorageGet('exercise_theme');
+    const saved = safeLocalStorageGet('learning_theme') || safeLocalStorageGet('exercise_theme');
     return saved !== 'dark';
   });
 
   const canFullscreen = isFullscreenSupported();
 
-  const loadQuizHistory = useCallback(async () => {
+  const loadLearningHistory = useCallback(async () => {
     if (!data?.id) return;
     try {
       const storedUser = JSON.parse(safeLocalStorageGet('userSession', '{}') || '{}');
       if (!storedUser?.id) return;
       const historyMap = await getUserHistory(storedUser.id);
-      setQuizHistory(historyMap?.[data.id] || null);
+      setLearningHistory(historyMap?.[data.id] || null);
     } catch {
-      setQuizHistory(null);
+      setLearningHistory(null);
     }
   }, [data?.id]);
 
@@ -74,9 +74,9 @@ const ExerciseSession = ({ data, initialMode = null, onHome }) => {
 
   useEffect(() => {
     if (!activeMode) {
-      loadQuizHistory();
+      loadLearningHistory();
     }
-  }, [activeMode, loadQuizHistory]);
+  }, [activeMode, loadLearningHistory]);
 
   // Hide global NavBar while actively doing Learn / Practice mode to prevent scroll jitter
   useEffect(() => {
@@ -98,7 +98,7 @@ const ExerciseSession = ({ data, initialMode = null, onHome }) => {
   const toggleTheme = () => {
     setIsLightMode((prev) => {
       const next = !prev;
-      safeLocalStorageSet('exercise_theme', next ? 'light' : 'dark');
+      safeLocalStorageSet('learning_theme', next ? 'light' : 'dark');
       return next;
     });
   };
@@ -127,12 +127,12 @@ const ExerciseSession = ({ data, initialMode = null, onHome }) => {
     return 0;
   }, [data]);
 
-  const learnProgress = quizHistory?.modes?.learn || null;
-  const practiceProgress = quizHistory?.modes?.practice || null;
+  const learnProgress = learningHistory?.modes?.learn || null;
+  const practiceProgress = learningHistory?.modes?.practice || null;
 
   // MODE SELECTION SCREEN (compact, mobile-first, 1-tap full-row cards)
   if (!activeMode) {
-    const displayTitle = data?.shortTitle || data?.title || 'Bài tập';
+    const displayTitle = data?.shortTitle || data?.title || 'Bài Học';
 
     return (
       <div
@@ -352,7 +352,7 @@ const ExerciseSession = ({ data, initialMode = null, onHome }) => {
     );
   }
 
-  // FULLSCREEN DISTRACTION-FREE EXERCISE VIEW
+  // FULLSCREEN DISTRACTION-FREE LEARNING VIEW
   return (
     <div
       className={`fixed inset-0 z-[60] overflow-y-auto font-sans transition-colors duration-300 ${
@@ -390,7 +390,7 @@ const ExerciseSession = ({ data, initialMode = null, onHome }) => {
 
       <Modal
         open={exitModalOpen}
-        title="Thoát chế độ làm bài?"
+        title="Thoát chế độ học bài?"
         onCancel={handleContinue}
         centered
         footer={[
@@ -398,16 +398,16 @@ const ExerciseSession = ({ data, initialMode = null, onHome }) => {
             Quay lại chọn chế độ
           </Button>,
           <Button key="continue" type="primary" onClick={handleContinue}>
-            Tiếp tục làm bài
+            Tiếp tục học
           </Button>,
         ]}
       >
         <p className="text-slate-600 mb-0">
-          Nếu thoát bây giờ, tiến độ làm bài hiện tại có thể không được lưu.
+          Nếu thoát bây giờ, tiến độ học hiện tại có thể không được lưu.
         </p>
       </Modal>
     </div>
   );
 };
 
-export default ExerciseSession;
+export default LearningSession;

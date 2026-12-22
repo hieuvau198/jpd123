@@ -27,8 +27,8 @@ export const ROADMAP_TASK_TYPES = [
   },
   {
     value: 'quiz',
-    label: 'Bài tập / Lý thuyết',
-    shortLabel: 'Bài tập',
+    label: 'Bài Học / Lý thuyết',
+    shortLabel: 'Bài Học',
     color: '#16a34a',
     bg: '#f0fdf4',
     catalogType: 'quizzes',

@@ -4,14 +4,14 @@ import { Modal, Form, Select, DatePicker, InputNumber, Input, Button } from 'ant
 import dayjs from 'dayjs';
 
 import { getAllFlashcards } from '@/features/practice/flashcards/services/flashcardService';
-import { getAllQuizzes } from '@/features/practice/quizzes/services/quizService';
+import { getAllLearnings } from '@/features/practice/learning/services/learningService';
 import { getAllChemistry } from '@/features/practice/chemistry/quiz/services/chemistryService';
 import { getAllChemReactions } from '@/features/practice/chemistry/reactions/services/chemReactionService';
 
 // Map services to dynamically call them
 const services = { 
   Flashcard: getAllFlashcards, 
-  Quiz: getAllQuizzes, 
+  Quiz: getAllLearnings, 
   'Chem Quiz': getAllChemistry, 
   'Chem Reaction': getAllChemReactions 
 };

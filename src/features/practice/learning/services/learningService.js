@@ -32,7 +32,7 @@ export const hasPracticeData = (record) => {
   return Object.keys(practice).length > 0;
 };
 
-export const detectQuizModes = (record) => {
+export const detectLearningModes = (record) => {
   const hasLearn = hasLearnData(record);
   const hasPractice = hasPracticeData(record);
   const modes = [];
@@ -47,14 +47,14 @@ export const detectQuizModes = (record) => {
   return { hasLearn, hasPractice, modes, missingModes };
 };
 
-export const normalizeQuizPayload = (rawJson) => {
+export const normalizeLearningPayload = (rawJson) => {
   if (!rawJson || typeof rawJson !== 'object' || Array.isArray(rawJson)) {
     throw new Error('Dữ liệu JSON phải là một object hợp lệ.');
   }
 
   const id = typeof rawJson.id === 'string' ? rawJson.id.trim() : '';
   if (!id) {
-    throw new Error('File JSON thiếu trường "id" (định danh duy nhất của bài tập).');
+    throw new Error('File JSON thiếu trường "id" (định danh duy nhất của bài học).');
   }
 
   const learn = rawJson.learn ?? rawJson.modes?.learn;
@@ -138,14 +138,14 @@ const sanitizeForFirestore = (value) => {
 };
 
 /**
- * Smart import for exercises supporting dual modes ("learn" & "practice"):
+ * Smart import for learning lessons supporting dual modes ("learn" & "practice"):
  * - Recognizes whether the file contains both modes or a single mode.
- * - If ID does not exist -> creates a new exercise with the provided mode(s).
+ * - If ID does not exist -> creates a new learning lesson with the provided mode(s).
  * - If ID exists and is missing the mode(s) in the file -> merges ONLY the missing mode(s) without touching existing mode data.
  * - If overwriteExistingModes is true -> updates ONLY the mode(s) present in the file while preserving the untouched mode.
  */
-export const importQuizSet = async (rawJson, { overwriteExistingModes = false } = {}) => {
-  const normalized = normalizeQuizPayload(rawJson);
+export const importLearningSet = async (rawJson, { overwriteExistingModes = false } = {}) => {
+  const normalized = normalizeLearningPayload(rawJson);
   const { id, metadata, learn, practice, incomingModes } = normalized;
 
   const docRef = doc(db, COLLECTION_NAME, id);
@@ -179,12 +179,12 @@ export const importQuizSet = async (rawJson, { overwriteExistingModes = false } 
       addedModes: incomingModes,
       updatedModes: [],
       skippedModes: [],
-      message: `Tạo mới bài tập "${newDoc.title}" (Chế độ: ${formatModeNames(incomingModes)}).`,
+      message: `Tạo mới bài học "${newDoc.title}" (Chế độ: ${formatModeNames(incomingModes)}).`,
     };
   }
 
   const existing = docSnap.data();
-  const existingInfo = detectQuizModes(existing);
+  const existingInfo = detectLearningModes(existing);
 
   const modesToAdd = incomingModes.filter((m) => !existingInfo.modes.includes(m));
   const modesAlreadyPresent = incomingModes.filter((m) => existingInfo.modes.includes(m));
@@ -195,7 +195,7 @@ export const importQuizSet = async (rawJson, { overwriteExistingModes = false } 
       status: 'already_exists',
       existingModes: existingInfo.modes,
       incomingModes,
-      message: `Bài tập "${existing.title || id}" đã có sẵn chế độ ${formatModeNames(
+      message: `Bài học "${existing.title || id}" đã có sẵn chế độ ${formatModeNames(
         modesAlreadyPresent
       )}. Bật "Ghi đè chế độ đã có" nếu bạn muốn cập nhật lại.`,
     };
@@ -239,7 +239,7 @@ export const importQuizSet = async (rawJson, { overwriteExistingModes = false } 
     merged.practice = practice;
   }
 
-  const finalInfo = detectQuizModes(merged);
+  const finalInfo = detectLearningModes(merged);
   merged.availableModes = finalInfo.modes;
 
   await setDoc(docRef, sanitizeForFirestore(merged));
@@ -274,20 +274,20 @@ export const importQuizSet = async (rawJson, { overwriteExistingModes = false } 
   };
 };
 
-export const clearQuizCache = service.clearCache;
-export const getAllQuizzes = service.getAll;
-export const getQuizCatalog = service.getCatalog;
-export const getQuizzesByTag = async (tag, forceRefresh = false) => {
+export const clearLearningCache = service.clearCache;
+export const getAllLearnings = service.getAll;
+export const getLearningCatalog = service.getCatalog;
+export const getLearningsByTag = async (tag, forceRefresh = false) => {
   if (!tag || tag === 'all') {
-    return await getAllQuizzes(forceRefresh);
+    return await getAllLearnings(forceRefresh);
   }
-  const all = await getAllQuizzes(forceRefresh);
+  const all = await getAllLearnings(forceRefresh);
   return all.filter((item) => itemMatchesDynamicTag(item, tag));
 };
-export const getQuizById = service.getById;
-export const saveQuizSet = importQuizSet;
-export const updateQuizSet = async (id, data) => {
-  const modeInfo = detectQuizModes(data);
+export const getLearningById = service.getById;
+export const saveLearningSet = importLearningSet;
+export const updateLearningSet = async (id, data) => {
+  const modeInfo = detectLearningModes(data);
   return service.update(
     id,
     sanitizeForFirestore({
@@ -297,4 +297,4 @@ export const updateQuizSet = async (id, data) => {
     })
   );
 };
-export const deleteQuizSet = service.remove;
+export const deleteLearningSet = service.remove;

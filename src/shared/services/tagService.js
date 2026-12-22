@@ -27,7 +27,7 @@ const IDB_PREFIX = 'col:content_tags:';
 
 export const TAG_DATA_TYPES = [
   { value: 'flashcard', label: 'Từ vựng' },
-  { value: 'quiz', label: 'Ngữ pháp' },
+  { value: 'quiz', label: 'Bài Học' },
   { value: 'exam', label: 'Đề thi' },
 ];
 

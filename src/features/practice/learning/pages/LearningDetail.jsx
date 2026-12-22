@@ -1,8 +1,8 @@
 import React, { Suspense, useEffect, useState, useMemo } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { Result, Button, Spin } from 'antd';
-import ExerciseSession from '@/features/practice/quizzes/components/ExerciseSession';
-import { getQuizById } from '@/features/practice/quizzes/services/quizService';
+import LearningSession from '@/features/practice/learning/components/LearningSession';
+import { getLearningById } from '@/features/practice/learning/services/learningService';
 import { getChemistryById } from '@/features/practice/chemistry/quiz/services/chemistryService';
 import { useSmartBack } from '@/shared/hooks/useSmartBack';
 import { lazyWithRetry } from '@/shared/utils/lazyWithRetry';
@@ -11,7 +11,7 @@ const ChemQuizSession = lazyWithRetry(() =>
   import('@/features/practice/chemistry/quiz/components/ChemQuizSession')
 );
 
-const QuizDetail = () => {
+const LearningDetail = () => {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
   const backGrade = searchParams.get('grade');
@@ -30,14 +30,14 @@ const QuizDetail = () => {
     if (backGrade) qs.set('grade', backGrade);
     if (backTag) qs.set('tag', backTag);
     const queryStr = qs.toString();
-    return queryStr ? `/practice?${queryStr}` : '/practice';
+    return queryStr ? `/learning?${queryStr}` : '/learning';
   }, [backGrade, backTag]);
 
   const handleBackToList = useSmartBack(fallbackPath);
 
   useEffect(() => {
     let active = true;
-    const fetchQuiz = async () => {
+    const fetchLearning = async () => {
       setLoading(true);
       try {
         if (requestedSource === 'chem_quiz') {
@@ -49,23 +49,23 @@ const QuizDetail = () => {
           return;
         }
 
-        const quizRes = await getQuizById(id);
-        if (quizRes) {
+        const learningRes = await getLearningById(id);
+        if (learningRes) {
           if (active) {
-            setData(quizRes);
+            setData(learningRes);
             setResolvedSource('quizzes');
           }
           return;
         }
 
-        // Fallback: allow opening chem_quiz items directly via /practice/:id
+        // Fallback: allow opening chem_quiz items directly via /learning/:id
         const chemFallback = await getChemistryById(id);
         if (active) {
           setData(chemFallback);
           setResolvedSource(chemFallback ? 'chem_quiz' : 'quizzes');
         }
       } catch (err) {
-        console.error('Error fetching quiz:', err);
+        console.error('Error fetching learning:', err);
         if (active) {
           setData(null);
         }
@@ -75,7 +75,7 @@ const QuizDetail = () => {
         }
       }
     };
-    fetchQuiz();
+    fetchLearning();
     return () => {
       active = false;
     };
@@ -95,7 +95,7 @@ const QuizDetail = () => {
         <div className="bg-white/95 rounded-2xl shadow-lg p-6">
           <Result
             status="404"
-            title="Không tìm thấy bài tập"
+            title="Không tìm thấy bài học"
             extra={
               <Button type="primary" onClick={handleBackToList}>
                 Quay lại danh sách
@@ -126,7 +126,7 @@ const QuizDetail = () => {
     );
   }
 
-  return <ExerciseSession data={data} initialMode={initialMode} onHome={handleBackToList} />;
+  return <LearningSession data={data} initialMode={initialMode} onHome={handleBackToList} />;
 };
 
-export default QuizDetail;
+export default LearningDetail;

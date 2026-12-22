@@ -43,7 +43,7 @@ import {
   getAllFlashcards,
   deleteFlashcardSet,
 } from '@/features/practice/flashcards/services/flashcardService';
-import { getAllQuizzes, deleteQuizSet } from '@/features/practice/quizzes/services/quizService';
+import { getAllLearnings, deleteLearningSet } from '@/features/practice/learning/services/learningService';
 import { getAllExams, deleteExamSet } from '@/features/practice/exams/services/examService';
 import { getAllReadings, deleteReadingSet } from '@/features/practice/reading/services/readingService';
 import {
@@ -73,11 +73,11 @@ const CLEANUP_TARGETS = [
   },
   {
     key: 'quiz',
-    label: 'Ngữ pháp',
-    itemLabel: 'bài tập ngữ pháp',
+    label: 'Bài Học',
+    itemLabel: 'bài học',
     icon: <FileQuestion size={18} color="#52c41a" />,
-    fetchFn: getAllQuizzes,
-    deleteFn: deleteQuizSet,
+    fetchFn: getAllLearnings,
+    deleteFn: deleteLearningSet,
     supportsGrade: true,
     showQuizModes: true,
     tagDataType: 'quiz',

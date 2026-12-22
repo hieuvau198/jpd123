@@ -11,7 +11,7 @@ import {
 import LearnQuestionCard from './learn/LearnQuestionCard';
 
 /**
- * Unified mobile-first review screen for completed Exercise sessions
+ * Unified mobile-first review screen for completed Learning sessions
  * (used by both PracticeModeView and LearnStageRunner).
  *
  * Each item in `items` has shape:
@@ -26,7 +26,7 @@ import LearnQuestionCard from './learn/LearnQuestionCard';
  *   isUnanswered?: boolean,
  * }
  */
-const ExerciseReviewView = ({
+const LearningReviewView = ({
   items = [],
   initialFilter = 'all', // 'all' | 'wrong' | 'correct'
   initialIndex = 0,
@@ -380,4 +380,4 @@ const ExerciseReviewView = ({
   );
 };
 
-export default ExerciseReviewView;
+export default LearningReviewView;

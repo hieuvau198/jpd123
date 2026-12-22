@@ -25,13 +25,13 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import {
-  getAllQuizzes,
-  importQuizSet,
-  updateQuizSet,
-  deleteQuizSet,
-  detectQuizModes,
+  getAllLearnings,
+  importLearningSet,
+  updateLearningSet,
+  deleteLearningSet,
+  detectLearningModes,
   MODE_LABELS,
-} from '@/features/practice/quizzes/services/quizService';
+} from '@/features/practice/learning/services/learningService';
 import { itemMatchesDynamicTag, itemMatchesGrade } from '@/shared/services/tagService';
 import { normalizeText } from '@/shared/utils/textUtils';
 import { sortDataItems } from './dataSortUtils';
@@ -73,10 +73,10 @@ const getPracticeStats = (record) => {
   return questions > 0 ? { questions } : null;
 };
 
-const QuizManager = ({
+const LearningManager = ({
   icon,
   color = 'green',
-  uploadText = 'Import Bài tập (JSON — tự động nhận dạng chế độ Học / Thực hành)',
+  uploadText = 'Import Bài Học (JSON — tự động nhận dạng chế độ Học / Thực hành)',
   uploadColor = '#52c41a',
   externalGrade = 'all',
   externalTag = 'none',
@@ -125,7 +125,7 @@ const QuizManager = ({
 
     setLoading(true);
     try {
-      const allItems = await getAllQuizzes(forceRefresh);
+      const allItems = await getAllLearnings(forceRefresh);
       let filtered = allItems || [];
 
       if (externalGrade && externalGrade !== 'all' && externalGrade !== 'none') {
@@ -140,8 +140,8 @@ const QuizManager = ({
 
       setData(filtered);
     } catch (err) {
-      console.error('Failed to load exercises:', err);
-      message.error('Không thể tải danh sách bài tập.');
+      console.error('Failed to load learning lessons:', err);
+      message.error('Không thể tải danh sách bài học.');
     } finally {
       setLoading(false);
     }
@@ -184,7 +184,7 @@ const QuizManager = ({
           const existingTags = keepJsonTags && Array.isArray(json.tags) ? json.tags : [];
           const mergedTags = Array.from(new Set([...existingTags, ...(tags || [])]));
 
-          const result = await importQuizSet(
+          const result = await importLearningSet(
             {
               ...json,
               grade,
@@ -241,7 +241,7 @@ const QuizManager = ({
         const json = JSON.parse(text);
         if (json.id && json.id !== targetRecord.id) {
           throw new Error(
-            `ID trong file ("${json.id}") không khớp với bài tập đang chọn ("${targetRecord.id}").`
+            `ID trong file ("${json.id}") không khớp với bài học đang chọn ("${targetRecord.id}").`
           );
         }
         json.id = targetRecord.id;
@@ -249,7 +249,7 @@ const QuizManager = ({
           json.grade = targetRecord.grade;
         }
 
-        const result = await importQuizSet(json, { overwriteExistingModes });
+        const result = await importLearningSet(json, { overwriteExistingModes });
         if (result.success) {
           message.success(result.message);
           setImportFeedback({ type: 'success', text: result.message });
@@ -271,11 +271,11 @@ const QuizManager = ({
   const handleDelete = async (id) => {
     try {
       setLoading(true);
-      await deleteQuizSet(id);
-      message.success('Đã xóa bài tập.');
+      await deleteLearningSet(id);
+      message.success('Đã xóa bài học.');
       loadData(true);
     } catch {
-      message.error('Không thể xóa bài tập.');
+      message.error('Không thể xóa bài học.');
     } finally {
       setLoading(false);
     }
@@ -285,12 +285,12 @@ const QuizManager = ({
     if (selectedRowKeys.length === 0) return;
     setLoading(true);
     try {
-      await Promise.all(selectedRowKeys.map((id) => deleteQuizSet(id)));
-      message.success(`Đã xóa ${selectedRowKeys.length} bài tập.`);
+      await Promise.all(selectedRowKeys.map((id) => deleteLearningSet(id)));
+      message.success(`Đã xóa ${selectedRowKeys.length} bài học.`);
       setSelectedRowKeys([]);
       loadData(true);
     } catch {
-      message.error('Xóa một số bài tập thất bại.');
+      message.error('Xóa một số bài học thất bại.');
     } finally {
       setLoading(false);
     }
@@ -303,7 +303,7 @@ const QuizManager = ({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${record.id || 'exercise'}.json`;
+    link.download = `${record.id || 'learning'}.json`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -322,9 +322,9 @@ const QuizManager = ({
       if (!parsedJson.id) throw new Error('JSON phải có trường "id".');
 
       setLoading(true);
-      const result = await updateQuizSet(parsedJson.id, parsedJson);
+      const result = await updateLearningSet(parsedJson.id, parsedJson);
       if (result.success) {
-        message.success('Đã lưu thay đổi bài tập!');
+        message.success('Đã lưu thay đổi bài học!');
         setIsModalVisible(false);
         loadData(true);
       } else {
@@ -339,7 +339,7 @@ const QuizManager = ({
 
   const columns = [
     {
-      title: 'Bài tập',
+      title: 'Bài Học',
       dataIndex: 'title',
       key: 'title',
       render: (text, record) => {
@@ -369,7 +369,7 @@ const QuizManager = ({
       key: 'modes',
       width: 260,
       render: (_, record) => {
-        const { hasLearn, hasPractice, missingModes } = detectQuizModes(record);
+        const { hasLearn, hasPractice, missingModes } = detectLearningModes(record);
         return (
           <Space wrap size={[6, 6]}>
             <AntTag
@@ -466,7 +466,7 @@ const QuizManager = ({
             onClick={() => handleDownload(record)}
           />
           <Popconfirm
-            title="Xóa bài tập này?"
+            title="Xóa bài học này?"
             onConfirm={() => handleDelete(record.id)}
             okText="Xóa"
             cancelText="Hủy"
@@ -516,7 +516,7 @@ const QuizManager = ({
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {selectedRowKeys.length > 0 && (
             <Popconfirm
-              title={`Xóa ${selectedRowKeys.length} bài tập đã chọn?`}
+              title={`Xóa ${selectedRowKeys.length} bài học đã chọn?`}
               onConfirm={handleBulkDelete}
               okText="Xóa"
               cancelText="Hủy"
@@ -615,7 +615,7 @@ const QuizManager = ({
         open={importModalOpen}
         files={queuedFiles}
         dataType="quiz"
-        dataTypeLabel="Ngữ pháp / Bài tập"
+        dataTypeLabel="Bài Học"
         defaultGrade={
           externalGrade && externalGrade !== 'all' && externalGrade !== 'none' && externalGrade !== '__unassigned__'
             ? externalGrade
@@ -634,4 +634,4 @@ const QuizManager = ({
   );
 };
 
-export default QuizManager;
+export default LearningManager;
