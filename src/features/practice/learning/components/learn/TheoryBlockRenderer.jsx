@@ -16,7 +16,11 @@ import {
   HelpCircle,
   RotateCcw,
 } from 'lucide-react';
-import { parseHighlightMarkup } from '@/features/practice/learning/utils/learnUtils';
+import {
+  getMultipleChoiceCorrectId,
+  getMultipleChoiceOptions,
+  parseHighlightMarkup,
+} from '@/features/practice/learning/utils/learnUtils';
 
 const TONE_BADGE_CLASSES = {
   indigo: {
@@ -933,17 +937,13 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
 const QuickCheckBlock = ({ block, isLightMode = true }) => {
   const [selectedId, setSelectedId] = useState(null);
 
+  const options = getMultipleChoiceOptions(block);
+  const correctId = getMultipleChoiceCorrectId(block);
+
   useEffect(() => {
     setSelectedId(null);
-  }, [block?.prompt, block?.correct_answer]);
+  }, [block?.prompt, correctId]);
 
-  const rawOptions = Array.isArray(block.options) ? block.options : [];
-  const options = rawOptions.map((opt, idx) =>
-    typeof opt === 'object' ? opt : { id: String.fromCharCode(65 + idx), text: String(opt) }
-  );
-  const correctId = String(block.correct_answer || block.correct_id || '')
-    .trim()
-    .toUpperCase();
   const hasAnswered = selectedId !== null;
   const isCorrect = hasAnswered && String(selectedId).trim().toUpperCase() === correctId;
 

@@ -208,6 +208,115 @@ export const getSentenceOrderItems = (question) => {
 };
 
 /**
+ * Normalize multiple-choice options into [{ id, text }].
+ */
+export const getMultipleChoiceOptions = (question) => {
+  const rawOptions = Array.isArray(question?.options) ? question.options : [];
+  return rawOptions.map((opt, idx) =>
+    typeof opt === 'object' && opt !== null
+      ? {
+          id: String(opt.id ?? opt.key ?? String.fromCharCode(65 + idx)),
+          text: String(opt.text ?? opt.label ?? ''),
+        }
+      : {
+          id: String.fromCharCode(65 + idx),
+          text: String(opt),
+        }
+  );
+};
+
+/**
+ * Resolve the normalized uppercase option ID for a multiple-choice question.
+ * Supports: correct_answer, correct_option_id, correct_option, correct_id,
+ * correct (letter or 0-based index), and correct_index (0-based index).
+ */
+export const getMultipleChoiceCorrectId = (question) => {
+  if (!question) return '';
+  const options = getMultipleChoiceOptions(question);
+  const candidates = [
+    question.correct_answer,
+    question.correct_option_id,
+    question.correct_option,
+    question.correct_id,
+    question.correct,
+    question.correct_index,
+  ];
+  const raw = candidates.find(
+    (v) => v !== undefined && v !== null && String(v).trim() !== ''
+  );
+  if (raw === undefined) return '';
+
+  // Handle 0-based numeric index (e.g. correct: 0 or correct_index: 2)
+  if (typeof raw === 'number' && Number.isInteger(raw)) {
+    const opt = options[raw];
+    return String(opt?.id ?? String.fromCharCode(65 + raw))
+      .trim()
+      .toUpperCase();
+  }
+
+  const str = String(raw).trim();
+  const upper = str.toUpperCase();
+
+  // Direct match against option IDs
+  if (options.some((o) => String(o.id).trim().toUpperCase() === upper)) {
+    return upper;
+  }
+
+  // Numeric string index fallback (e.g. "0", "1", "2")
+  if (/^\d+$/.test(str)) {
+    const idx = Number(str);
+    if (idx >= 0 && idx < options.length) {
+      return String(options[idx].id).trim().toUpperCase();
+    }
+  }
+
+  // Fallback match by exact option text
+  const byText = options.find((o) => o.text.trim().toLowerCase() === str.toLowerCase());
+  if (byText) {
+    return String(byText.id).trim().toUpperCase();
+  }
+
+  return upper;
+};
+
+/**
+ * Normalize error_correction question schema across data variants
+ * (sentence_parts / parts / segments, error_part_id / error_part,
+ * accepted_corrections / accepted_answers / correct_replacement / correct_answer).
+ */
+export const getErrorCorrectionConfig = (question) => {
+  const rawParts = Array.isArray(question?.sentence_parts)
+    ? question.sentence_parts
+    : Array.isArray(question?.parts)
+    ? question.parts
+    : Array.isArray(question?.segments)
+    ? question.segments
+    : [];
+
+  const parts = rawParts.map((part) => {
+    const id = part?.id ?? part?.part_id ?? '';
+    const selectable =
+      typeof part?.selectable === 'boolean' ? part.selectable : Boolean(id);
+    return {
+      ...part,
+      id: String(id),
+      text: String(part?.text ?? ''),
+      selectable,
+    };
+  });
+
+  const errorPartId = String(question?.error_part_id ?? question?.error_part ?? '');
+
+  const acceptedCorrections = Array.isArray(question?.accepted_corrections)
+    ? question.accepted_corrections
+    : Array.isArray(question?.accepted_answers)
+    ? question.accepted_answers
+    : [question?.correct_replacement, question?.correct_answer].filter(Boolean);
+
+  return { parts, errorPartId, acceptedCorrections };
+};
+
+/**
  * Extract normalized sub-questions for a reading_comprehension question.
  */
 export const getReadingSubQuestions = (question) => {
@@ -218,24 +327,13 @@ export const getReadingSubQuestions = (question) => {
     : [];
 
   return raw.map((sq, idx) => {
-    const rawOptions = Array.isArray(sq.options) ? sq.options : [];
-    const options = rawOptions.map((opt, oIdx) =>
-      typeof opt === 'object' && opt !== null
-        ? {
-            id: String(opt.id ?? opt.key ?? String.fromCharCode(65 + oIdx)),
-            text: String(opt.text ?? ''),
-          }
-        : {
-            id: String.fromCharCode(65 + oIdx),
-            text: String(opt),
-          }
-    );
+    const options = getMultipleChoiceOptions(sq);
 
     return {
       id: String(sq.id ?? sq.qid ?? `sq_${idx + 1}`),
       prompt: String(sq.prompt ?? sq.question ?? ''),
       options,
-      correct_answer: String(sq.correct_answer ?? sq.correct_option_id ?? '').trim().toUpperCase(),
+      correct_answer: getMultipleChoiceCorrectId(sq),
       explanation: sq.explanation ? String(sq.explanation) : '',
     };
   });
@@ -293,12 +391,11 @@ export const gradeLearnQuestion = (question, answer) => {
 
   switch (question.type) {
     case 'multiple_choice': {
-      const correctId = String(question.correct_answer || question.correct_option_id || '')
-        .trim()
-        .toUpperCase();
+      const options = getMultipleChoiceOptions(question);
+      const correctId = getMultipleChoiceCorrectId(question);
       const userId = String(answer || '').trim().toUpperCase();
       const isCorrect = Boolean(userId) && userId === correctId;
-      const rightOpt = (question.options || []).find(
+      const rightOpt = options.find(
         (o) => String(o.id).trim().toUpperCase() === correctId
       );
       return {
@@ -330,20 +427,18 @@ export const gradeLearnQuestion = (question, answer) => {
     }
 
     case 'error_correction': {
-      const selectedPartId = answer?.partId || '';
+      const selectedPartId = String(answer?.partId || '');
       const typedCorrection = String(answer?.correction || '').trim();
-      const correctPartId = question.error_part_id;
-      const acceptedCorrections = Array.isArray(question.accepted_corrections)
-        ? question.accepted_corrections
-        : [question.correct_replacement].filter(Boolean);
+      const { parts, errorPartId: correctPartId, acceptedCorrections } =
+        getErrorCorrectionConfig(question);
 
-      const isPartCorrect = selectedPartId === correctPartId;
+      const isPartCorrect = Boolean(correctPartId) && selectedPartId === correctPartId;
       const isReplacementCorrect = matchesAcceptedAnswer(typedCorrection, acceptedCorrections, {
         caseSensitive: Boolean(question.case_sensitive),
       });
       const isCorrect = isPartCorrect && isReplacementCorrect;
 
-      const errorPartObj = (question.sentence_parts || []).find((p) => p.id === correctPartId);
+      const errorPartObj = parts.find((p) => p.id === correctPartId);
       return {
         isCorrect,
         isPartCorrect,

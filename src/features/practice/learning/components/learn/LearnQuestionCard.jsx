@@ -15,6 +15,9 @@ import {
   ListOrdered,
 } from 'lucide-react';
 import {
+  getErrorCorrectionConfig,
+  getMultipleChoiceCorrectId,
+  getMultipleChoiceOptions,
   getQuestionBlanks,
   getSentenceOrderItems,
   joinWordTokens,
@@ -85,15 +88,8 @@ const LearnQuestionCard = ({
   };
 
   const renderMultipleChoice = () => {
-    const rawOptions = question.options || [];
-    const options = rawOptions.map((opt, idx) =>
-      typeof opt === 'object'
-        ? opt
-        : { id: String.fromCharCode(65 + idx), text: String(opt) }
-    );
-    const correctId = String(question.correct_answer || question.correct_option_id || '')
-      .trim()
-      .toUpperCase();
+    const options = getMultipleChoiceOptions(question);
+    const correctId = getMultipleChoiceCorrectId(question);
 
     return (
       <div className="flex flex-col gap-2.5 sm:gap-3">
@@ -308,11 +304,10 @@ const LearnQuestionCard = ({
   };
 
   const renderErrorCorrection = () => {
-    const parts = question.sentence_parts || [];
-    const selectedPartId = answer?.partId || '';
+    const { parts, errorPartId: correctPartId } = getErrorCorrectionConfig(question);
+    const selectedPartId = String(answer?.partId || '');
     const typedCorrection = answer?.correction || '';
     const selectedPart = parts.find((p) => p.id === selectedPartId);
-    const correctPartId = question.error_part_id;
 
     const handleSelectPart = (partId) => {
       if (checked) return;
