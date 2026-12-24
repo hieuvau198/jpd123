@@ -1,5 +1,7 @@
 // src/components/exam/examUtils.js
 import React from 'react';
+import 'katex/dist/katex.min.css';
+import { BlockMath, InlineMath } from 'react-katex';
 
 const CONTRACTIONS_MAP = {
   "don't": 'do not',
@@ -112,43 +114,110 @@ export const parseErrorPrompt = (prompt = '') => {
   return { parts, segmentsMap };
 };
 
+const SafeExamInlineMath = ({ math }) => {
+  if (!math) return null;
+  return (
+    <span className="inline-block align-middle max-w-full overflow-x-auto">
+      <InlineMath
+        math={String(math)}
+        renderError={() => <span className="font-mono text-rose-600">{math}</span>}
+      />
+    </span>
+  );
+};
+
+const SafeExamBlockMath = ({ math }) => {
+  if (!math) return null;
+  return (
+    <div className="my-1.5 overflow-x-auto max-w-full">
+      <BlockMath
+        math={String(math)}
+        renderError={() => <span className="font-mono text-rose-600">{math}</span>}
+      />
+    </div>
+  );
+};
+
+const EXAM_INLINE_MATH_RE = /\$([^\s$][^$\n]*?[^\s$]|[^\s$])\$/g;
+
+const renderPlainOrMath = (str, keyPrefix) => {
+  if (typeof str !== 'string' || !str.includes('$')) {
+    return str;
+  }
+  const pieces = [];
+  let lastIndex = 0;
+  let match;
+  EXAM_INLINE_MATH_RE.lastIndex = 0;
+  let mIdx = 0;
+  while ((match = EXAM_INLINE_MATH_RE.exec(str)) !== null) {
+    if (match.index > lastIndex) {
+      pieces.push(
+        <React.Fragment key={`${keyPrefix}-t${mIdx}`}>
+          {str.slice(lastIndex, match.index)}
+        </React.Fragment>
+      );
+    }
+    pieces.push(<SafeExamInlineMath key={`${keyPrefix}-m${mIdx}`} math={match[1]} />);
+    lastIndex = EXAM_INLINE_MATH_RE.lastIndex;
+    mIdx += 1;
+  }
+  if (lastIndex < str.length) {
+    pieces.push(
+      <React.Fragment key={`${keyPrefix}-end`}>{str.slice(lastIndex)}</React.Fragment>
+    );
+  }
+  return pieces;
+};
+
 /**
  * Render formatted text supporting:
  * - <u>...</u> for underlined characters/words (phonetics, grammar focus)
  * - **...** for bold emphasis
+ * - $$...$$ and $...$ for KaTeX math formulas
  * - \n (and literal "\\n") for line breaks
  */
 export const renderRichText = (content) => {
   if (typeof content !== 'string') return content;
   const normalized = content.replace(/\\n/g, '\n');
 
-  return normalized.split('\n').map((line, lineIdx, lineArr) => {
-    const tokens = line.split(/(<u>.*?<\/u>|\*\*.*?\*\*)/g);
-    return (
-      <React.Fragment key={lineIdx}>
-        {tokens.map((tok, idx) => {
-          if (tok.startsWith('<u>') && tok.endsWith('</u>')) {
+  const blockParts = normalized.split(/\$\$([\s\S]*?)\$\$/g);
+  return blockParts.map((blockPart, bIdx) => {
+    if (bIdx % 2 === 1) {
+      return <SafeExamBlockMath key={`bm-${bIdx}`} math={blockPart.trim()} />;
+    }
+
+    return blockPart.split('\n').map((line, lineIdx, lineArr) => {
+      const tokens = line.split(/(<u>.*?<\/u>|\*\*.*?\*\*)/g);
+      return (
+        <React.Fragment key={`b${bIdx}-l${lineIdx}`}>
+          {tokens.map((tok, idx) => {
+            if (tok.startsWith('<u>') && tok.endsWith('</u>')) {
+              return (
+                <u
+                  key={idx}
+                  className="underline decoration-2 underline-offset-2 font-bold"
+                >
+                  {renderPlainOrMath(tok.slice(3, -4), `u-${bIdx}-${lineIdx}-${idx}`)}
+                </u>
+              );
+            }
+            if (tok.startsWith('**') && tok.endsWith('**')) {
+              return (
+                <strong key={idx} className="font-bold">
+                  {renderPlainOrMath(tok.slice(2, -2), `s-${bIdx}-${lineIdx}-${idx}`)}
+                </strong>
+              );
+            }
             return (
-              <u
-                key={idx}
-                className="underline decoration-2 underline-offset-2 font-bold"
-              >
-                {tok.slice(3, -4)}
-              </u>
+              <React.Fragment key={idx}>
+                {renderPlainOrMath(tok, `p-${bIdx}-${lineIdx}-${idx}`)}
+              </React.Fragment>
             );
-          }
-          if (tok.startsWith('**') && tok.endsWith('**')) {
-            return (
-              <strong key={idx} className="font-bold">
-                {tok.slice(2, -2)}
-              </strong>
-            );
-          }
-          return <React.Fragment key={idx}>{tok}</React.Fragment>;
-        })}
-        {lineIdx < lineArr.length - 1 && <br />}
-      </React.Fragment>
-    );
+          })}
+          {lineIdx < lineArr.length - 1 && <br />}
+        </React.Fragment>
+      );
+    });
   });
 };
 
