@@ -346,7 +346,15 @@ const LearnQuestionCard = ({
         >
           {parts.map((part, idx) => {
             if (!part.selectable) {
-              return <React.Fragment key={idx}>{part.text}</React.Fragment>;
+              return (
+                <React.Fragment key={idx}>
+                  {typeof part.text === 'string' && part.text.includes('$') ? (
+                    <InlineFormattedText content={part.text} isLightMode={isLightMode} />
+                  ) : (
+                    part.text
+                  )}
+                </React.Fragment>
+              );
             }
 
             const isSelected = selectedPartId === part.id;
@@ -386,7 +394,11 @@ const LearnQuestionCard = ({
                   checked ? 'cursor-default' : 'cursor-pointer'
                 } ${chipClass}`}
               >
-                {part.text}
+                {typeof part.text === 'string' && part.text.includes('$') ? (
+                  <InlineFormattedText content={part.text} isLightMode={isLightMode} />
+                ) : (
+                  part.text
+                )}
               </button>
             );
           })}

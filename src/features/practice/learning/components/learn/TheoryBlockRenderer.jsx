@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import 'katex/dist/katex.min.css';
+import { BlockMath, InlineMath } from 'react-katex';
 import {
   Sparkles,
   Lightbulb,
@@ -148,6 +150,30 @@ const HIGHLIGHT_VARIANTS = {
   },
 };
 
+const SafeInlineMath = ({ math }) => {
+  if (!math) return null;
+  return (
+    <span className="inline-block align-middle max-w-full overflow-x-auto">
+      <InlineMath
+        math={String(math)}
+        renderError={() => <span className="font-mono text-rose-600">{math}</span>}
+      />
+    </span>
+  );
+};
+
+const SafeBlockMath = ({ math }) => {
+  if (!math) return null;
+  return (
+    <div className="my-1.5 overflow-x-auto max-w-full">
+      <BlockMath
+        math={String(math)}
+        renderError={() => <span className="font-mono text-rose-600">{math}</span>}
+      />
+    </div>
+  );
+};
+
 const renderWithNewlines = (str) => {
   if (typeof str !== 'string') return str;
   return str.split('\n').map((line, idx, arr) => (
@@ -156,6 +182,51 @@ const renderWithNewlines = (str) => {
       {idx < arr.length - 1 && <br />}
     </React.Fragment>
   ));
+};
+
+// Matches inline math $...$ without matching currency like "$50" or "$50 to $100"
+const INLINE_MATH_RE = /\$([^\s$][^$\n]*?[^\s$]|[^\s$])\$/g;
+
+const renderTextWithMath = (str) => {
+  if (typeof str !== 'string' || !str.includes('$')) {
+    return renderWithNewlines(str);
+  }
+
+  const blockParts = str.split(/\$\$([\s\S]*?)\$\$/g);
+  return blockParts.map((blockPart, bIdx) => {
+    if (bIdx % 2 === 1) {
+      return <SafeBlockMath key={`bm-${bIdx}`} math={blockPart.trim()} />;
+    }
+    if (!blockPart.includes('$')) {
+      return <React.Fragment key={`bt-${bIdx}`}>{renderWithNewlines(blockPart)}</React.Fragment>;
+    }
+
+    const pieces = [];
+    let lastIndex = 0;
+    let match;
+    INLINE_MATH_RE.lastIndex = 0;
+    let mIdx = 0;
+    while ((match = INLINE_MATH_RE.exec(blockPart)) !== null) {
+      if (match.index > lastIndex) {
+        pieces.push(
+          <React.Fragment key={`t-${bIdx}-${mIdx}`}>
+            {renderWithNewlines(blockPart.slice(lastIndex, match.index))}
+          </React.Fragment>
+        );
+      }
+      pieces.push(<SafeInlineMath key={`m-${bIdx}-${mIdx}`} math={match[1]} />);
+      lastIndex = INLINE_MATH_RE.lastIndex;
+      mIdx += 1;
+    }
+    if (lastIndex < blockPart.length) {
+      pieces.push(
+        <React.Fragment key={`t-${bIdx}-end`}>
+          {renderWithNewlines(blockPart.slice(lastIndex))}
+        </React.Fragment>
+      );
+    }
+    return <React.Fragment key={`bp-${bIdx}`}>{pieces}</React.Fragment>;
+  });
 };
 
 export const InlineFormattedText = ({ content, segments, isLightMode = true, tone = 'indigo' }) => {
@@ -176,13 +247,13 @@ export const InlineFormattedText = ({ content, segments, isLightMode = true, ton
                 key={idx}
                 className={`inline-block px-1.5 py-0.5 mx-0.5 rounded-md border font-bold ${segTone}`}
               >
-                {renderWithNewlines(seg.text)}
+                {renderTextWithMath(seg.text)}
               </span>
             );
           }
           return (
             <span key={idx} className={seg.bold ? 'font-bold' : ''}>
-              {renderWithNewlines(seg.text)}
+              {renderTextWithMath(seg.text)}
             </span>
           );
         })}
@@ -199,10 +270,10 @@ export const InlineFormattedText = ({ content, segments, isLightMode = true, ton
             key={idx}
             className={`inline-block px-1.5 py-0.5 mx-0.5 rounded-md border font-bold ${badgeStyle}`}
           >
-            {renderWithNewlines(part.text)}
+            {renderTextWithMath(part.text)}
           </span>
         ) : (
-          <React.Fragment key={idx}>{renderWithNewlines(part.text)}</React.Fragment>
+          <React.Fragment key={idx}>{renderTextWithMath(part.text)}</React.Fragment>
         )
       )}
     </>
@@ -793,7 +864,7 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
                       isLightMode ? 'text-slate-900' : 'text-white'
                     }`}
                   >
-                    {part.text}
+                    <InlineFormattedText content={part.text} isLightMode={isLightMode} />
                   </span>
                   {part.label && (
                     <span
