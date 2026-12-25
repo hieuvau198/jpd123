@@ -1,7 +1,16 @@
 // src/components/exam/questions/SentenceRewriteQuestion.jsx
-import React, { useState, useEffect } from 'react';
-import { Brain, PenLine, Languages } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Brain, PenLine, Languages, RotateCcw } from 'lucide-react';
 import { normalizeAnswerText, renderRichText } from '@/features/practice/exams/components/examUtils';
+
+const escapeRegExp = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const stripLeadingPrefix = (text, trimmedPrefix) => {
+  const str = String(text ?? '');
+  if (!trimmedPrefix) return str;
+  const re = new RegExp(`^${escapeRegExp(trimmedPrefix)}(?:[ \\t]+|$)`, 'i');
+  return str.replace(re, '');
+};
 
 const SentenceRewriteQuestion = ({
   question,
@@ -19,6 +28,7 @@ const SentenceRewriteQuestion = ({
     : [question.correct_answer].filter(Boolean);
 
   const [showTranslation, setShowTranslation] = useState(false);
+  const textareaRef = useRef(null);
 
   useEffect(() => {
     setShowTranslation(false);
@@ -26,6 +36,110 @@ const SentenceRewriteQuestion = ({
 
   const translationText = String(question.prompt_vi || question.meaning || '').trim();
   const canTranslate = practiceMode && Boolean(translationText);
+
+  const trimmedPrefix = String(question.prefix || '').trim();
+  const hasPrefix = Boolean(trimmedPrefix);
+  const lockedPrefix = hasPrefix ? `${trimmedPrefix} ` : '';
+  const suffix = String(question.suffix || '').trim();
+
+  // Keep user remainder cleanly separated from lockedPrefix (even if saved attempt stored full sentence)
+  const userRemainder = hasPrefix ? stripLeadingPrefix(value, trimmedPrefix) : String(value ?? '');
+  const textareaValue = hasPrefix ? `${lockedPrefix}${userRemainder}` : userRemainder;
+  const showTrailingSuffix =
+    Boolean(suffix) &&
+    Boolean(userRemainder.trim()) &&
+    !userRemainder.trimEnd().endsWith(suffix);
+
+  const snapCaretAfterPrefix = (el, toEnd = false) => {
+    if (!el || !hasPrefix) return;
+    const pos = toEnd ? el.value.length : lockedPrefix.length;
+    requestAnimationFrame(() => {
+      if (document.activeElement === el) {
+        try {
+          el.setSelectionRange(pos, pos);
+        } catch {
+          // ignore on unsupported selection states
+        }
+      }
+    });
+  };
+
+  const handleFocus = (e) => {
+    if (!hasPrefix || submitted) return;
+    const el = e.target;
+    if (!userRemainder) {
+      snapCaretAfterPrefix(el, true);
+    } else if (el.selectionStart < lockedPrefix.length && el.selectionEnd <= lockedPrefix.length) {
+      snapCaretAfterPrefix(el, false);
+    }
+  };
+
+  const handleKeyDown = (e) => {
+    if (submitted) return;
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      return;
+    }
+    if (!hasPrefix) return;
+    const el = e.target;
+    const start = el.selectionStart ?? 0;
+    const end = el.selectionEnd ?? 0;
+
+    if (e.key === 'Backspace' && start <= lockedPrefix.length && end <= lockedPrefix.length) {
+      e.preventDefault();
+    } else if (e.key === 'ArrowLeft' && start <= lockedPrefix.length && end <= lockedPrefix.length) {
+      e.preventDefault();
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      el.setSelectionRange(lockedPrefix.length, lockedPrefix.length);
+    }
+  };
+
+  const handleChange = (e) => {
+    const raw = e.target.value.replace(/\r?\n/g, ' ');
+    if (!hasPrefix) {
+      onChange(raw);
+      return;
+    }
+
+    if (!raw.trim()) {
+      onChange('');
+      snapCaretAfterPrefix(e.target, false);
+      return;
+    }
+
+    if (raw.toLowerCase().startsWith(trimmedPrefix.toLowerCase())) {
+      let nextRemainder = raw.slice(trimmedPrefix.length);
+      if (nextRemainder.startsWith(' ')) {
+        nextRemainder = nextRemainder.slice(1);
+      }
+      // Prevent accidental prefix duplication when pasting a full sentence
+      if (nextRemainder.length - userRemainder.length > 2) {
+        nextRemainder = stripLeadingPrefix(nextRemainder, trimmedPrefix);
+      }
+      onChange(nextRemainder);
+      return;
+    }
+
+    // User tried to edit inside lockedPrefix (e.g. mobile keyboard backspace)
+    if (!userRemainder && raw.length < lockedPrefix.length) {
+      onChange('');
+      snapCaretAfterPrefix(e.target, false);
+      return;
+    }
+
+    // Preserve user's existing text and return caret right after lockedPrefix
+    snapCaretAfterPrefix(e.target, false);
+  };
+
+  const handleClearInput = () => {
+    if (submitted) return;
+    onChange('');
+    if (textareaRef.current) {
+      textareaRef.current.focus();
+      snapCaretAfterPrefix(textareaRef.current, false);
+    }
+  };
 
   const cardBg = isLightMode
     ? 'bg-white border-slate-200 text-slate-800'
@@ -41,17 +155,21 @@ const SentenceRewriteQuestion = ({
       : 'border-rose-500/70'
     : '';
 
-  const inputStateClass = submitted
+  const editorBoxStateClass = submitted
     ? result?.isCorrect
       ? isLightMode
-        ? 'bg-emerald-50 border-emerald-500 text-emerald-900 font-medium'
+        ? 'bg-emerald-50 border-emerald-500 text-emerald-900'
         : 'bg-[#063024] border-emerald-500 text-emerald-200'
       : isLightMode
       ? 'bg-rose-50 border-rose-500 text-rose-900'
       : 'bg-[#3b0f1d] border-rose-500 text-rose-200'
     : isLightMode
-    ? 'bg-slate-50 border-slate-300 text-slate-900 focus:border-indigo-500 focus:bg-white'
-    : 'bg-[#05081f] border-slate-700 text-white focus:border-cyan-400';
+    ? 'bg-slate-50 border-slate-300 text-slate-900 focus-within:border-indigo-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-indigo-100'
+    : 'bg-[#05081f] border-slate-700 text-white focus-within:border-cyan-400 focus-within:ring-2 focus-within:ring-cyan-500/20';
+
+  // Exact shared typography between mirror layer and textarea to guarantee pixel-accurate caret alignment
+  const sharedTypographyClass =
+    'col-start-1 row-start-1 w-full min-h-[76px] sm:min-h-[64px] px-3 sm:px-3.5 py-2.5 text-[15.5px] sm:text-base font-medium leading-relaxed whitespace-pre-wrap break-words font-sans tracking-normal';
 
   return (
     <div
@@ -75,7 +193,7 @@ const SentenceRewriteQuestion = ({
                     ? result?.isCorrect
                       ? 'bg-emerald-500 text-white'
                       : 'bg-rose-500 text-white'
-                    : String(value || '').trim()
+                    : String(userRemainder || '').trim()
                     ? 'bg-indigo-600 text-white'
                     : isLightMode
                     ? 'bg-slate-200/80 text-slate-700'
@@ -144,43 +262,149 @@ const SentenceRewriteQuestion = ({
           )}
         </div>
 
-        {/* Rewrite input box with optional prefix */}
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-          <div className="flex items-center gap-1.5 text-sm font-semibold text-indigo-600 shrink-0">
-            <PenLine size={15} />
-            <span>→</span>
-            {question.prefix && (
-              <span
-                className={`px-2.5 py-1.5 rounded-lg border text-[15px] sm:text-base font-semibold ${
+        {/* Unified Multi-line Full-Sentence Editor (inline locked prefix + auto-growing textarea + suffix) */}
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <div
+              className={`flex items-center gap-1.5 text-xs sm:text-sm font-semibold ${
+                isLightMode ? 'text-indigo-700' : 'text-cyan-300'
+              }`}
+            >
+              <PenLine size={14} className="shrink-0" />
+              <span>Câu viết lại của bạn</span>
+              {hasPrefix && !submitted && (
+                <span
+                  className={`font-normal ${
+                    isLightMode ? 'text-slate-500' : 'text-slate-400'
+                  }`}
+                >
+                  (đã có sẵn phần đầu)
+                </span>
+              )}
+            </div>
+
+            {!submitted && userRemainder.length > 0 && (
+              <button
+                type="button"
+                onClick={handleClearInput}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
                   isLightMode
-                    ? 'bg-indigo-50 border-indigo-200 text-indigo-900'
-                    : 'bg-indigo-950/60 border-indigo-500/40 text-indigo-200'
+                    ? 'text-slate-500 hover:text-rose-600 hover:bg-rose-50'
+                    : 'text-slate-400 hover:text-rose-300 hover:bg-rose-950/40'
                 }`}
               >
-                {question.prefix}
-              </span>
+                <RotateCcw size={12} />
+                <span>Xóa</span>
+              </button>
             )}
           </div>
 
-          <div className="flex-1 flex items-center gap-1.5">
-            <input
-              type="text"
-              disabled={submitted}
-              value={value}
-              onChange={(e) => onChange(e.target.value)}
-              placeholder={
-                question.prefix
-                  ? 'Viết tiếp phần còn lại của câu...'
-                  : 'Viết lại câu hoàn chỉnh...'
-              }
-              autoComplete="off"
-              spellCheck={false}
-              className={`w-full px-3 sm:px-3.5 py-2.5 rounded-xl border-2 text-[15px] sm:text-base outline-none transition-all ${inputStateClass}`}
-            />
-            {question.suffix && (
-              <span className="font-bold text-lg text-slate-500 shrink-0">
-                {question.suffix}
-              </span>
+          <div className={`rounded-xl border-2 transition-all overflow-hidden ${editorBoxStateClass}`}>
+            {submitted ? (
+              <div className={sharedTypographyClass}>
+                {hasPrefix && (
+                  <>
+                    <span
+                      className={
+                        result?.isCorrect
+                          ? isLightMode
+                            ? 'bg-emerald-200/70 text-emerald-950 rounded-[3px]'
+                            : 'bg-emerald-800/60 text-emerald-100 rounded-[3px]'
+                          : isLightMode
+                          ? 'bg-indigo-100/80 text-indigo-900 rounded-[3px]'
+                          : 'bg-indigo-900/60 text-cyan-200 rounded-[3px]'
+                      }
+                    >
+                      {trimmedPrefix}
+                    </span>
+                    <span> </span>
+                  </>
+                )}
+                {userRemainder.trim() ? (
+                  <>
+                    <span>{userRemainder}</span>
+                    {showTrailingSuffix && <span className="opacity-65">{suffix}</span>}
+                  </>
+                ) : (
+                  <span className="italic opacity-60 font-normal">Chưa trả lời</span>
+                )}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 grid-rows-1 relative">
+                {/* Synchronized Mirror Layer: drives full auto-height & visually styles locked prefix + placeholder + suffix */}
+                <div
+                  aria-hidden="true"
+                  className={`${sharedTypographyClass} pointer-events-none select-none ${
+                    hasPrefix ? '' : 'invisible'
+                  }`}
+                >
+                  {hasPrefix ? (
+                    <>
+                      <span
+                        className={
+                          isLightMode
+                            ? 'bg-indigo-100/85 text-indigo-800 rounded-[3px]'
+                            : 'bg-indigo-900/65 text-cyan-200 rounded-[3px]'
+                        }
+                      >
+                        {trimmedPrefix}
+                      </span>
+                      <span> </span>
+                      {userRemainder ? (
+                        <>
+                          <span>{userRemainder}</span>
+                          {showTrailingSuffix && (
+                            <span className={isLightMode ? 'text-slate-400' : 'text-slate-500'}>
+                              {suffix}
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <span
+                          className={
+                            isLightMode
+                              ? 'text-slate-400 font-normal'
+                              : 'text-slate-500 font-normal'
+                          }
+                        >
+                          viết tiếp phần còn lại...
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <span>{userRemainder || ' '}</span>
+                  )}
+                  {'\u200b'}
+                </div>
+
+                {/* Native Auto-Growing Multi-Line Textarea */}
+                <textarea
+                  ref={textareaRef}
+                  rows={1}
+                  disabled={submitted}
+                  value={textareaValue}
+                  onChange={handleChange}
+                  onFocus={handleFocus}
+                  onClick={handleFocus}
+                  onKeyDown={handleKeyDown}
+                  data-submit-on-enter="true"
+                  enterKeyHint="done"
+                  placeholder={hasPrefix ? undefined : 'Viết lại câu hoàn chỉnh...'}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="sentences"
+                  spellCheck={false}
+                  className={`${sharedTypographyClass} resize-none overflow-hidden border-0 bg-transparent outline-none m-0 ${
+                    hasPrefix
+                      ? isLightMode
+                        ? 'text-transparent [-webkit-text-fill-color:transparent] caret-indigo-600 selection:bg-indigo-200/60'
+                        : 'text-transparent [-webkit-text-fill-color:transparent] caret-cyan-400 selection:bg-cyan-500/30'
+                      : isLightMode
+                      ? 'text-slate-900 placeholder:text-slate-400 placeholder:font-normal'
+                      : 'text-white placeholder:text-slate-500 placeholder:font-normal'
+                  }`}
+                />
+              </div>
             )}
           </div>
         </div>

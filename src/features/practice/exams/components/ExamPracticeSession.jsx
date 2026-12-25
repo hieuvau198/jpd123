@@ -431,7 +431,7 @@ const ExamPracticeSession = ({
         return;
       }
       const tagName = e.target?.tagName;
-      if (tagName === 'TEXTAREA') return;
+      if (tagName === 'TEXTAREA' && e.target?.dataset?.submitOnEnter !== 'true') return;
 
       if (!checked && canCheck) {
         e.preventDefault();
