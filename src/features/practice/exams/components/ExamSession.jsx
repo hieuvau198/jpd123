@@ -886,7 +886,7 @@ const ExamSession = ({
                         })}
                       </div>
                     ) : (
-                      <div className="px-2.5 pt-2.5 sm:px-0 sm:pt-0 flex flex-col gap-3 sm:gap-4">
+                      <div className="px-0 pt-2 sm:pt-0 flex flex-col gap-2.5 sm:gap-4">
                         {filteredItems.map((item) => renderSingleQuestion(item, false))}
                       </div>
                     )}

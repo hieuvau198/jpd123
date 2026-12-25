@@ -616,11 +616,11 @@ const PracticeReadingPassage = ({
 
     return (
       <div
-        className={`sticky top-0 z-20 -mx-2 sm:mx-0 border-y sm:border sm:rounded-xl overflow-hidden shadow-sm transition-all flex flex-col ${passageBoxClass}`}
+        className={`sticky top-0 z-20 mx-0 border-x-0 border-t-0 border-b sm:border sm:rounded-xl overflow-hidden shadow-sm transition-all flex flex-col ${passageBoxClass}`}
       >
         {/* Compact Passage Header Bar */}
         <div
-          className={`shrink-0 px-2.5 py-2 flex items-center justify-between gap-1.5 ${
+          className={`shrink-0 px-3 py-2 flex items-center justify-between gap-1.5 ${
             passageMode !== 'collapsed'
               ? `border-b ${isLightMode ? 'border-amber-200' : 'border-slate-700'}`
               : ''

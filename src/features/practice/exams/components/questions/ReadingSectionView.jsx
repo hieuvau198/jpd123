@@ -140,7 +140,7 @@ const ReadingSectionView = ({
     const passageText = section.passage || '';
     if (!isCloze) {
       return (
-        <div className="space-y-3 text-[15px] sm:text-base lg:text-[17px] leading-relaxed text-justify">
+        <div className="space-y-3 text-[15.5px] sm:text-base lg:text-[17px] leading-relaxed text-left sm:text-justify">
           {passageText.split(/\n\s*\n/).map((para, idx) => (
             <p key={idx} className="m-0">
               {renderRichText(para)}
@@ -154,7 +154,7 @@ const ReadingSectionView = ({
     const parts = passageText.split(/(\[(?:blank_)?\d+\])/g);
 
     return (
-      <div className="text-[15px] sm:text-base lg:text-[17px] leading-[2.05] text-justify whitespace-pre-wrap">
+      <div className="text-[15.5px] sm:text-base lg:text-[17px] leading-[2.05] text-left sm:text-justify whitespace-pre-wrap">
         {parts.map((part, idx) => {
           const match = part.match(/^\[(?:blank_)?(\d+)\]$/);
           if (!match) {
@@ -259,7 +259,7 @@ const ReadingSectionView = ({
         >
           {/* Compact Passage Header Bar */}
           <div
-            className={`px-3.5 py-2 flex items-center justify-between gap-2 ${
+            className={`px-3 py-2 flex items-center justify-between gap-2 ${
               passageMode !== 'collapsed'
                 ? `border-b ${isLightMode ? 'border-amber-200' : 'border-slate-700'}`
                 : ''
@@ -342,7 +342,7 @@ const ReadingSectionView = ({
           {/* Scrollable Passage Content */}
           {passageMode !== 'collapsed' && (
             <div
-              className={`px-3.5 py-3 overflow-y-auto overscroll-contain ${passageBodyMaxHeight}`}
+              className={`px-3 py-2.5 overflow-y-auto overscroll-contain ${passageBodyMaxHeight}`}
             >
               {renderPassage()}
             </div>
@@ -351,7 +351,7 @@ const ReadingSectionView = ({
 
         {/* Questions List Strip */}
         <div
-          className={`px-3.5 py-2 flex items-center justify-between gap-2 text-xs font-semibold ${
+          className={`px-3 py-2 flex items-center justify-between gap-2 text-xs font-semibold ${
             isLightMode ? 'text-slate-600' : 'text-slate-400'
           }`}
         >

@@ -99,7 +99,7 @@ const CollapsibleQuestionItem = ({
         type="button"
         onClick={onToggle}
         aria-expanded={isOpen}
-        className="w-full px-3.5 py-3 flex items-center gap-2.5 text-left bg-transparent border-none cursor-pointer select-none"
+        className="w-full px-3 py-2.5 flex items-center gap-2.5 text-left bg-transparent border-none cursor-pointer select-none"
       >
         <span
           className={`shrink-0 inline-flex items-center justify-center min-w-[28px] h-7 px-1.5 rounded-lg text-xs font-bold transition-colors ${badgeClass}`}
@@ -157,7 +157,7 @@ const CollapsibleQuestionItem = ({
 
       {/* Dropdown content */}
       {isOpen && (
-        <div className="px-3.5 pb-3.5 pt-0.5">
+        <div className="px-3 pb-3 pt-0.5">
           {children}
 
           {(hasPrev || hasNext) && (

@@ -48,23 +48,23 @@ const FindErrorQuestion = ({
   const statusBorder = submitted
     ? result?.isCorrect
       ? isLightMode
-        ? 'border-emerald-400 ring-1 ring-emerald-200'
+        ? 'border-emerald-400 sm:ring-1 sm:ring-emerald-200'
         : 'border-emerald-500/70'
       : isLightMode
-      ? 'border-rose-400 ring-1 ring-rose-200'
+      ? 'border-rose-400 sm:ring-1 sm:ring-rose-200'
       : 'border-rose-500/70'
     : '';
 
   return (
     <div
       id={`exam-q-${qNumber}`}
-      className={`rounded-xl border p-3 sm:p-5 transition-all scroll-mt-28 ${cardBg} ${statusBorder}`}
+      className={`rounded-none sm:rounded-xl border-x-0 border-y sm:border px-3 py-3 sm:p-5 transition-all scroll-mt-28 ${cardBg} ${statusBorder}`}
     >
-      {/* Sentence with clickable underlined A/B/C/D segments */}
-      <div className="mb-3.5">
-        <div className="flex items-start gap-2 sm:gap-3">
+      {/* Top Meta Bar + Full-width sentence with clickable underlined A/B/C/D segments */}
+      <div className="mb-3">
+        <div className="flex items-center justify-between gap-2 mb-2">
           <span
-            className={`shrink-0 inline-flex items-center justify-center min-w-[28px] h-7 sm:min-w-[32px] sm:h-8 px-1.5 sm:px-2 rounded-lg text-xs sm:text-sm font-bold ${
+            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold tracking-wide ${
               submitted
                 ? result?.isCorrect
                   ? 'bg-emerald-500 text-white'
@@ -76,73 +76,8 @@ const FindErrorQuestion = ({
                 : 'bg-slate-800 text-slate-300'
             }`}
           >
-            {qNumber}
+            Câu {qNumber}
           </span>
-
-          <div className="flex-1 min-w-0 text-[15px] sm:text-[17px] leading-[2.25] font-medium">
-            {parts.map((part, idx) => {
-              if (part.type === 'text') {
-                return <React.Fragment key={idx}>{renderRichText(part.content)}</React.Fragment>;
-              }
-
-              const isSelected = value === part.label;
-              const isCorrectSeg = part.label === correctId;
-              const isEliminated = !submitted && eliminatedSet.has(part.label);
-
-              let segClass = isLightMode
-                ? 'border-slate-500 hover:bg-indigo-50 text-slate-900'
-                : 'border-cyan-400/70 hover:bg-cyan-950/60 text-slate-100';
-
-              if (submitted) {
-                if (isCorrectSeg) {
-                  segClass = isLightMode
-                    ? 'bg-emerald-100 border-emerald-600 text-emerald-900 font-bold'
-                    : 'bg-emerald-900/60 border-emerald-400 text-emerald-200 font-bold';
-                } else if (isSelected && !isCorrectSeg) {
-                  segClass = isLightMode
-                    ? 'bg-rose-100 border-rose-600 text-rose-900 font-bold'
-                    : 'bg-rose-900/60 border-rose-400 text-rose-200 font-bold';
-                }
-              } else if (isSelected) {
-                segClass = isLightMode
-                  ? 'bg-indigo-100 border-indigo-600 text-indigo-900 font-bold'
-                  : 'bg-cyan-900/60 border-cyan-300 text-cyan-200 font-bold';
-              } else if (isEliminated) {
-                segClass = isLightMode
-                  ? 'border-slate-300 text-slate-400 opacity-45 line-through'
-                  : 'border-slate-700 text-slate-500 opacity-45 line-through';
-              }
-
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  disabled={submitted}
-                  onClick={() => onChange(part.label)}
-                  className={`inline-flex items-baseline gap-1 mx-0.5 px-1.5 py-0.5 rounded-md border-b-2 transition-all align-baseline ${
-                    submitted ? 'cursor-default' : 'cursor-pointer'
-                  } ${segClass}`}
-                >
-                  <span>{part.content}</span>
-                  <sup
-                    className={`text-[11px] font-extrabold px-1 rounded ${
-                      submitted && isCorrectSeg
-                        ? 'bg-emerald-600 text-white'
-                        : submitted && isSelected && !isCorrectSeg
-                        ? 'bg-rose-600 text-white'
-                        : !submitted && isSelected
-                        ? 'bg-indigo-600 text-white'
-                        : isLightMode
-                        ? 'bg-slate-200 text-slate-700'
-                        : 'bg-slate-700 text-slate-200'
-                    }`}
-                  >
-                    {part.label}
-                  </sup>
-                </button>
-              );
-            })}
-          </div>
 
           {canTranslate && (
             <button
@@ -154,7 +89,7 @@ const FindErrorQuestion = ({
                   return next;
                 });
               }}
-              className={`shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+              className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs font-bold cursor-pointer transition-colors ${
                 showTranslation
                   ? isLightMode
                     ? 'bg-sky-100 border-sky-400 text-sky-900'
@@ -164,15 +99,80 @@ const FindErrorQuestion = ({
                   : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-sky-500/60 hover:text-sky-300'
               }`}
             >
-              <Languages size={14} />
+              <Languages size={13} />
               <span>{showTranslation ? 'Ẩn dịch' : 'Dịch'}</span>
             </button>
           )}
         </div>
 
+        <div className="text-[15.5px] sm:text-[17px] leading-[2.25] font-medium">
+          {parts.map((part, idx) => {
+            if (part.type === 'text') {
+              return <React.Fragment key={idx}>{renderRichText(part.content)}</React.Fragment>;
+            }
+
+            const isSelected = value === part.label;
+            const isCorrectSeg = part.label === correctId;
+            const isEliminated = !submitted && eliminatedSet.has(part.label);
+
+            let segClass = isLightMode
+              ? 'border-slate-500 hover:bg-indigo-50 text-slate-900'
+              : 'border-cyan-400/70 hover:bg-cyan-950/60 text-slate-100';
+
+            if (submitted) {
+              if (isCorrectSeg) {
+                segClass = isLightMode
+                  ? 'bg-emerald-100 border-emerald-600 text-emerald-900 font-bold'
+                  : 'bg-emerald-900/60 border-emerald-400 text-emerald-200 font-bold';
+              } else if (isSelected && !isCorrectSeg) {
+                segClass = isLightMode
+                  ? 'bg-rose-100 border-rose-600 text-rose-900 font-bold'
+                  : 'bg-rose-900/60 border-rose-400 text-rose-200 font-bold';
+              }
+            } else if (isSelected) {
+              segClass = isLightMode
+                ? 'bg-indigo-100 border-indigo-600 text-indigo-900 font-bold'
+                : 'bg-cyan-900/60 border-cyan-300 text-cyan-200 font-bold';
+            } else if (isEliminated) {
+              segClass = isLightMode
+                ? 'border-slate-300 text-slate-400 opacity-45 line-through'
+                : 'border-slate-700 text-slate-500 opacity-45 line-through';
+            }
+
+            return (
+              <button
+                key={idx}
+                type="button"
+                disabled={submitted}
+                onClick={() => onChange(part.label)}
+                className={`inline-flex items-baseline gap-1 mx-0.5 px-1.5 py-0.5 rounded-md border-b-2 transition-all align-baseline ${
+                  submitted ? 'cursor-default' : 'cursor-pointer'
+                } ${segClass}`}
+              >
+                <span>{part.content}</span>
+                <sup
+                  className={`text-[11px] font-extrabold px-1 rounded ${
+                    submitted && isCorrectSeg
+                      ? 'bg-emerald-600 text-white'
+                      : submitted && isSelected && !isCorrectSeg
+                      ? 'bg-rose-600 text-white'
+                      : !submitted && isSelected
+                      ? 'bg-indigo-600 text-white'
+                      : isLightMode
+                      ? 'bg-slate-200 text-slate-700'
+                      : 'bg-slate-700 text-slate-200'
+                  }`}
+                >
+                  {part.label}
+                </sup>
+              </button>
+            );
+          })}
+        </div>
+
         {showTranslation && question.prompt_vi && (
           <div
-            className={`mt-2 text-[15px] sm:text-base leading-relaxed px-2.5 sm:px-3 py-2 rounded-lg border-l-3 ${
+            className={`mt-2 text-[15px] sm:text-base leading-relaxed px-3 py-2 rounded-lg border-l-3 ${
               isLightMode
                 ? 'bg-sky-50/90 border-sky-400 text-sky-950'
                 : 'bg-sky-950/50 border-sky-400 text-sky-100'
@@ -228,7 +228,7 @@ const FindErrorQuestion = ({
                 submitted ? 'cursor-default' : 'cursor-pointer'
               } ${btnStyle}`}
             >
-              <span className="truncate">
+              <span className="leading-snug break-words min-w-0">
                 <strong className="mr-1">{opt.id}.</strong>
                 {opt.text}
               </span>
@@ -246,7 +246,7 @@ const FindErrorQuestion = ({
       {/* Correction & explanation after submit */}
       {submitted && (question.correction || question.explanation) && (
         <div
-          className={`mt-3.5 p-3 sm:p-3.5 rounded-lg border text-[15px] sm:text-base leading-relaxed flex flex-col gap-2 ${
+          className={`mt-3 -mx-3 px-3 py-2.5 border-y sm:mx-0 sm:mt-3.5 sm:p-3.5 sm:rounded-lg sm:border text-[15px] sm:text-base leading-relaxed flex flex-col gap-2 ${
             isLightMode
               ? 'bg-blue-50/70 border-blue-200 text-slate-800'
               : 'bg-[#101c42] border-sky-500/35 text-slate-200'

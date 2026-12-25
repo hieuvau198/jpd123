@@ -35,7 +35,7 @@ const PracticeHintPanel = ({
   return (
     <div className="flex flex-col gap-2">
       {/* Compact Trigger Row */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="px-3 sm:px-0 flex flex-wrap items-center justify-between gap-2">
         {hasMoreSteps ? (
           <button
             type="button"
@@ -76,10 +76,10 @@ const PracticeHintPanel = ({
         )}
       </div>
 
-      {/* Revealed Hint Cards */}
+      {/* Revealed Hint Cards — Edge-to-edge on mobile; rounded card on sm+ */}
       {visibleSteps.length > 0 && (
         <div
-          className={`rounded-xl border divide-y overflow-hidden ${
+          className={`rounded-none sm:rounded-xl border-x-0 border-y sm:border divide-y overflow-hidden ${
             isLightMode
               ? 'bg-amber-50/75 border-amber-200 divide-amber-200/70 text-slate-800'
               : 'bg-[#10183c] border-amber-500/35 divide-amber-500/25 text-slate-100'

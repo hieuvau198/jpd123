@@ -967,13 +967,13 @@ const ExamPracticeSession = ({
       {/* PHASE 1: PRACTICING */}
       {phase === 'practicing' && currentItem && (
         <div
-          className={`mx-auto px-2 sm:px-4 pt-2.5 sm:pt-4 flex flex-col gap-2.5 sm:gap-4 ${
-            isReadingQuestion ? 'max-w-7xl' : 'max-w-3xl'
+          className={`mx-auto px-0 sm:px-4 pt-0 sm:pt-4 flex flex-col ${
+            isReadingQuestion ? 'gap-0 sm:gap-4 max-w-7xl' : 'gap-1.5 sm:gap-4 max-w-3xl'
           }`}
         >
-          {/* Compact Top Status Bar */}
+          {/* Compact Top Status Bar — Edge-to-edge on mobile */}
           <div
-            className={`rounded-xl sm:rounded-2xl border px-2.5 sm:px-3.5 py-2 sm:py-2.5 flex flex-col gap-2 shadow-sm ${
+            className={`rounded-none sm:rounded-2xl border-x-0 border-t-0 border-b sm:border px-3 sm:px-3.5 py-2 sm:py-2.5 flex flex-col gap-2 sm:shadow-sm ${
               isLightMode
                 ? 'bg-white border-slate-200'
                 : 'bg-[#08102d] border-slate-800'
@@ -1043,14 +1043,14 @@ const ExamPracticeSession = ({
             </div>
           </div>
 
-          {/* Main Question Area (mobile split sticky passage + question; desktop 2-column) */}
+          {/* Main Question Area (mobile edge-to-edge sticky passage + question; desktop 2-column) */}
           <div
             className={
               isReadingQuestion
                 ? isCompactViewport
-                  ? 'flex flex-col gap-2.5'
+                  ? 'flex flex-col gap-0 sm:gap-3'
                   : 'grid grid-cols-1 lg:grid-cols-12 gap-5 items-start'
-                : 'flex flex-col gap-3 sm:gap-4'
+                : 'flex flex-col gap-0 sm:gap-4'
             }
           >
             {isReadingQuestion &&
@@ -1064,7 +1064,7 @@ const ExamPracticeSession = ({
               className={
                 isReadingQuestion && !isCompactViewport
                   ? 'lg:col-span-6 flex flex-col gap-4'
-                  : 'flex flex-col gap-3 sm:gap-4'
+                  : 'flex flex-col gap-2.5 sm:gap-4'
               }
             >
               {renderCurrentQuestionCard()}
@@ -1087,7 +1087,7 @@ const ExamPracticeSession = ({
               />
 
               {/* Action Footer */}
-              <div className="flex items-center justify-end pt-1">
+              <div className="flex items-center justify-end px-3 sm:px-0 pt-0.5 pb-4 sm:pt-1 sm:pb-0">
                 {!checked ? (
                   <button
                     type="button"

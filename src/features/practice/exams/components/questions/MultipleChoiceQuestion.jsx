@@ -50,10 +50,10 @@ const MultipleChoiceQuestion = ({
   const statusBorder = submitted
     ? result?.isCorrect
       ? isLightMode
-        ? 'border-emerald-400 ring-1 ring-emerald-200'
+        ? 'border-emerald-400 sm:ring-1 sm:ring-emerald-200'
         : 'border-emerald-500/70'
       : isLightMode
-      ? 'border-rose-400 ring-1 ring-rose-200'
+      ? 'border-rose-400 sm:ring-1 sm:ring-rose-200'
       : 'border-rose-500/70'
     : '';
 
@@ -73,56 +73,64 @@ const MultipleChoiceQuestion = ({
       className={
         embedded
           ? 'transition-all'
-          : `rounded-xl border p-3 sm:p-5 transition-all scroll-mt-28 ${cardBg} ${statusBorder}`
+          : `rounded-none sm:rounded-xl border-x-0 border-y sm:border px-3 py-3 sm:p-5 transition-all scroll-mt-28 ${cardBg} ${statusBorder}`
       }
     >
-      {/* Question prompt */}
+      {/* Top Meta Bar + Full-width Prompt */}
       {(!embedded || hasPrompt || canTranslate) && (
-        <div className={embedded ? 'mb-2.5' : 'mb-3.5'}>
-          <div className="flex items-start gap-2 sm:gap-3">
-            {!embedded && (
-              <span
-                className={`shrink-0 inline-flex items-center justify-center min-w-[28px] h-7 sm:min-w-[32px] sm:h-8 px-1.5 sm:px-2 rounded-lg text-xs sm:text-sm font-bold ${
-                  submitted
-                    ? result?.isCorrect
-                      ? 'bg-emerald-500 text-white'
-                      : 'bg-rose-500 text-white'
-                    : value
-                    ? 'bg-indigo-600 text-white'
-                    : isLightMode
-                    ? 'bg-slate-100 text-slate-700'
-                    : 'bg-slate-800 text-slate-300'
-                }`}
-              >
-                {qNumber}
-              </span>
-            )}
-            <div className={`flex-1 min-w-0 font-medium leading-relaxed ${embedded ? 'text-[15px]' : 'text-[15px] sm:text-[17px]'}`}>
+        <div className={embedded ? 'mb-2.5' : 'mb-3'}>
+          {(!embedded || canTranslate) && (
+            <div className="flex items-center justify-between gap-2 mb-2">
+              {!embedded ? (
+                <span
+                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold tracking-wide ${
+                    submitted
+                      ? result?.isCorrect
+                        ? 'bg-emerald-500 text-white'
+                        : 'bg-rose-500 text-white'
+                      : value
+                      ? 'bg-indigo-600 text-white'
+                      : isLightMode
+                      ? 'bg-slate-100 text-slate-700'
+                      : 'bg-slate-800 text-slate-300'
+                  }`}
+                >
+                  Câu {qNumber}
+                </span>
+              ) : (
+                <span />
+              )}
+              {canTranslate && (
+                <button
+                  type="button"
+                  onClick={handleToggleTranslations}
+                  title={showTranslations ? 'Ẩn bản dịch tiếng Việt' : 'Xem nghĩa tiếng Việt câu hỏi / phương án'}
+                  className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs font-bold cursor-pointer transition-colors ${
+                    showTranslations
+                      ? isLightMode
+                        ? 'bg-sky-100 border-sky-400 text-sky-900'
+                        : 'bg-sky-900/60 border-sky-500/70 text-sky-200'
+                      : isLightMode
+                      ? 'bg-slate-50 border-slate-200 text-slate-600 hover:border-sky-300 hover:text-sky-700'
+                      : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-sky-500/60 hover:text-sky-300'
+                  }`}
+                >
+                  <Languages size={13} />
+                  <span>{showTranslations ? 'Ẩn dịch' : 'Dịch'}</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          {hasPrompt && (
+            <div className={`font-medium leading-relaxed ${embedded ? 'text-[15px]' : 'text-[15.5px] sm:text-[17px]'}`}>
               {renderRichText(question.prompt)}
             </div>
-            {canTranslate && (
-              <button
-                type="button"
-                onClick={handleToggleTranslations}
-                title={showTranslations ? 'Ẩn bản dịch tiếng Việt' : 'Xem nghĩa tiếng Việt câu hỏi / phương án'}
-                className={`shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
-                  showTranslations
-                    ? isLightMode
-                      ? 'bg-sky-100 border-sky-400 text-sky-900'
-                      : 'bg-sky-900/60 border-sky-500/70 text-sky-200'
-                    : isLightMode
-                    ? 'bg-slate-50 border-slate-200 text-slate-600 hover:border-sky-300 hover:text-sky-700'
-                    : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-sky-500/60 hover:text-sky-300'
-                }`}
-              >
-                <Languages size={14} />
-                <span>{showTranslations ? 'Ẩn dịch' : 'Dịch'}</span>
-              </button>
-            )}
-          </div>
+          )}
+
           {showTranslations && question.prompt_vi && (
             <div
-              className={`mt-2 text-[15px] sm:text-base leading-relaxed px-2.5 sm:px-3 py-2 rounded-lg border-l-3 ${
+              className={`mt-2 text-[15px] sm:text-base leading-relaxed px-3 py-2 rounded-lg border-l-3 ${
                 isLightMode
                   ? 'bg-sky-50/90 border-sky-400 text-sky-950'
                   : 'bg-sky-950/50 border-sky-400 text-sky-100'
@@ -134,8 +142,16 @@ const MultipleChoiceQuestion = ({
         </div>
       )}
 
-      {/* Options */}
-      <div className={`grid ${embedded ? 'gap-2' : 'gap-2 sm:gap-2.5'} ${isShortOptions && !showTranslations ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
+      {/* Options: Full-bleed hairline-divided rows on mobile; rounded cards on sm+ */}
+      <div
+        className={`-mx-3 border-y divide-y sm:mx-0 sm:border-0 sm:divide-y-0 sm:grid ${
+          isLightMode
+            ? 'border-slate-200 divide-slate-200/80'
+            : 'border-slate-800 divide-slate-800/80'
+        } ${embedded ? 'sm:gap-2' : 'sm:gap-2.5'} ${
+          isShortOptions && !showTranslations ? 'sm:grid-cols-2' : 'sm:grid-cols-1'
+        }`}
+      >
         {options.map((opt) => {
           const isSelected = value === opt.id;
           const isCorrectOpt = opt.id === correctId;
@@ -143,39 +159,39 @@ const MultipleChoiceQuestion = ({
           const spokenText = enableOptionAudio ? stripRichTextForSpeech(opt.text) : '';
 
           let btnStyle = isLightMode
-            ? 'bg-slate-50/70 border-slate-200 text-slate-700 hover:border-indigo-400 hover:bg-indigo-50/40'
-            : 'bg-[#05081f] border-slate-800 text-slate-200 hover:border-cyan-500/60 hover:bg-[#0d1646]';
+            ? 'bg-white sm:bg-slate-50/70 sm:border-slate-200 text-slate-800 hover:bg-indigo-50/40 sm:hover:border-indigo-400'
+            : 'bg-[#090f33] sm:bg-[#05081f] sm:border-slate-800 text-slate-200 hover:bg-[#0d1646] sm:hover:border-cyan-500/60';
 
           if (submitted) {
             if (isCorrectOpt) {
               btnStyle = isLightMode
-                ? 'bg-emerald-50 border-emerald-500 text-emerald-900 font-semibold'
-                : 'bg-[#063024] border-emerald-500 text-emerald-200 font-semibold';
+                ? 'bg-emerald-50 shadow-[inset_3px_0_0_0_#10b981] sm:shadow-none sm:border-emerald-500 text-emerald-900 font-semibold'
+                : 'bg-[#063024] shadow-[inset_3px_0_0_0_#34d399] sm:shadow-none sm:border-emerald-500 text-emerald-200 font-semibold';
             } else if (isSelected && !isCorrectOpt) {
               btnStyle = isLightMode
-                ? 'bg-rose-50 border-rose-500 text-rose-900 font-medium'
-                : 'bg-[#3b0f1d] border-rose-500 text-rose-200';
+                ? 'bg-rose-50 shadow-[inset_3px_0_0_0_#f43f5e] sm:shadow-none sm:border-rose-500 text-rose-900 font-medium'
+                : 'bg-[#3b0f1d] shadow-[inset_3px_0_0_0_#fb7185] sm:shadow-none sm:border-rose-500 text-rose-200';
             } else {
               btnStyle = isLightMode
-                ? 'bg-slate-50/40 border-slate-200/70 text-slate-400'
-                : 'bg-[#05081f]/50 border-slate-800/60 text-slate-500';
+                ? 'bg-slate-50/40 sm:border-slate-200/70 text-slate-400'
+                : 'bg-[#05081f]/50 sm:border-slate-800/60 text-slate-500';
             }
           } else if (isSelected) {
             btnStyle = isLightMode
-              ? 'bg-indigo-50 border-indigo-500 text-indigo-900 font-semibold shadow-sm'
-              : 'bg-[#121f5c] border-cyan-400 text-cyan-200 font-semibold shadow-[0_0_10px_rgba(34,211,238,0.18)]';
+              ? 'bg-indigo-50/90 shadow-[inset_3px_0_0_0_#4f46e5] sm:border-indigo-500 text-indigo-950 font-semibold sm:shadow-sm'
+              : 'bg-[#121f5c] shadow-[inset_3px_0_0_0_#22d3ee] sm:border-cyan-400 text-cyan-200 font-semibold sm:shadow-[0_0_10px_rgba(34,211,238,0.18)]';
           } else if (isEliminated) {
             btnStyle = isLightMode
-              ? 'bg-slate-50/40 border-slate-200/60 text-slate-400 opacity-45 line-through'
-              : 'bg-[#05081f]/40 border-slate-800/50 text-slate-500 opacity-45 line-through';
+              ? 'bg-slate-50/40 sm:border-slate-200/60 text-slate-400 opacity-45 line-through'
+              : 'bg-[#05081f]/40 sm:border-slate-800/50 text-slate-500 opacity-45 line-through';
           }
 
           const optionInner = (
             <div className="w-full min-w-0">
               <div className="flex items-start justify-between gap-2">
-                <div className="flex items-start gap-2 flex-1 min-w-0">
+                <div className="flex-1 min-w-0 leading-relaxed">
                   <span
-                    className={`shrink-0 w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center border mt-0.5 ${
+                    className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-extrabold border mr-2 align-[1px] ${
                       submitted && isCorrectOpt
                         ? 'bg-emerald-500 border-emerald-500 text-white'
                         : submitted && isSelected && !isCorrectOpt
@@ -189,11 +205,11 @@ const MultipleChoiceQuestion = ({
                   >
                     {opt.id}
                   </span>
-                  <span className="leading-snug flex-1 min-w-0">{renderRichText(opt.text)}</span>
+                  <span>{renderRichText(opt.text)}</span>
                 </div>
 
                 {(enableOptionAudio && spokenText) || (submitted && (isCorrectOpt || (isSelected && !isCorrectOpt))) ? (
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
                     {enableOptionAudio && spokenText && (
                       <button
                         type="button"
@@ -234,7 +250,7 @@ const MultipleChoiceQuestion = ({
             </div>
           );
 
-          const sharedClass = `w-full px-2.5 py-2.5 sm:px-4 sm:py-3 rounded-xl border text-left transition-all flex items-center justify-between gap-2 text-[15px] sm:text-base ${
+          const sharedClass = `w-full px-3 py-3 sm:px-4 sm:py-3 rounded-none sm:rounded-xl border-0 sm:border text-left transition-all flex items-center justify-between gap-2 text-[15.5px] sm:text-base ${
             submitted ? 'cursor-default' : 'cursor-pointer'
           } ${btnStyle}`;
 
@@ -279,7 +295,7 @@ const MultipleChoiceQuestion = ({
       {/* Explanation after submit */}
       {submitted && question.explanation && (
         <div
-          className={`mt-3.5 p-3 sm:p-3.5 rounded-lg border text-[15px] sm:text-base leading-relaxed ${
+          className={`mt-3 -mx-3 px-3 py-2.5 border-y sm:mx-0 sm:mt-3.5 sm:p-3.5 sm:rounded-lg sm:border text-[15px] sm:text-base leading-relaxed ${
             isLightMode
               ? 'bg-blue-50/70 border-blue-200 text-slate-800'
               : 'bg-[#101c42] border-sky-500/35 text-slate-200'

@@ -42,10 +42,10 @@ const SentenceReorderQuestion = ({
   const statusBorder = submitted
     ? result?.isCorrect
       ? isLightMode
-        ? 'border-emerald-400 ring-1 ring-emerald-200'
+        ? 'border-emerald-400 sm:ring-1 sm:ring-emerald-200'
         : 'border-emerald-500/70'
       : isLightMode
-      ? 'border-rose-400 ring-1 ring-rose-200'
+      ? 'border-rose-400 sm:ring-1 sm:ring-rose-200'
       : 'border-rose-500/70'
     : '';
 
@@ -176,22 +176,25 @@ const SentenceReorderQuestion = ({
     ? Array.isArray(value) && value.length > 0
     : selectedTokens.length > 0;
 
+  const hasSentenceTools =
+    isSentenceMode && practiceMode && (translatableItems.length > 0 || hasAnyClueWords);
+
   return (
     <div
       id={embedded ? undefined : `exam-q-${qNumber}`}
       className={
         embedded
           ? 'transition-all'
-          : `rounded-xl border p-3 sm:p-5 transition-all scroll-mt-28 ${cardBg} ${statusBorder}`
+          : `rounded-none sm:rounded-xl border-x-0 border-y sm:border px-3 py-3 sm:p-5 transition-all scroll-mt-28 ${cardBg} ${statusBorder}`
       }
     >
-      <div className="flex flex-col gap-3">
-        {/* Compact Header Row: Number Badge + Prompt (no wasted left column underneath) */}
-        {(!embedded || question.prompt) && (
-          <div className="flex items-start gap-2 sm:gap-3">
-            {!embedded && (
+      <div className="flex flex-col gap-2.5 sm:gap-3">
+        {/* Unified Top Meta Bar: Câu {qNumber} on left; Từ nối & Dịch tất cả on right */}
+        {(!embedded || hasSentenceTools) && (
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            {!embedded ? (
               <span
-                className={`shrink-0 inline-flex items-center justify-center min-w-[28px] h-7 sm:min-w-[32px] sm:h-8 px-1.5 sm:px-2 rounded-lg text-xs sm:text-sm font-bold ${
+                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold tracking-wide ${
                   submitted
                     ? result?.isCorrect
                       ? 'bg-emerald-500 text-white'
@@ -203,14 +206,59 @@ const SentenceReorderQuestion = ({
                     : 'bg-slate-800 text-slate-300'
                 }`}
               >
-                {qNumber}
+                Câu {qNumber}
               </span>
+            ) : (
+              <span />
             )}
-            {question.prompt && (
-              <div className="flex-1 min-w-0 text-[15px] sm:text-[17px] font-medium leading-relaxed">
-                {renderRichText(question.prompt)}
+
+            {hasSentenceTools && (
+              <div className="flex items-center gap-1.5">
+                {hasAnyClueWords && (
+                  <button
+                    type="button"
+                    onClick={handleToggleClues}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs font-bold cursor-pointer transition-colors ${
+                      effectiveShowClues
+                        ? isLightMode
+                          ? 'bg-violet-100 border-violet-400 text-violet-900'
+                          : 'bg-violet-900/60 border-violet-500/70 text-violet-200'
+                        : isLightMode
+                        ? 'bg-slate-50 border-slate-200 text-slate-600 hover:border-violet-300 hover:text-violet-700'
+                        : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-violet-500/60'
+                    }`}
+                  >
+                    <Sparkles size={13} />
+                    <span>{effectiveShowClues ? 'Ẩn từ nối' : 'Từ nối'}</span>
+                  </button>
+                )}
+                {translatableItems.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleToggleAllTranslations}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs font-bold cursor-pointer transition-colors ${
+                      allTranslated
+                        ? isLightMode
+                          ? 'bg-sky-100 border-sky-400 text-sky-900'
+                          : 'bg-sky-900/60 border-sky-500/70 text-sky-200'
+                        : isLightMode
+                        ? 'bg-slate-50 border-slate-200 text-slate-600 hover:border-sky-300 hover:text-sky-700'
+                        : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-sky-500/60'
+                    }`}
+                  >
+                    <Languages size={13} />
+                    <span>{allTranslated ? 'Ẩn dịch' : 'Dịch hết'}</span>
+                  </button>
+                )}
               </div>
             )}
+          </div>
+        )}
+
+        {/* Full-width Prompt */}
+        {question.prompt && (
+          <div className="text-[15.5px] sm:text-[17px] font-medium leading-relaxed">
+            {renderRichText(question.prompt)}
           </div>
         )}
 
@@ -228,192 +276,160 @@ const SentenceReorderQuestion = ({
         )}
 
         {isSentenceMode ? (
-          /* SENTENCE / DIALOGUE ORDERING MODE — Full-width cards */
-          <div className="flex flex-col gap-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          /* SENTENCE / DIALOGUE ORDERING MODE — Edge-to-edge hairline-divided rows on mobile */
+          <div className="flex flex-col gap-2">
+            {!submitted && (
               <div className="text-xs sm:text-sm text-slate-500">
-                Dùng mũi tên để sắp xếp thứ tự.
+                Dùng mũi tên ↑ ↓ để sắp xếp thứ tự.
               </div>
-              {practiceMode && (translatableItems.length > 0 || hasAnyClueWords) && (
-                <div className="flex items-center gap-1.5">
-                  {hasAnyClueWords && (
-                    <button
-                      type="button"
-                      onClick={handleToggleClues}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
-                        effectiveShowClues
-                          ? isLightMode
-                            ? 'bg-violet-100 border-violet-400 text-violet-900'
-                            : 'bg-violet-900/60 border-violet-500/70 text-violet-200'
-                          : isLightMode
-                          ? 'bg-slate-50 border-slate-200 text-slate-600 hover:border-violet-300 hover:text-violet-700'
-                          : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-violet-500/60'
-                      }`}
-                    >
-                      <Sparkles size={13} />
-                      <span>{effectiveShowClues ? 'Ẩn từ nối' : 'Từ nối'}</span>
-                    </button>
-                  )}
-                  {translatableItems.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={handleToggleAllTranslations}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
-                        allTranslated
-                          ? isLightMode
-                            ? 'bg-sky-100 border-sky-400 text-sky-900'
-                            : 'bg-sky-900/60 border-sky-500/70 text-sky-200'
-                          : isLightMode
-                          ? 'bg-slate-50 border-slate-200 text-slate-600 hover:border-sky-300 hover:text-sky-700'
-                          : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-sky-500/60'
-                      }`}
-                    >
-                      <Languages size={13} />
-                      <span>{allTranslated ? 'Ẩn hết dịch' : 'Dịch tất cả'}</span>
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
+            )}
 
-            {currentSentenceOrder.map((itemId, idx) => {
-              const item = sentenceMap[itemId];
-              if (!item) return null;
-              const hasItemVi = practiceMode && Boolean(String(item.vi || '').trim());
-              const isItemTranslated = translatedIds.has(item.id);
-              const isAnchoredFirst = practiceMode && anchoredFirstId === item.id;
+            <div
+              className={`-mx-3 border-y divide-y sm:mx-0 sm:border-0 sm:divide-y-0 sm:flex sm:flex-col sm:gap-2.5 ${
+                isLightMode
+                  ? 'border-slate-200 divide-slate-200/80'
+                  : 'border-slate-800 divide-slate-800/80'
+              }`}
+            >
+              {currentSentenceOrder.map((itemId, idx) => {
+                const item = sentenceMap[itemId];
+                if (!item) return null;
+                const hasItemVi = practiceMode && Boolean(String(item.vi || '').trim());
+                const isItemTranslated = translatedIds.has(item.id);
+                const isAnchoredFirst = practiceMode && anchoredFirstId === item.id;
 
-              return (
-                <div
-                  key={itemId}
-                  className={`flex flex-col gap-1.5 p-2.5 sm:p-3.5 rounded-xl border transition-all ${
-                    isAnchoredFirst
-                      ? isLightMode
-                        ? 'bg-emerald-50/70 border-emerald-400 text-slate-800'
-                        : 'bg-emerald-950/35 border-emerald-500/60 text-slate-100'
-                      : isLightMode
-                      ? 'bg-slate-50 border-slate-200 text-slate-800'
-                      : 'bg-[#05081f] border-slate-800 text-slate-100'
-                  }`}
-                >
-                  {/* Top Control Strip: Position + Label + Anchor on left; Dịch + Up + Down on right */}
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center flex-wrap gap-1.5 min-w-0">
-                      <span
-                        className={`w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${
-                          isAnchoredFirst && idx === 0
-                            ? 'bg-emerald-600 text-white'
-                            : 'bg-indigo-600 text-white'
-                        }`}
-                      >
-                        {idx + 1}
-                      </span>
-                      <strong className="text-sm sm:text-base text-indigo-500">
-                        Câu {item.id}.
-                      </strong>
-                      {isAnchoredFirst && (
-                        <>
-                          <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-extrabold uppercase tracking-wide ${
-                              isLightMode
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : 'bg-emerald-900/70 text-emerald-200'
-                            }`}
-                          >
-                            Mở đầu (#1)
-                          </span>
-                          {!submitted && idx !== 0 && (
-                            <button
-                              type="button"
-                              onClick={() => handleMoveSentenceToTop(idx)}
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold border cursor-pointer ${
-                                isLightMode
-                                  ? 'bg-white border-emerald-400 text-emerald-800 hover:bg-emerald-100'
-                                  : 'bg-slate-900 border-emerald-500/60 text-emerald-300 hover:bg-emerald-900/50'
-                              }`}
-                            >
-                              <ArrowUpToLine size={12} />
-                              <span>Đưa lên #1</span>
-                            </button>
-                          )}
-                        </>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-1 shrink-0">
-                      {hasItemVi && (
-                        <button
-                          type="button"
-                          onClick={() => handleToggleItemTranslation(item.id)}
-                          title={isItemTranslated ? 'Ẩn nghĩa câu này' : 'Dịch câu này'}
-                          aria-label={isItemTranslated ? 'Ẩn nghĩa' : 'Dịch câu'}
-                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
-                            isItemTranslated
-                              ? isLightMode
-                                ? 'bg-sky-100 border-sky-400 text-sky-800'
-                                : 'bg-sky-900/70 border-sky-400 text-sky-200'
-                              : isLightMode
-                              ? 'bg-white border-slate-300 hover:border-sky-400 text-slate-600 hover:text-sky-700'
-                              : 'bg-slate-900 border-slate-700 hover:border-sky-400 text-slate-300 hover:text-sky-300'
+                return (
+                  <div
+                    key={itemId}
+                    className={`flex flex-col gap-1.5 px-3 py-3 sm:p-3.5 sm:rounded-xl sm:border transition-all ${
+                      isAnchoredFirst
+                        ? isLightMode
+                          ? 'bg-emerald-50/80 shadow-[inset_3px_0_0_0_#10b981] sm:shadow-none sm:border-emerald-400 text-slate-800'
+                          : 'bg-emerald-950/35 shadow-[inset_3px_0_0_0_#34d399] sm:shadow-none sm:border-emerald-500/60 text-slate-100'
+                        : isLightMode
+                        ? 'bg-white sm:bg-slate-50 sm:border-slate-200 text-slate-800'
+                        : 'bg-[#090f33] sm:bg-[#05081f] sm:border-slate-800 text-slate-100'
+                    }`}
+                  >
+                    {/* Top Control Strip: Position + Label + Anchor on left; Dịch + Up + Down on right */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center flex-wrap gap-1.5 min-w-0">
+                        <span
+                          className={`w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${
+                            isAnchoredFirst && idx === 0
+                              ? 'bg-emerald-600 text-white'
+                              : 'bg-indigo-600 text-white'
                           }`}
                         >
-                          <Languages size={13} />
-                          <span>{isItemTranslated ? 'Ẩn' : 'Dịch'}</span>
-                        </button>
-                      )}
-                      {!submitted && (
-                        <>
+                          {idx + 1}
+                        </span>
+                        <strong className="text-sm sm:text-base text-indigo-500">
+                          Câu {item.id}.
+                        </strong>
+                        {isAnchoredFirst && (
+                          <>
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-extrabold uppercase tracking-wide ${
+                                isLightMode
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-emerald-900/70 text-emerald-200'
+                              }`}
+                            >
+                              Mở đầu (#1)
+                            </span>
+                            {!submitted && idx !== 0 && (
+                              <button
+                                type="button"
+                                onClick={() => handleMoveSentenceToTop(idx)}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold border cursor-pointer ${
+                                  isLightMode
+                                    ? 'bg-white border-emerald-400 text-emerald-800 hover:bg-emerald-100'
+                                    : 'bg-slate-900 border-emerald-500/60 text-emerald-300 hover:bg-emerald-900/50'
+                                }`}
+                              >
+                                <ArrowUpToLine size={12} />
+                                <span>Đưa lên #1</span>
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        {hasItemVi && (
                           <button
                             type="button"
-                            disabled={idx === 0}
-                            onClick={() => handleMoveSentence(idx, -1)}
-                            aria-label="Chuyển lên"
-                            className={`p-1.5 rounded-lg border transition-all disabled:opacity-30 cursor-pointer ${
-                              isLightMode
-                                ? 'bg-white border-slate-300 hover:border-indigo-500 text-slate-700'
-                                : 'bg-slate-900 border-slate-700 hover:border-cyan-400 text-slate-200'
+                            onClick={() => handleToggleItemTranslation(item.id)}
+                            title={isItemTranslated ? 'Ẩn nghĩa câu này' : 'Dịch câu này'}
+                            aria-label={isItemTranslated ? 'Ẩn nghĩa' : 'Dịch câu'}
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-full border text-xs font-bold transition-all cursor-pointer ${
+                              isItemTranslated
+                                ? isLightMode
+                                  ? 'bg-sky-100 border-sky-400 text-sky-800'
+                                  : 'bg-sky-900/70 border-sky-400 text-sky-200'
+                                : isLightMode
+                                ? 'bg-slate-50 border-slate-200 hover:border-sky-400 text-slate-600 hover:text-sky-700'
+                                : 'bg-slate-900 border-slate-700 hover:border-sky-400 text-slate-300 hover:text-sky-300'
                             }`}
                           >
-                            <ArrowUp size={15} />
+                            <Languages size={13} />
+                            <span>{isItemTranslated ? 'Ẩn' : 'Dịch'}</span>
                           </button>
-                          <button
-                            type="button"
-                            disabled={idx === currentSentenceOrder.length - 1}
-                            onClick={() => handleMoveSentence(idx, 1)}
-                            aria-label="Chuyển xuống"
-                            className={`p-1.5 rounded-lg border transition-all disabled:opacity-30 cursor-pointer ${
-                              isLightMode
-                                ? 'bg-white border-slate-300 hover:border-indigo-500 text-slate-700'
-                                : 'bg-slate-900 border-slate-700 hover:border-cyan-400 text-slate-200'
-                            }`}
-                          >
-                            <ArrowDown size={15} />
-                          </button>
-                        </>
-                      )}
+                        )}
+                        {!submitted && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => handleMoveSentence(idx, -1)}
+                              aria-label="Chuyển lên"
+                              className={`p-1.5 rounded-lg border transition-all disabled:opacity-30 cursor-pointer ${
+                                isLightMode
+                                  ? 'bg-white border-slate-300 hover:border-indigo-500 text-slate-700'
+                                  : 'bg-slate-900 border-slate-700 hover:border-cyan-400 text-slate-200'
+                              }`}
+                            >
+                              <ArrowUp size={15} />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === currentSentenceOrder.length - 1}
+                              onClick={() => handleMoveSentence(idx, 1)}
+                              aria-label="Chuyển xuống"
+                              className={`p-1.5 rounded-lg border transition-all disabled:opacity-30 cursor-pointer ${
+                                isLightMode
+                                  ? 'bg-white border-slate-300 hover:border-indigo-500 text-slate-700'
+                                  : 'bg-slate-900 border-slate-700 hover:border-cyan-400 text-slate-200'
+                              }`}
+                            >
+                              <ArrowDown size={15} />
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
-                  </div>
 
-                  {/* Full-width Sentence Content */}
-                  <div className="text-[15px] sm:text-base leading-relaxed">
-                    {renderSentenceText(item)}
-                  </div>
-
-                  {/* Full-width Vietnamese Translation (same size as main text) */}
-                  {hasItemVi && isItemTranslated && (
-                    <div
-                      className={`mt-0.5 text-[15px] sm:text-base leading-relaxed px-2.5 sm:px-3 py-2 rounded-lg border-l-3 ${
-                        isLightMode
-                          ? 'bg-sky-50/90 border-sky-400 text-sky-950'
-                          : 'bg-sky-950/50 border-sky-400 text-sky-100'
-                      }`}
-                    >
-                      {renderRichText(item.vi)}
+                    {/* Full-width Sentence Content */}
+                    <div className="text-[15.5px] sm:text-base leading-relaxed">
+                      {renderSentenceText(item)}
                     </div>
-                  )}
-                </div>
-              );
-            })}
+
+                    {/* Full-width Vietnamese Translation (same size as main text) */}
+                    {hasItemVi && isItemTranslated && (
+                      <div
+                        className={`mt-0.5 text-[15px] sm:text-base leading-relaxed px-3 py-2 rounded-lg border-l-3 ${
+                          isLightMode
+                            ? 'bg-sky-50/90 border-sky-400 text-sky-950'
+                            : 'bg-sky-950/50 border-sky-400 text-sky-100'
+                        }`}
+                      >
+                        {renderRichText(item.vi)}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         ) : (
           /* WORD / PHRASE ORDERING MODE */
@@ -532,7 +548,7 @@ const SentenceReorderQuestion = ({
           <div className="flex flex-col gap-2 mt-1">
             {!result?.isCorrect && (
               <div
-                className={`p-3 rounded-lg border text-[15px] sm:text-base leading-relaxed ${
+                className={`-mx-3 px-3 py-2.5 border-y sm:mx-0 sm:p-3 sm:rounded-lg sm:border text-[15px] sm:text-base leading-relaxed ${
                   isLightMode
                     ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
                     : 'bg-[#063024] border-emerald-500/50 text-emerald-100'
@@ -567,7 +583,7 @@ const SentenceReorderQuestion = ({
 
             {question.explanation && (
               <div
-                className={`p-3 sm:p-3.5 rounded-lg border text-[15px] sm:text-base leading-relaxed ${
+                className={`-mx-3 px-3 py-2.5 border-y sm:mx-0 sm:p-3.5 sm:rounded-lg sm:border text-[15px] sm:text-base leading-relaxed ${
                   isLightMode
                     ? 'bg-blue-50/70 border-blue-200 text-slate-800'
                     : 'bg-[#101c42] border-sky-500/35 text-slate-200'

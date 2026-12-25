@@ -34,10 +34,10 @@ const FillBlankQuestion = ({
   const statusBorder = submitted
     ? result?.isCorrect
       ? isLightMode
-        ? 'border-emerald-400 ring-1 ring-emerald-200'
+        ? 'border-emerald-400 sm:ring-1 sm:ring-emerald-200'
         : 'border-emerald-500/70'
       : isLightMode
-      ? 'border-rose-400 ring-1 ring-rose-200'
+      ? 'border-rose-400 sm:ring-1 sm:ring-rose-200'
       : 'border-rose-500/70'
     : '';
 
@@ -63,92 +63,97 @@ const FillBlankQuestion = ({
       className={
         embedded
           ? 'transition-all'
-          : `rounded-xl border p-3 sm:p-5 transition-all scroll-mt-28 ${cardBg} ${statusBorder}`
+          : `rounded-none sm:rounded-xl border-x-0 border-y sm:border px-3 py-3 sm:p-5 transition-all scroll-mt-28 ${cardBg} ${statusBorder}`
       }
     >
-      <div className="flex flex-col gap-3">
-        {/* Prompt row with inline number badge + optional Dịch button */}
-        <div className="flex items-start gap-2 sm:gap-3">
-          {!embedded && (
-            <span
-              className={`shrink-0 inline-flex items-center justify-center min-w-[28px] h-7 sm:min-w-[32px] sm:h-8 px-1.5 sm:px-2 rounded-lg text-xs sm:text-sm font-bold mt-0.5 ${
-                submitted
-                  ? result?.isCorrect
-                    ? 'bg-emerald-500 text-white'
-                    : 'bg-rose-500 text-white'
-                  : String(value || '').trim()
-                  ? 'bg-indigo-600 text-white'
-                  : isLightMode
-                  ? 'bg-slate-100 text-slate-700'
-                  : 'bg-slate-800 text-slate-300'
-              }`}
-            >
-              {qNumber}
-            </span>
-          )}
+      <div className="flex flex-col gap-2.5 sm:gap-3">
+        {/* Top Meta Bar: Câu {qNumber} + optional hint_word on left; Dịch button on right */}
+        {(!embedded || question.hint_word || canTranslate) && (
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
+              {!embedded && (
+                <span
+                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold tracking-wide ${
+                    submitted
+                      ? result?.isCorrect
+                        ? 'bg-emerald-500 text-white'
+                        : 'bg-rose-500 text-white'
+                      : String(value || '').trim()
+                      ? 'bg-indigo-600 text-white'
+                      : isLightMode
+                      ? 'bg-slate-100 text-slate-700'
+                      : 'bg-slate-800 text-slate-300'
+                  }`}
+                >
+                  Câu {qNumber}
+                </span>
+              )}
 
-          <div className="flex-1 min-w-0 text-[15px] sm:text-[17px] font-medium leading-loose">
-            {hasInlineBlank && blankParts ? (
-              <span>
-                {renderRichText(blankParts[0])}
-                <input
-                  type="text"
-                  disabled={submitted}
-                  value={value}
-                  onChange={(e) => onChange(e.target.value)}
-                  placeholder="Nhập từ..."
-                  autoComplete="off"
-                  spellCheck={false}
-                  className={`inline-block mx-1.5 px-2.5 sm:px-3 py-1 rounded-lg border-2 text-center text-[15px] sm:text-base min-w-[130px] max-w-full sm:max-w-[260px] outline-none transition-all ${inputStateClass}`}
-                />
-                {renderRichText(blankParts.slice(1).join('___'))}
-              </span>
-            ) : (
-              <div>{renderRichText(prompt)}</div>
-            )}
+              {question.hint_word && (
+                <span
+                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold tracking-wide uppercase border ${
+                    isLightMode
+                      ? 'bg-amber-50 border-amber-300 text-amber-800'
+                      : 'bg-amber-950/60 border-amber-500/40 text-amber-300'
+                  }`}
+                >
+                  {question.hint_word}
+                </span>
+              )}
+            </div>
 
-            {question.hint_word && (
-              <span
-                className={`inline-block ml-2 px-2.5 py-0.5 rounded-md text-xs font-extrabold tracking-wide uppercase border align-middle ${
-                  isLightMode
-                    ? 'bg-amber-50 border-amber-300 text-amber-800'
-                    : 'bg-amber-950/60 border-amber-500/40 text-amber-300'
+            {canTranslate && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowTranslation((prev) => {
+                    const next = !prev;
+                    if (next && !submitted && onHintUsed) onHintUsed();
+                    return next;
+                  });
+                }}
+                className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs font-bold cursor-pointer transition-colors ${
+                  showTranslation
+                    ? isLightMode
+                      ? 'bg-sky-100 border-sky-400 text-sky-900'
+                      : 'bg-sky-900/60 border-sky-500/70 text-sky-200'
+                    : isLightMode
+                    ? 'bg-slate-50 border-slate-200 text-slate-600 hover:border-sky-300 hover:text-sky-700'
+                    : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-sky-500/60 hover:text-sky-300'
                 }`}
               >
-                {question.hint_word}
-              </span>
+                <Languages size={13} />
+                <span>{showTranslation ? 'Ẩn dịch' : 'Dịch'}</span>
+              </button>
             )}
           </div>
+        )}
 
-          {canTranslate && (
-            <button
-              type="button"
-              onClick={() => {
-                setShowTranslation((prev) => {
-                  const next = !prev;
-                  if (next && !submitted && onHintUsed) onHintUsed();
-                  return next;
-                });
-              }}
-              className={`shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
-                showTranslation
-                  ? isLightMode
-                    ? 'bg-sky-100 border-sky-400 text-sky-900'
-                    : 'bg-sky-900/60 border-sky-500/70 text-sky-200'
-                  : isLightMode
-                  ? 'bg-slate-50 border-slate-200 text-slate-600 hover:border-sky-300 hover:text-sky-700'
-                  : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-sky-500/60 hover:text-sky-300'
-              }`}
-            >
-              <Languages size={14} />
-              <span>{showTranslation ? 'Ẩn dịch' : 'Dịch'}</span>
-            </button>
+        {/* Full-width Prompt */}
+        <div className="text-[15.5px] sm:text-[17px] font-medium leading-loose">
+          {hasInlineBlank && blankParts ? (
+            <span>
+              {renderRichText(blankParts[0])}
+              <input
+                type="text"
+                disabled={submitted}
+                value={value}
+                onChange={(e) => onChange(e.target.value)}
+                placeholder="Nhập từ..."
+                autoComplete="off"
+                spellCheck={false}
+                className={`inline-block mx-1.5 px-2.5 sm:px-3 py-1 rounded-lg border-2 text-center text-[15px] sm:text-base min-w-[130px] max-w-full sm:max-w-[260px] outline-none transition-all ${inputStateClass}`}
+              />
+              {renderRichText(blankParts.slice(1).join('___'))}
+            </span>
+          ) : (
+            <div>{renderRichText(prompt)}</div>
           )}
         </div>
 
         {showTranslation && question.prompt_vi && (
           <div
-            className={`-mt-1 text-[15px] sm:text-base leading-relaxed px-2.5 sm:px-3 py-2 rounded-lg border-l-3 ${
+            className={`-mt-0.5 text-[15px] sm:text-base leading-relaxed px-3 py-2 rounded-lg border-l-3 ${
               isLightMode
                 ? 'bg-sky-50/90 border-sky-400 text-sky-950'
                 : 'bg-sky-950/50 border-sky-400 text-sky-100'
@@ -189,7 +194,7 @@ const FillBlankQuestion = ({
 
         {submitted && question.explanation && (
           <div
-            className={`p-3 sm:p-3.5 rounded-lg border text-[15px] sm:text-base leading-relaxed ${
+            className={`-mx-3 px-3 py-2.5 border-y sm:mx-0 sm:p-3.5 sm:rounded-lg sm:border text-[15px] sm:text-base leading-relaxed ${
               isLightMode
                 ? 'bg-blue-50/70 border-blue-200 text-slate-800'
                 : 'bg-[#101c42] border-sky-500/35 text-slate-200'
