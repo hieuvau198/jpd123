@@ -538,8 +538,8 @@ const ExamList = () => {
                   className="w-full text-left flex items-center justify-between gap-3 px-3 py-3 bg-white active:bg-slate-50 hover:bg-amber-50/40 transition-colors cursor-pointer border-none"
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="font-semibold text-sm text-slate-800 truncate">
-                      {exam.shortTitle || exam.title}
+                    <div className="font-semibold text-sm text-slate-800 leading-snug break-words">
+                      {exam.title || exam.shortTitle}
                     </div>
                     <div className="flex items-center gap-2.5 text-xs text-slate-500 mt-0.5">
                       <span>{totalQ} câu</span>
