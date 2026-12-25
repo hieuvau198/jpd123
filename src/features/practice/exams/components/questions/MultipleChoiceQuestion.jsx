@@ -1,11 +1,12 @@
 // src/components/exam/questions/MultipleChoiceQuestion.jsx
-import React from 'react';
-import { CheckCircle2, XCircle, Brain, Volume2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { CheckCircle2, XCircle, Brain, Volume2, Languages } from 'lucide-react';
 import {
   renderRichText,
   stripRichTextForSpeech,
 } from '@/features/practice/exams/components/examUtils';
 import { speakText } from '@/shared/utils/speechUtils';
+import { hasMcqTranslations } from './practiceHintUtils';
 
 const MultipleChoiceQuestion = ({
   question,
@@ -17,10 +18,30 @@ const MultipleChoiceQuestion = ({
   isLightMode = true,
   embedded = false,
   enableOptionAudio = false,
+  practiceMode = false,
+  eliminatedIds = [],
+  onHintUsed = null,
 }) => {
   const options = question.options || [];
   const correctId = question.correct_answer || question.correct_option_id;
   const isShortOptions = options.every((o) => String(o.text || '').replace(/<[^>]*>/g, '').length <= 32);
+
+  const [showTranslations, setShowTranslations] = useState(false);
+
+  useEffect(() => {
+    setShowTranslations(false);
+  }, [question?.id]);
+
+  const canTranslate = practiceMode && hasMcqTranslations(question);
+  const eliminatedSet = new Set(eliminatedIds || []);
+
+  const handleToggleTranslations = () => {
+    setShowTranslations((prev) => {
+      const next = !prev;
+      if (next && !submitted && onHintUsed) onHintUsed();
+      return next;
+    });
+  };
 
   const cardBg = isLightMode
     ? 'bg-white border-slate-200 text-slate-800'
@@ -56,7 +77,7 @@ const MultipleChoiceQuestion = ({
       }
     >
       {/* Question prompt */}
-      {(!embedded || hasPrompt) && (
+      {(!embedded || hasPrompt || canTranslate) && (
         <div className={`flex items-start gap-3 ${embedded ? 'mb-3' : 'mb-4'}`}>
           {!embedded && (
             <span
@@ -75,17 +96,52 @@ const MultipleChoiceQuestion = ({
               {qNumber}
             </span>
           )}
-          <div className={`flex-1 font-medium leading-relaxed ${embedded ? 'text-[15px]' : 'text-base sm:text-[17px]'}`}>
-            {renderRichText(question.prompt)}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-start justify-between gap-2">
+              <div className={`flex-1 font-medium leading-relaxed ${embedded ? 'text-[15px]' : 'text-base sm:text-[17px]'}`}>
+                {renderRichText(question.prompt)}
+              </div>
+              {canTranslate && (
+                <button
+                  type="button"
+                  onClick={handleToggleTranslations}
+                  title={showTranslations ? 'Ẩn bản dịch tiếng Việt' : 'Xem nghĩa tiếng Việt câu hỏi / phương án'}
+                  className={`shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors ${
+                    showTranslations
+                      ? isLightMode
+                        ? 'bg-sky-100 border-sky-400 text-sky-900'
+                        : 'bg-sky-900/60 border-sky-500/70 text-sky-200'
+                      : isLightMode
+                      ? 'bg-slate-50 border-slate-200 text-slate-600 hover:border-sky-300 hover:text-sky-700'
+                      : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-sky-500/60 hover:text-sky-300'
+                  }`}
+                >
+                  <Languages size={13} />
+                  <span>{showTranslations ? 'Ẩn dịch' : 'Dịch'}</span>
+                </button>
+              )}
+            </div>
+            {showTranslations && question.prompt_vi && (
+              <div
+                className={`mt-1.5 text-xs sm:text-sm leading-relaxed px-2.5 py-1.5 rounded-lg border-l-2 ${
+                  isLightMode
+                    ? 'bg-sky-50/80 border-sky-400 text-sky-900'
+                    : 'bg-sky-950/50 border-sky-400 text-sky-200'
+                }`}
+              >
+                {renderRichText(question.prompt_vi)}
+              </div>
+            )}
           </div>
         </div>
       )}
 
       {/* Options */}
-      <div className={`grid ${embedded ? 'gap-2' : 'gap-2.5'} ${isShortOptions ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
+      <div className={`grid ${embedded ? 'gap-2' : 'gap-2.5'} ${isShortOptions && !showTranslations ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
         {options.map((opt) => {
           const isSelected = value === opt.id;
           const isCorrectOpt = opt.id === correctId;
+          const isEliminated = !submitted && eliminatedSet.has(opt.id);
           const spokenText = enableOptionAudio ? stripRichTextForSpeech(opt.text) : '';
 
           let btnStyle = isLightMode
@@ -110,6 +166,10 @@ const MultipleChoiceQuestion = ({
             btnStyle = isLightMode
               ? 'bg-indigo-50 border-indigo-500 text-indigo-900 font-semibold shadow-sm'
               : 'bg-[#121f5c] border-cyan-400 text-cyan-200 font-semibold shadow-[0_0_10px_rgba(34,211,238,0.18)]';
+          } else if (isEliminated) {
+            btnStyle = isLightMode
+              ? 'bg-slate-50/40 border-slate-200/60 text-slate-400 opacity-45 line-through'
+              : 'bg-[#05081f]/40 border-slate-800/50 text-slate-500 opacity-45 line-through';
           }
 
           const optionInner = (
@@ -130,7 +190,18 @@ const MultipleChoiceQuestion = ({
                 >
                   {opt.id}
                 </span>
-                <span className="leading-snug">{renderRichText(opt.text)}</span>
+                <div className="flex-1 min-w-0">
+                  <span className="leading-snug block">{renderRichText(opt.text)}</span>
+                  {showTranslations && opt.vi && (
+                    <span
+                      className={`mt-1 block text-xs leading-snug font-normal no-underline ${
+                        isLightMode ? 'text-sky-700' : 'text-sky-300'
+                      }`}
+                    >
+                      → {renderRichText(opt.vi)}
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">

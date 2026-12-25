@@ -1,6 +1,6 @@
 // src/components/exam/questions/FillBlankQuestion.jsx
-import React from 'react';
-import { Brain } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Brain, Languages } from 'lucide-react';
 import { renderRichText } from '@/features/practice/exams/components/examUtils';
 
 const FillBlankQuestion = ({
@@ -12,10 +12,20 @@ const FillBlankQuestion = ({
   result,
   isLightMode = true,
   embedded = false,
+  practiceMode = false,
+  onHintUsed = null,
 }) => {
   const prompt = question.prompt || '';
   const hasInlineBlank = /_{3,}/.test(prompt);
   const blankParts = hasInlineBlank ? prompt.split(/_{3,}/) : null;
+
+  const [showTranslation, setShowTranslation] = useState(false);
+
+  useEffect(() => {
+    setShowTranslation(false);
+  }, [question?.id]);
+
+  const canTranslate = practiceMode && Boolean(String(question.prompt_vi || '').trim());
 
   const cardBg = isLightMode
     ? 'bg-white border-slate-200 text-slate-800'
@@ -75,40 +85,78 @@ const FillBlankQuestion = ({
           </span>
         )}
 
-        <div className="flex-1 flex flex-col gap-3">
+        <div className="flex-1 min-w-0 flex flex-col gap-3">
           {/* Prompt with optional inline blank */}
-          <div className="text-base sm:text-[17px] font-medium leading-loose">
-            {hasInlineBlank && blankParts ? (
-              <span>
-                {renderRichText(blankParts[0])}
-                <input
-                  type="text"
-                  disabled={submitted}
-                  value={value}
-                  onChange={(e) => onChange(e.target.value)}
-                  placeholder="Nhập từ..."
-                  autoComplete="off"
-                  spellCheck={false}
-                  className={`inline-block mx-1.5 px-3 py-1 rounded-lg border-2 text-center text-base min-w-[140px] max-w-[260px] outline-none transition-all ${inputStateClass}`}
-                />
-                {renderRichText(blankParts.slice(1).join('___'))}
-              </span>
-            ) : (
-              <div>{renderRichText(prompt)}</div>
-            )}
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex-1 text-base sm:text-[17px] font-medium leading-loose">
+              {hasInlineBlank && blankParts ? (
+                <span>
+                  {renderRichText(blankParts[0])}
+                  <input
+                    type="text"
+                    disabled={submitted}
+                    value={value}
+                    onChange={(e) => onChange(e.target.value)}
+                    placeholder="Nhập từ..."
+                    autoComplete="off"
+                    spellCheck={false}
+                    className={`inline-block mx-1.5 px-3 py-1 rounded-lg border-2 text-center text-base min-w-[140px] max-w-[260px] outline-none transition-all ${inputStateClass}`}
+                  />
+                  {renderRichText(blankParts.slice(1).join('___'))}
+                </span>
+              ) : (
+                <div>{renderRichText(prompt)}</div>
+              )}
 
-            {question.hint_word && (
-              <span
-                className={`inline-block ml-2 px-2.5 py-0.5 rounded-md text-xs font-extrabold tracking-wide uppercase border align-middle ${
-                  isLightMode
-                    ? 'bg-amber-50 border-amber-300 text-amber-800'
-                    : 'bg-amber-950/60 border-amber-500/40 text-amber-300'
+              {question.hint_word && (
+                <span
+                  className={`inline-block ml-2 px-2.5 py-0.5 rounded-md text-xs font-extrabold tracking-wide uppercase border align-middle ${
+                    isLightMode
+                      ? 'bg-amber-50 border-amber-300 text-amber-800'
+                      : 'bg-amber-950/60 border-amber-500/40 text-amber-300'
+                  }`}
+                >
+                  {question.hint_word}
+                </span>
+              )}
+            </div>
+            {canTranslate && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowTranslation((prev) => {
+                    const next = !prev;
+                    if (next && !submitted && onHintUsed) onHintUsed();
+                    return next;
+                  });
+                }}
+                className={`shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors ${
+                  showTranslation
+                    ? isLightMode
+                      ? 'bg-sky-100 border-sky-400 text-sky-900'
+                      : 'bg-sky-900/60 border-sky-500/70 text-sky-200'
+                    : isLightMode
+                    ? 'bg-slate-50 border-slate-200 text-slate-600 hover:border-sky-300 hover:text-sky-700'
+                    : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-sky-500/60 hover:text-sky-300'
                 }`}
               >
-                {question.hint_word}
-              </span>
+                <Languages size={13} />
+                <span>{showTranslation ? 'Ẩn dịch' : 'Dịch'}</span>
+              </button>
             )}
           </div>
+
+          {showTranslation && question.prompt_vi && (
+            <div
+              className={`-mt-1 text-xs sm:text-sm leading-relaxed px-2.5 py-1.5 rounded-lg border-l-2 ${
+                isLightMode
+                  ? 'bg-sky-50/80 border-sky-400 text-sky-900'
+                  : 'bg-sky-950/50 border-sky-400 text-sky-200'
+              }`}
+            >
+              {renderRichText(question.prompt_vi)}
+            </div>
+          )}
 
           {/* Standalone input when prompt has no ___ */}
           {!hasInlineBlank && (

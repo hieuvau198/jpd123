@@ -1,6 +1,6 @@
 // src/components/exam/questions/FindErrorQuestion.jsx
-import React, { useMemo } from 'react';
-import { CheckCircle2, XCircle, Brain, ArrowRight } from 'lucide-react';
+import React, { useMemo, useState, useEffect } from 'react';
+import { CheckCircle2, XCircle, Brain, ArrowRight, Languages } from 'lucide-react';
 import { parseErrorPrompt, renderRichText } from '@/features/practice/exams/components/examUtils';
 
 const FindErrorQuestion = ({
@@ -11,11 +11,23 @@ const FindErrorQuestion = ({
   submitted,
   result,
   isLightMode = true,
+  practiceMode = false,
+  eliminatedIds = [],
+  onHintUsed = null,
 }) => {
   const { parts, segmentsMap } = useMemo(
     () => parseErrorPrompt(question.prompt || ''),
     [question.prompt]
   );
+
+  const [showTranslation, setShowTranslation] = useState(false);
+
+  useEffect(() => {
+    setShowTranslation(false);
+  }, [question?.id]);
+
+  const eliminatedSet = new Set(eliminatedIds || []);
+  const canTranslate = practiceMode && Boolean(String(question.prompt_vi || '').trim());
 
   const options = useMemo(() => {
     if (Array.isArray(question.options) && question.options.length > 0) {
@@ -66,64 +78,108 @@ const FindErrorQuestion = ({
           {qNumber}
         </span>
 
-        <div className="flex-1 text-base sm:text-[17px] leading-[2.3] font-medium">
-          {parts.map((part, idx) => {
-            if (part.type === 'text') {
-              return <React.Fragment key={idx}>{renderRichText(part.content)}</React.Fragment>;
-            }
+        <div className="flex-1 min-w-0">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex-1 text-base sm:text-[17px] leading-[2.3] font-medium">
+              {parts.map((part, idx) => {
+                if (part.type === 'text') {
+                  return <React.Fragment key={idx}>{renderRichText(part.content)}</React.Fragment>;
+                }
 
-            const isSelected = value === part.label;
-            const isCorrectSeg = part.label === correctId;
+                const isSelected = value === part.label;
+                const isCorrectSeg = part.label === correctId;
+                const isEliminated = !submitted && eliminatedSet.has(part.label);
 
-            let segClass = isLightMode
-              ? 'border-slate-500 hover:bg-indigo-50 text-slate-900'
-              : 'border-cyan-400/70 hover:bg-cyan-950/60 text-slate-100';
+                let segClass = isLightMode
+                  ? 'border-slate-500 hover:bg-indigo-50 text-slate-900'
+                  : 'border-cyan-400/70 hover:bg-cyan-950/60 text-slate-100';
 
-            if (submitted) {
-              if (isCorrectSeg) {
-                segClass = isLightMode
-                  ? 'bg-emerald-100 border-emerald-600 text-emerald-900 font-bold'
-                  : 'bg-emerald-900/60 border-emerald-400 text-emerald-200 font-bold';
-              } else if (isSelected && !isCorrectSeg) {
-                segClass = isLightMode
-                  ? 'bg-rose-100 border-rose-600 text-rose-900 font-bold'
-                  : 'bg-rose-900/60 border-rose-400 text-rose-200 font-bold';
-              }
-            } else if (isSelected) {
-              segClass = isLightMode
-                ? 'bg-indigo-100 border-indigo-600 text-indigo-900 font-bold'
-                : 'bg-cyan-900/60 border-cyan-300 text-cyan-200 font-bold';
-            }
+                if (submitted) {
+                  if (isCorrectSeg) {
+                    segClass = isLightMode
+                      ? 'bg-emerald-100 border-emerald-600 text-emerald-900 font-bold'
+                      : 'bg-emerald-900/60 border-emerald-400 text-emerald-200 font-bold';
+                  } else if (isSelected && !isCorrectSeg) {
+                    segClass = isLightMode
+                      ? 'bg-rose-100 border-rose-600 text-rose-900 font-bold'
+                      : 'bg-rose-900/60 border-rose-400 text-rose-200 font-bold';
+                  }
+                } else if (isSelected) {
+                  segClass = isLightMode
+                    ? 'bg-indigo-100 border-indigo-600 text-indigo-900 font-bold'
+                    : 'bg-cyan-900/60 border-cyan-300 text-cyan-200 font-bold';
+                } else if (isEliminated) {
+                  segClass = isLightMode
+                    ? 'border-slate-300 text-slate-400 opacity-45 line-through'
+                    : 'border-slate-700 text-slate-500 opacity-45 line-through';
+                }
 
-            return (
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    disabled={submitted}
+                    onClick={() => onChange(part.label)}
+                    className={`inline-flex items-baseline gap-1 mx-0.5 px-1.5 py-0.5 rounded-md border-b-2 transition-all align-baseline ${
+                      submitted ? 'cursor-default' : 'cursor-pointer'
+                    } ${segClass}`}
+                  >
+                    <span>{part.content}</span>
+                    <sup
+                      className={`text-[11px] font-extrabold px-1 rounded ${
+                        submitted && isCorrectSeg
+                          ? 'bg-emerald-600 text-white'
+                          : submitted && isSelected && !isCorrectSeg
+                          ? 'bg-rose-600 text-white'
+                          : !submitted && isSelected
+                          ? 'bg-indigo-600 text-white'
+                          : isLightMode
+                          ? 'bg-slate-200 text-slate-700'
+                          : 'bg-slate-700 text-slate-200'
+                      }`}
+                    >
+                      {part.label}
+                    </sup>
+                  </button>
+                );
+              })}
+            </div>
+            {canTranslate && (
               <button
-                key={idx}
                 type="button"
-                disabled={submitted}
-                onClick={() => onChange(part.label)}
-                className={`inline-flex items-baseline gap-1 mx-0.5 px-1.5 py-0.5 rounded-md border-b-2 transition-all align-baseline ${
-                  submitted ? 'cursor-default' : 'cursor-pointer'
-                } ${segClass}`}
+                onClick={() => {
+                  setShowTranslation((prev) => {
+                    const next = !prev;
+                    if (next && !submitted && onHintUsed) onHintUsed();
+                    return next;
+                  });
+                }}
+                className={`shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors ${
+                  showTranslation
+                    ? isLightMode
+                      ? 'bg-sky-100 border-sky-400 text-sky-900'
+                      : 'bg-sky-900/60 border-sky-500/70 text-sky-200'
+                    : isLightMode
+                    ? 'bg-slate-50 border-slate-200 text-slate-600 hover:border-sky-300 hover:text-sky-700'
+                    : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-sky-500/60 hover:text-sky-300'
+                }`}
               >
-                <span>{part.content}</span>
-                <sup
-                  className={`text-[11px] font-extrabold px-1 rounded ${
-                    submitted && isCorrectSeg
-                      ? 'bg-emerald-600 text-white'
-                      : submitted && isSelected && !isCorrectSeg
-                      ? 'bg-rose-600 text-white'
-                      : !submitted && isSelected
-                      ? 'bg-indigo-600 text-white'
-                      : isLightMode
-                      ? 'bg-slate-200 text-slate-700'
-                      : 'bg-slate-700 text-slate-200'
-                  }`}
-                >
-                  {part.label}
-                </sup>
+                <Languages size={13} />
+                <span>{showTranslation ? 'Ẩn dịch' : 'Dịch'}</span>
               </button>
-            );
-          })}
+            )}
+          </div>
+          {showTranslation && question.prompt_vi && (
+            <div
+              className={`mt-2 text-xs sm:text-sm leading-relaxed px-2.5 py-1.5 rounded-lg border-l-2 ${
+                isLightMode
+                  ? 'bg-sky-50/80 border-sky-400 text-sky-900'
+                  : 'bg-sky-950/50 border-sky-400 text-sky-200'
+              }`}
+            >
+              {renderRichText(question.prompt_vi)}
+            </div>
+          )}
         </div>
       </div>
 
@@ -132,6 +188,7 @@ const FindErrorQuestion = ({
         {options.map((opt) => {
           const isSelected = value === opt.id;
           const isCorrectOpt = opt.id === correctId;
+          const isEliminated = !submitted && eliminatedSet.has(opt.id);
 
           let btnStyle = isLightMode
             ? 'bg-slate-50 border-slate-200 text-slate-700 hover:border-indigo-400 hover:bg-indigo-50/40'
@@ -155,6 +212,10 @@ const FindErrorQuestion = ({
             btnStyle = isLightMode
               ? 'bg-indigo-50 border-indigo-500 text-indigo-900 font-semibold shadow-sm'
               : 'bg-[#121f5c] border-cyan-400 text-cyan-200 font-semibold';
+          } else if (isEliminated) {
+            btnStyle = isLightMode
+              ? 'bg-slate-50/40 border-slate-200/60 text-slate-400 opacity-45 line-through'
+              : 'bg-[#05081f]/40 border-slate-800/50 text-slate-500 opacity-45 line-through';
           }
 
           return (

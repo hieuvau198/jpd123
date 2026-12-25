@@ -11,6 +11,7 @@ import {
   Clock,
   Eye,
   LayoutGrid,
+  Lightbulb,
   ListOrdered,
   Maximize2,
   Minimize2,
@@ -39,6 +40,8 @@ import FindErrorQuestion from './questions/FindErrorQuestion';
 import SentenceRewriteQuestion from './questions/SentenceRewriteQuestion';
 import SentenceReorderQuestion from './questions/SentenceReorderQuestion';
 import PracticeReadingPassage from './questions/PracticeReadingPassage';
+import PracticeHintPanel from './questions/PracticeHintPanel';
+import { buildQuestionHintSteps } from './questions/practiceHintUtils';
 import SessionResult from '@/shared/components/practice/SessionResult';
 import {
   useStudyingExitGuard,
@@ -144,6 +147,9 @@ const ExamPracticeSession = ({
   );
   const [firstAttemptResults, setFirstAttemptResults] = useState({});
   const [firstAttemptAnswers, setFirstAttemptAnswers] = useState({});
+  const [firstAttemptHintIds, setFirstAttemptHintIds] = useState(() => new Set());
+  const [revealedHintCount, setRevealedHintCount] = useState(0);
+  const [rewriteWordsShown, setRewriteWordsShown] = useState(0);
   const [roundRecords, setRoundRecords] = useState({});
   const [savedPracticeAttempt, setSavedPracticeAttempt] = useState(null);
   const savedCompletionRef = useRef(false);
@@ -360,6 +366,29 @@ const ExamPracticeSession = ({
     setCurrentAnswer(getInitialAnswer(retryQueue[0]));
     setChecked(false);
     setCurrentResult(null);
+    setRevealedHintCount(0);
+    setRewriteWordsShown(0);
+    setPhase('practicing');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleRetryHintedQuestions = () => {
+    const hintedItems = practiceQuestions.filter((item) => firstAttemptHintIds.has(item.qId));
+    if (hintedItems.length === 0) return;
+    const retryQueue = shuffleQuestionsWithinSections(hintedItems);
+    setQueue(retryQueue);
+    setCurrentIndex(0);
+    setRound((prev) => prev + 1);
+    setNextRoundWrong([]);
+    setAttemptedInRound({});
+    setRoundRecords({});
+    setExpandedSectionIdx(retryQueue[0]?.sectionIndex ?? 0);
+    setRoundCorrectCount(0);
+    setCurrentAnswer(getInitialAnswer(retryQueue[0]));
+    setChecked(false);
+    setCurrentResult(null);
+    setRevealedHintCount(0);
+    setRewriteWordsShown(0);
     setPhase('practicing');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -377,6 +406,9 @@ const ExamPracticeSession = ({
     setExpandedSectionIdx(freshQueue[0]?.sectionIndex ?? 0);
     setFirstAttemptResults({});
     setFirstAttemptAnswers({});
+    setFirstAttemptHintIds(new Set());
+    setRevealedHintCount(0);
+    setRewriteWordsShown(0);
     setSavedPracticeAttempt(null);
     savedCompletionRef.current = false;
     setMasteredIds(new Set());
@@ -470,6 +502,72 @@ const ExamPracticeSession = ({
       currentItem.sectionType === 'reading_comprehension') &&
     Boolean(currentItem.section?.passage);
 
+  // Reset per-question hint ladder when switching question or round
+  useEffect(() => {
+    setRevealedHintCount(0);
+    setRewriteWordsShown(0);
+  }, [currentItem?.qId, round]);
+
+  const markHintUsed = useCallback(() => {
+    if (!currentItem || checked || round !== 1) return;
+    setFirstAttemptHintIds((prev) => {
+      if (prev.has(currentItem.qId)) return prev;
+      const next = new Set(prev);
+      next.add(currentItem.qId);
+      return next;
+    });
+  }, [currentItem, checked, round]);
+
+  const currentHintSteps = useMemo(
+    () => buildQuestionHintSteps(currentItem?.question, resolvedType),
+    [currentItem?.question, resolvedType]
+  );
+
+  const activeHintEffects = useMemo(() => {
+    const visible = currentHintSteps.slice(0, revealedHintCount);
+    let eliminatedIds = [];
+    let showClueWords = false;
+    let anchoredFirstId = null;
+
+    visible.forEach((step) => {
+      if (step.kind === 'eliminate' && Array.isArray(step.eliminatedIds)) {
+        eliminatedIds = step.eliminatedIds;
+      }
+      if (step.kind === 'discourse_clues') {
+        showClueWords = true;
+      }
+      if (step.kind === 'anchor_first' && step.firstId) {
+        anchoredFirstId = step.firstId;
+      }
+    });
+
+    return { eliminatedIds, showClueWords, anchoredFirstId };
+  }, [currentHintSteps, revealedHintCount]);
+
+  const handleRevealNextHint = useCallback(() => {
+    setRevealedHintCount((prev) => {
+      const next = Math.min(prev + 1, currentHintSteps.length);
+      if (next > prev) {
+        markHintUsed();
+      }
+      return next;
+    });
+  }, [currentHintSteps.length, markHintUsed]);
+
+  const handleRevealRewriteWord = useCallback(() => {
+    markHintUsed();
+    setRewriteWordsShown((prev) => prev + 1);
+  }, [markHintUsed]);
+
+  const firstAttemptHintCount = firstAttemptHintIds.size;
+  const firstAttemptSelfReliantCorrect = useMemo(
+    () =>
+      Object.entries(firstAttemptResults).filter(
+        ([qId, res]) => res?.isCorrect && !firstAttemptHintIds.has(qId)
+      ).length,
+    [firstAttemptResults, firstAttemptHintIds]
+  );
+
   const renderReadingPassage = () => {
     if (!currentItem || !currentItem.section?.passage) return null;
     return (
@@ -485,6 +583,7 @@ const ExamPracticeSession = ({
         isLightMode={isLightMode}
         isCompactViewport={isCompactViewport}
         getOptionDisplayText={getOptionDisplayText}
+        onHintUsed={markHintUsed}
       />
     );
   };
@@ -503,17 +602,30 @@ const ExamPracticeSession = ({
       submitted: checked,
       result: currentResult,
       isLightMode,
+      practiceMode: true,
+      onHintUsed: markHintUsed,
     };
 
     switch (resolvedType) {
       case 'fill_blank':
         return <FillBlankQuestion {...commonProps} value={currentAnswer || ''} />;
       case 'find_error':
-        return <FindErrorQuestion {...commonProps} />;
+        return (
+          <FindErrorQuestion
+            {...commonProps}
+            eliminatedIds={activeHintEffects.eliminatedIds}
+          />
+        );
       case 'sentence_rewrite':
         return <SentenceRewriteQuestion {...commonProps} value={currentAnswer || ''} />;
       case 'sentence_reorder':
-        return <SentenceReorderQuestion {...commonProps} />;
+        return (
+          <SentenceReorderQuestion
+            {...commonProps}
+            showClueWords={activeHintEffects.showClueWords}
+            anchoredFirstId={activeHintEffects.anchoredFirstId}
+          />
+        );
       case 'multiple_choice':
       case 'reading_cloze':
       case 'reading_comprehension':
@@ -521,6 +633,7 @@ const ExamPracticeSession = ({
         return (
           <MultipleChoiceQuestion
             {...commonProps}
+            eliminatedIds={activeHintEffects.eliminatedIds}
             enableOptionAudio={isPhoneticsQuestion(currentItem.question, currentItem.section)}
           />
         );
@@ -956,6 +1069,23 @@ const ExamPracticeSession = ({
             >
               {renderCurrentQuestionCard()}
 
+              <PracticeHintPanel
+                steps={currentHintSteps}
+                revealedCount={revealedHintCount}
+                onRevealNext={handleRevealNextHint}
+                question={currentItem?.question}
+                resolvedType={resolvedType}
+                currentAnswer={currentAnswer}
+                onUpdateAnswer={(val) => {
+                  if (!checked) setCurrentAnswer(val);
+                }}
+                rewriteWordsShown={rewriteWordsShown}
+                onRevealRewriteWord={handleRevealRewriteWord}
+                onHintUsed={markHintUsed}
+                checked={checked}
+                isLightMode={isLightMode}
+              />
+
               {/* Action Footer */}
               <div className="flex items-center justify-end pt-1">
                 {!checked ? (
@@ -1081,12 +1211,26 @@ const ExamPracticeSession = ({
                   }`}
                 >
                   Đúng ngay lần đầu: <strong>{firstAttemptCorrect}/{totalQuestions}</strong> ({scoreOutOf10}/10 đ)
+                  {firstAttemptHintCount > 0 && (
+                    <>
+                      {' '}• Tự lực: <strong>{firstAttemptSelfReliantCorrect}</strong> • Dùng gợi ý: <strong>{firstAttemptHintCount}</strong>
+                    </>
+                  )}
                   {firstAttemptWrong > 0 && ` • Đã ôn sửa đúng ${firstAttemptWrong} câu sai`}
                 </div>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              {firstAttemptHintCount > 0 && (
+                <Button
+                  icon={<Lightbulb size={15} />}
+                  onClick={handleRetryHintedQuestions}
+                  className="!h-10 !px-3.5 !rounded-xl !font-bold !border-amber-400 !text-amber-700 hover:!bg-amber-50"
+                >
+                  Làm lại {firstAttemptHintCount} câu từng dùng gợi ý
+                </Button>
+              )}
               {onReviewAttempt && (
                 <>
                   {firstAttemptWrong > 0 && (

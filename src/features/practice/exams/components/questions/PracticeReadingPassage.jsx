@@ -30,6 +30,7 @@ const PracticeReadingPassage = ({
   isLightMode = true,
   isCompactViewport = false,
   getOptionDisplayText,
+  onHintUsed = null,
 }) => {
   const section = currentItem?.section;
   const passageText = section?.passage || '';
@@ -129,14 +130,20 @@ const PracticeReadingPassage = ({
 
   const handleSelectHint = useCallback(
     (displayIndex, { scrollPassage = false } = {}) => {
-      setActiveHintIndex((prev) => (prev === displayIndex ? null : displayIndex));
+      setActiveHintIndex((prev) => {
+        const next = prev === displayIndex ? null : displayIndex;
+        if (next !== null && !checked && onHintUsed) {
+          onHintUsed();
+        }
+        return next;
+      });
       if (scrollPassage && hintSpanRefs.current[displayIndex]) {
         requestAnimationFrame(() => {
           scrollElementIntoPassageCenter(hintSpanRefs.current[displayIndex]);
         });
       }
     },
-    [scrollElementIntoPassageCenter]
+    [scrollElementIntoPassageCenter, checked, onHintUsed]
   );
 
   // Render inline text with cloze blank pills when isCloze=true, otherwise renderRichText

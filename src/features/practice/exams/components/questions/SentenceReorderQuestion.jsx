@@ -1,7 +1,8 @@
 // src/components/exam/questions/SentenceReorderQuestion.jsx
-import React, { useMemo } from 'react';
-import { RotateCcw, ArrowUp, ArrowDown, Brain } from 'lucide-react';
+import React, { useMemo, useState, useEffect } from 'react';
+import { RotateCcw, ArrowUp, ArrowDown, Brain, Languages, Sparkles, ArrowUpToLine } from 'lucide-react';
 import { joinWordTokens, renderRichText } from '@/features/practice/exams/components/examUtils';
+import { splitTextByClueWords } from './practiceHintUtils';
 
 /**
  * Supports two modes:
@@ -17,8 +18,22 @@ const SentenceReorderQuestion = ({
   result,
   isLightMode = true,
   embedded = false,
+  practiceMode = false,
+  showClueWords = false,
+  anchoredFirstId = null,
+  onHintUsed = null,
 }) => {
   const isSentenceMode = question.mode === 'sentences';
+
+  const [translatedIds, setTranslatedIds] = useState(() => new Set());
+  const [localShowClues, setLocalShowClues] = useState(false);
+
+  useEffect(() => {
+    setTranslatedIds(new Set());
+    setLocalShowClues(false);
+  }, [question?.id]);
+
+  const effectiveShowClues = practiceMode && (showClueWords || localShowClues);
 
   const cardBg = isLightMode
     ? 'bg-white border-slate-200 text-slate-800'
@@ -70,6 +85,48 @@ const SentenceReorderQuestion = ({
     return map;
   }, [sentenceItems]);
 
+  const translatableItems = useMemo(
+    () => sentenceItems.filter((it) => Boolean(String(it?.vi || '').trim())),
+    [sentenceItems]
+  );
+  const hasAnyClueWords = useMemo(
+    () => sentenceItems.some((it) => Array.isArray(it?.clue_words) && it.clue_words.length > 0),
+    [sentenceItems]
+  );
+  const allTranslated =
+    translatableItems.length > 0 &&
+    translatableItems.every((it) => translatedIds.has(it.id));
+
+  const handleToggleItemTranslation = (itemId) => {
+    setTranslatedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(itemId)) {
+        next.delete(itemId);
+      } else {
+        next.add(itemId);
+        if (!submitted && onHintUsed) onHintUsed();
+      }
+      return next;
+    });
+  };
+
+  const handleToggleAllTranslations = () => {
+    if (allTranslated) {
+      setTranslatedIds(new Set());
+    } else {
+      setTranslatedIds(new Set(translatableItems.map((it) => it.id)));
+      if (!submitted && onHintUsed) onHintUsed();
+    }
+  };
+
+  const handleToggleClues = () => {
+    setLocalShowClues((prev) => {
+      const next = !prev;
+      if (next && !submitted && onHintUsed) onHintUsed();
+      return next;
+    });
+  };
+
   const currentSentenceOrder =
     isSentenceMode && Array.isArray(value) && value.length > 0
       ? value
@@ -82,6 +139,37 @@ const SentenceReorderQuestion = ({
     const next = [...currentSentenceOrder];
     [next[index], next[targetIdx]] = [next[targetIdx], next[index]];
     onChange(next);
+  };
+
+  const handleMoveSentenceToTop = (index) => {
+    if (submitted || index <= 0 || index >= currentSentenceOrder.length) return;
+    const next = [...currentSentenceOrder];
+    const [picked] = next.splice(index, 1);
+    next.unshift(picked);
+    onChange(next);
+  };
+
+  const renderSentenceText = (item) => {
+    if (!effectiveShowClues || !Array.isArray(item.clue_words) || item.clue_words.length === 0) {
+      return renderRichText(item.text);
+    }
+    const parts = splitTextByClueWords(item.text, item.clue_words);
+    return parts.map((part, pIdx) =>
+      part.isClue ? (
+        <mark
+          key={pIdx}
+          className={`px-1 py-0.5 rounded font-bold ${
+            isLightMode
+              ? 'bg-violet-200/80 text-violet-950'
+              : 'bg-violet-500/35 text-violet-100'
+          }`}
+        >
+          {part.text}
+        </mark>
+      ) : (
+        <React.Fragment key={pIdx}>{renderRichText(part.text)}</React.Fragment>
+      )
+    );
   };
 
   const hasAnswer = isSentenceMode
@@ -116,7 +204,7 @@ const SentenceReorderQuestion = ({
           </span>
         )}
 
-        <div className="flex-1 flex flex-col gap-3">
+        <div className="flex-1 min-w-0 flex flex-col gap-3">
           {question.prompt && (
             <div className="text-base sm:text-[17px] font-medium leading-relaxed">
               {renderRichText(question.prompt)}
@@ -139,56 +227,178 @@ const SentenceReorderQuestion = ({
           {isSentenceMode ? (
             /* SENTENCE / DIALOGUE ORDERING MODE */
             <div className="flex flex-col gap-2.5">
-              <div className="text-xs text-slate-400">
-                Dùng mũi tên lên/xuống để sắp xếp đúng thứ tự (sau khi đổi vị trí, đáp án được tự động lưu).
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs text-slate-400">
+                  Dùng mũi tên lên/xuống để sắp xếp đúng thứ tự.
+                </div>
+                {practiceMode && (translatableItems.length > 0 || hasAnyClueWords) && (
+                  <div className="flex items-center gap-1.5">
+                    {hasAnyClueWords && (
+                      <button
+                        type="button"
+                        onClick={handleToggleClues}
+                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors ${
+                          effectiveShowClues
+                            ? isLightMode
+                              ? 'bg-violet-100 border-violet-400 text-violet-900'
+                              : 'bg-violet-900/60 border-violet-500/70 text-violet-200'
+                            : isLightMode
+                            ? 'bg-slate-50 border-slate-200 text-slate-600 hover:border-violet-300 hover:text-violet-700'
+                            : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-violet-500/60'
+                        }`}
+                      >
+                        <Sparkles size={12} />
+                        <span>{effectiveShowClues ? 'Ẩn từ nối' : 'Từ nối'}</span>
+                      </button>
+                    )}
+                    {translatableItems.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleToggleAllTranslations}
+                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors ${
+                          allTranslated
+                            ? isLightMode
+                              ? 'bg-sky-100 border-sky-400 text-sky-900'
+                              : 'bg-sky-900/60 border-sky-500/70 text-sky-200'
+                            : isLightMode
+                            ? 'bg-slate-50 border-slate-200 text-slate-600 hover:border-sky-300 hover:text-sky-700'
+                            : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-sky-500/60'
+                        }`}
+                      >
+                        <Languages size={12} />
+                        <span>{allTranslated ? 'Ẩn hết dịch' : 'Dịch tất cả'}</span>
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
+
               {currentSentenceOrder.map((itemId, idx) => {
                 const item = sentenceMap[itemId];
                 if (!item) return null;
+                const hasItemVi = practiceMode && Boolean(String(item.vi || '').trim());
+                const isItemTranslated = translatedIds.has(item.id);
+                const isAnchoredFirst = practiceMode && anchoredFirstId === item.id;
+
                 return (
                   <div
                     key={itemId}
-                    className={`flex items-center gap-3 p-3.5 rounded-xl border transition-all ${
-                      isLightMode
+                    className={`flex items-start gap-2.5 sm:gap-3 p-3 sm:p-3.5 rounded-xl border transition-all ${
+                      isAnchoredFirst
+                        ? isLightMode
+                          ? 'bg-emerald-50/70 border-emerald-400 text-slate-800'
+                          : 'bg-emerald-950/35 border-emerald-500/60 text-slate-100'
+                        : isLightMode
                         ? 'bg-slate-50 border-slate-200 text-slate-800'
                         : 'bg-[#05081f] border-slate-800 text-slate-100'
                     }`}
                   >
-                    <span className="w-7 h-7 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
+                    <span
+                      className={`w-7 h-7 mt-0.5 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${
+                        isAnchoredFirst && idx === 0
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-indigo-600 text-white'
+                      }`}
+                    >
                       {idx + 1}
                     </span>
-                    <div className="flex-1 text-sm sm:text-base leading-relaxed">
-                      <strong className="mr-1.5 text-indigo-500">{item.id}.</strong>
-                      {renderRichText(item.text)}
-                    </div>
-                    {!submitted && (
-                      <div className="flex flex-col gap-1 shrink-0">
-                        <button
-                          type="button"
-                          disabled={idx === 0}
-                          onClick={() => handleMoveSentence(idx, -1)}
-                          className={`p-1.5 rounded-lg border transition-all disabled:opacity-30 ${
-                            isLightMode
-                              ? 'bg-white border-slate-300 hover:border-indigo-500 text-slate-700'
-                              : 'bg-slate-900 border-slate-700 hover:border-cyan-400 text-slate-200'
-                          }`}
-                        >
-                          <ArrowUp size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={idx === currentSentenceOrder.length - 1}
-                          onClick={() => handleMoveSentence(idx, 1)}
-                          className={`p-1.5 rounded-lg border transition-all disabled:opacity-30 ${
-                            isLightMode
-                              ? 'bg-white border-slate-300 hover:border-indigo-500 text-slate-700'
-                              : 'bg-slate-900 border-slate-700 hover:border-cyan-400 text-slate-200'
-                          }`}
-                        >
-                          <ArrowDown size={14} />
-                        </button>
+
+                    <div className="flex-1 min-w-0">
+                      {isAnchoredFirst && (
+                        <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wide ${
+                              isLightMode
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-emerald-900/70 text-emerald-200'
+                            }`}
+                          >
+                            Câu mở đầu (#1)
+                          </span>
+                          {!submitted && idx !== 0 && (
+                            <button
+                              type="button"
+                              onClick={() => handleMoveSentenceToTop(idx)}
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border cursor-pointer ${
+                                isLightMode
+                                  ? 'bg-white border-emerald-400 text-emerald-800 hover:bg-emerald-100'
+                                  : 'bg-slate-900 border-emerald-500/60 text-emerald-300 hover:bg-emerald-900/50'
+                              }`}
+                            >
+                              <ArrowUpToLine size={11} />
+                              <span>Đưa lên #1</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="text-sm sm:text-base leading-relaxed">
+                        <strong className="mr-1.5 text-indigo-500">{item.id}.</strong>
+                        {renderSentenceText(item)}
                       </div>
-                    )}
+
+                      {hasItemVi && isItemTranslated && (
+                        <div
+                          className={`mt-2 text-xs sm:text-sm leading-relaxed px-2.5 py-1.5 rounded-lg border-l-2 ${
+                            isLightMode
+                              ? 'bg-sky-50/90 border-sky-400 text-sky-900'
+                              : 'bg-sky-950/50 border-sky-400 text-sky-200'
+                          }`}
+                        >
+                          {renderRichText(item.vi)}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex flex-col items-center gap-1 shrink-0">
+                      {hasItemVi && (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleItemTranslation(item.id)}
+                          title={isItemTranslated ? 'Ẩn nghĩa câu này' : 'Dịch câu này'}
+                          aria-label={isItemTranslated ? 'Ẩn nghĩa' : 'Dịch câu'}
+                          className={`p-1.5 rounded-lg border transition-all cursor-pointer ${
+                            isItemTranslated
+                              ? isLightMode
+                                ? 'bg-sky-100 border-sky-400 text-sky-800'
+                                : 'bg-sky-900/70 border-sky-400 text-sky-200'
+                              : isLightMode
+                              ? 'bg-white border-slate-300 hover:border-sky-400 text-slate-500 hover:text-sky-700'
+                              : 'bg-slate-900 border-slate-700 hover:border-sky-400 text-slate-400 hover:text-sky-300'
+                          }`}
+                        >
+                          <Languages size={14} />
+                        </button>
+                      )}
+                      {!submitted && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => handleMoveSentence(idx, -1)}
+                            className={`p-1.5 rounded-lg border transition-all disabled:opacity-30 cursor-pointer ${
+                              isLightMode
+                                ? 'bg-white border-slate-300 hover:border-indigo-500 text-slate-700'
+                                : 'bg-slate-900 border-slate-700 hover:border-cyan-400 text-slate-200'
+                            }`}
+                          >
+                            <ArrowUp size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === currentSentenceOrder.length - 1}
+                            onClick={() => handleMoveSentence(idx, 1)}
+                            className={`p-1.5 rounded-lg border transition-all disabled:opacity-30 cursor-pointer ${
+                              isLightMode
+                                ? 'bg-white border-slate-300 hover:border-indigo-500 text-slate-700'
+                                : 'bg-slate-900 border-slate-700 hover:border-cyan-400 text-slate-200'
+                            }`}
+                          >
+                            <ArrowDown size={14} />
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
                 );
               })}

@@ -1,6 +1,6 @@
 // src/components/exam/questions/SentenceRewriteQuestion.jsx
-import React from 'react';
-import { Brain, PenLine } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Brain, PenLine, Languages } from 'lucide-react';
 import { normalizeAnswerText, renderRichText } from '@/features/practice/exams/components/examUtils';
 
 const SentenceRewriteQuestion = ({
@@ -11,10 +11,21 @@ const SentenceRewriteQuestion = ({
   submitted,
   result,
   isLightMode = true,
+  practiceMode = false,
+  onHintUsed = null,
 }) => {
   const acceptedAnswers = Array.isArray(question.accepted_answers) && question.accepted_answers.length > 0
     ? question.accepted_answers
     : [question.correct_answer].filter(Boolean);
+
+  const [showTranslation, setShowTranslation] = useState(false);
+
+  useEffect(() => {
+    setShowTranslation(false);
+  }, [question?.id]);
+
+  const translationText = String(question.prompt_vi || question.meaning || '').trim();
+  const canTranslate = practiceMode && Boolean(translationText);
 
   const cardBg = isLightMode
     ? 'bg-white border-slate-200 text-slate-800'
@@ -64,7 +75,7 @@ const SentenceRewriteQuestion = ({
           {qNumber}
         </span>
 
-        <div className="flex-1 flex flex-col gap-3">
+        <div className="flex-1 min-w-0 flex flex-col gap-3">
           {/* Original sentence & optional keyword */}
           <div
             className={`p-3.5 rounded-xl border ${
@@ -73,25 +84,64 @@ const SentenceRewriteQuestion = ({
                 : 'bg-[#05081f] border-slate-800 text-slate-100'
             }`}
           >
-            {question.instruction && (
-              <div className="text-xs uppercase font-bold tracking-wider text-indigo-500 mb-1">
-                {question.instruction}
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex-1 min-w-0">
+                {question.instruction && (
+                  <div className="text-xs uppercase font-bold tracking-wider text-indigo-500 mb-1">
+                    {question.instruction}
+                  </div>
+                )}
+                <div className="text-base sm:text-[17px] font-medium leading-relaxed flex flex-wrap items-center gap-2">
+                  <span>{renderRichText(question.original_sentence || question.prompt)}</span>
+                  {question.keyword && (
+                    <span
+                      className={`px-2.5 py-0.5 rounded-md text-xs font-extrabold tracking-wide uppercase border ${
+                        isLightMode
+                          ? 'bg-amber-50 border-amber-300 text-amber-800'
+                          : 'bg-amber-950/60 border-amber-500/40 text-amber-300'
+                      }`}
+                    >
+                      ({question.keyword})
+                    </span>
+                  )}
+                </div>
               </div>
-            )}
-            <div className="text-base sm:text-[17px] font-medium leading-relaxed flex flex-wrap items-center gap-2">
-              <span>{renderRichText(question.original_sentence || question.prompt)}</span>
-              {question.keyword && (
-                <span
-                  className={`px-2.5 py-0.5 rounded-md text-xs font-extrabold tracking-wide uppercase border ${
-                    isLightMode
-                      ? 'bg-amber-50 border-amber-300 text-amber-800'
-                      : 'bg-amber-950/60 border-amber-500/40 text-amber-300'
+              {canTranslate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowTranslation((prev) => {
+                      const next = !prev;
+                      if (next && !submitted && onHintUsed) onHintUsed();
+                      return next;
+                    });
+                  }}
+                  className={`shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors ${
+                    showTranslation
+                      ? isLightMode
+                        ? 'bg-sky-100 border-sky-400 text-sky-900'
+                        : 'bg-sky-900/60 border-sky-500/70 text-sky-200'
+                      : isLightMode
+                      ? 'bg-white border-slate-200 text-slate-600 hover:border-sky-300 hover:text-sky-700'
+                      : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-sky-500/60 hover:text-sky-300'
                   }`}
                 >
-                  ({question.keyword})
-                </span>
+                  <Languages size={13} />
+                  <span>{showTranslation ? 'Ẩn dịch' : 'Dịch'}</span>
+                </button>
               )}
             </div>
+            {showTranslation && translationText && (
+              <div
+                className={`mt-2 text-xs sm:text-sm leading-relaxed px-2.5 py-1.5 rounded-lg border-l-2 ${
+                  isLightMode
+                    ? 'bg-sky-50/90 border-sky-400 text-sky-900'
+                    : 'bg-sky-950/50 border-sky-400 text-sky-200'
+                }`}
+              >
+                {renderRichText(translationText)}
+              </div>
+            )}
           </div>
 
           {/* Rewrite input box with optional prefix */}
