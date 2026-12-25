@@ -967,20 +967,20 @@ const ExamPracticeSession = ({
       {/* PHASE 1: PRACTICING */}
       {phase === 'practicing' && currentItem && (
         <div
-          className={`mx-auto px-4 pt-4 flex flex-col gap-4 ${
+          className={`mx-auto px-2 sm:px-4 pt-2.5 sm:pt-4 flex flex-col gap-2.5 sm:gap-4 ${
             isReadingQuestion ? 'max-w-7xl' : 'max-w-3xl'
           }`}
         >
           {/* Compact Top Status Bar */}
           <div
-            className={`rounded-2xl border px-3.5 py-2.5 flex flex-col gap-2 shadow-sm ${
+            className={`rounded-xl sm:rounded-2xl border px-2.5 sm:px-3.5 py-2 sm:py-2.5 flex flex-col gap-2 shadow-sm ${
               isLightMode
                 ? 'bg-white border-slate-200'
                 : 'bg-[#08102d] border-slate-800'
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                 {round === 1 ? (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold shrink-0">
                     <ListOrdered size={13} />
@@ -1009,7 +1009,7 @@ const ExamPracticeSession = ({
                 )}
               </div>
 
-              <div className="flex items-center gap-3 text-xs sm:text-sm font-bold shrink-0">
+              <div className="flex items-center gap-2.5 sm:gap-3 text-xs sm:text-sm font-bold shrink-0">
                 <span
                   className={`inline-flex items-center gap-1 ${
                     isLightMode ? 'text-emerald-700' : 'text-emerald-400'
@@ -1048,9 +1048,9 @@ const ExamPracticeSession = ({
             className={
               isReadingQuestion
                 ? isCompactViewport
-                  ? 'flex flex-col gap-3'
+                  ? 'flex flex-col gap-2.5'
                   : 'grid grid-cols-1 lg:grid-cols-12 gap-5 items-start'
-                : 'flex flex-col gap-4'
+                : 'flex flex-col gap-3 sm:gap-4'
             }
           >
             {isReadingQuestion &&
@@ -1064,7 +1064,7 @@ const ExamPracticeSession = ({
               className={
                 isReadingQuestion && !isCompactViewport
                   ? 'lg:col-span-6 flex flex-col gap-4'
-                  : 'flex flex-col gap-4'
+                  : 'flex flex-col gap-3 sm:gap-4'
               }
             >
               {renderCurrentQuestionCard()}

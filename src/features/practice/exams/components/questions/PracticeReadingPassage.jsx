@@ -300,7 +300,7 @@ const PracticeReadingPassage = ({
             .map((para) => [{ type: 'plain', text: para }]);
 
       return (
-        <div className="space-y-3 text-[15px] sm:text-base lg:text-[17px] leading-relaxed text-justify">
+        <div className="space-y-3 text-[15px] sm:text-base lg:text-[17px] leading-relaxed text-left sm:text-justify">
           {paragraphs.map((paraSegs, idx) => (
             <p key={idx} className="m-0">
               {renderSegmentList(paraSegs, `p${idx}`)}
@@ -315,7 +315,7 @@ const PracticeReadingPassage = ({
       : [{ type: 'plain', text: passageText }];
 
     return (
-      <div className="text-[15px] sm:text-base lg:text-[17px] leading-[2.05] text-justify whitespace-pre-wrap">
+      <div className="text-[15px] sm:text-base lg:text-[17px] leading-[2.05] text-left sm:text-justify whitespace-pre-wrap">
         {renderSegmentList(clozeSegments, 'cloze')}
       </div>
     );
@@ -329,7 +329,7 @@ const PracticeReadingPassage = ({
     if (activeHintIndex === null) {
       return (
         <div
-          className={`shrink-0 px-3 py-1.5 border-t flex items-center justify-between gap-2 text-[11px] sm:text-xs ${
+          className={`shrink-0 px-2.5 sm:px-3 py-2 border-t flex items-center justify-between gap-2 text-xs sm:text-sm ${
             isLightMode
               ? 'bg-white/90 border-amber-200/90 text-slate-600'
               : 'bg-[#0b153b] border-slate-700/80 text-slate-300'
@@ -357,7 +357,7 @@ const PracticeReadingPassage = ({
               <button
                 type="button"
                 onClick={() => handleSelectHint(0, { scrollPassage: true })}
-                className={`px-2 py-0.5 rounded-md border text-[11px] font-bold cursor-pointer transition-colors ${
+                className={`px-2.5 py-1 rounded-md border text-xs font-bold cursor-pointer transition-colors ${
                   getHintColorTheme(resolvedHints[0].color, isLightMode).chip
                 }`}
               >
@@ -371,7 +371,7 @@ const PracticeReadingPassage = ({
                     key={h.displayIndex}
                     type="button"
                     onClick={() => handleSelectHint(h.displayIndex, { scrollPassage: true })}
-                    className={`w-6 h-5 rounded-md border text-[11px] font-extrabold cursor-pointer transition-colors flex items-center justify-center ${t.chip}`}
+                    className={`w-7 h-6 rounded-md border text-xs font-extrabold cursor-pointer transition-colors flex items-center justify-center ${t.chip}`}
                     title={`Xem nghĩa phần ${h.displayIndex + 1}`}
                   >
                     {h.displayIndex + 1}
@@ -406,21 +406,21 @@ const PracticeReadingPassage = ({
       >
         {/* Dock Header */}
         <div
-          className={`px-3 py-1.5 flex items-center justify-between gap-2 border-b ${
+          className={`px-2.5 sm:px-3 py-1.5 flex items-center justify-between gap-2 border-b ${
             isLightMode ? 'border-slate-200/70' : 'border-slate-700/60'
           }`}
         >
           <div className="flex items-center gap-1.5 min-w-0">
             {isAllView ? (
               <Languages
-                size={14}
+                size={15}
                 className={`shrink-0 ${isLightMode ? 'text-indigo-600' : 'text-cyan-400'}`}
               />
             ) : (
               <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${activeTheme.dot}`} />
             )}
             <span
-              className={`text-xs font-extrabold truncate ${
+              className={`text-xs sm:text-sm font-extrabold truncate ${
                 isAllView
                   ? isLightMode
                     ? 'text-indigo-800'
@@ -456,7 +456,7 @@ const PracticeReadingPassage = ({
                           });
                         }
                       }}
-                      className={`w-6 h-5 rounded-md border text-[11px] font-extrabold cursor-pointer transition-colors flex items-center justify-center ${
+                      className={`w-7 h-6 rounded-md border text-xs font-extrabold cursor-pointer transition-colors flex items-center justify-center ${
                         isActiveChip ? t.chipActive : t.chip
                       }`}
                     >
@@ -467,7 +467,7 @@ const PracticeReadingPassage = ({
                 <button
                   type="button"
                   onClick={() => setActiveHintIndex(isAllView ? 0 : 'all')}
-                  className={`px-1.5 h-5 rounded-md border text-[10px] font-bold cursor-pointer transition-colors ${
+                  className={`px-2 h-6 rounded-md border text-xs font-bold cursor-pointer transition-colors ${
                     isAllView
                       ? isLightMode
                         ? 'bg-indigo-600 border-indigo-600 text-white'
@@ -486,19 +486,19 @@ const PracticeReadingPassage = ({
               type="button"
               onClick={() => setActiveHintIndex(null)}
               aria-label="Đóng bản dịch"
-              className={`w-6 h-5 rounded-md flex items-center justify-center cursor-pointer border-none transition-colors ${
+              className={`w-7 h-6 rounded-md flex items-center justify-center cursor-pointer border-none transition-colors ${
                 isLightMode
                   ? 'bg-black/5 hover:bg-black/10 text-slate-600'
                   : 'bg-white/10 hover:bg-white/20 text-slate-300'
               }`}
             >
-              <X size={13} />
+              <X size={14} />
             </button>
           </div>
         </div>
 
         {/* Dock Body */}
-        <div className="px-3 py-2 max-h-[24vh] sm:max-h-[28vh] overflow-y-auto overscroll-contain">
+        <div className="px-2.5 sm:px-3.5 py-2.5 max-h-[30vh] sm:max-h-[32vh] overflow-y-auto overscroll-contain">
           {isAllView ? (
             <div
               className={`divide-y ${
@@ -517,31 +517,29 @@ const PracticeReadingPassage = ({
                         );
                       }
                     }}
-                    className="py-1.5 first:pt-0 last:pb-0 flex items-start gap-2 cursor-pointer"
+                    className="py-2 first:pt-0 last:pb-0 cursor-pointer"
                   >
-                    <span
-                      className={`mt-0.5 shrink-0 inline-flex items-center justify-center w-4 h-4 rounded-full text-[10px] font-extrabold ${t.badge}`}
+                    <div
+                      className={`text-[15px] sm:text-base leading-relaxed ${
+                        isLightMode ? 'text-slate-800' : 'text-slate-100'
+                      }`}
                     >
-                      {h.displayIndex + 1}
-                    </span>
-                    <div className="min-w-0 flex-1">
+                      <span
+                        className={`inline-flex items-center justify-center w-5 h-5 rounded-full text-[11px] font-extrabold mr-1.5 align-text-bottom ${t.badge}`}
+                      >
+                        {h.displayIndex + 1}
+                      </span>
+                      {renderRichText(h.vi)}
+                    </div>
+                    {h.note && (
                       <div
-                        className={`text-[13px] sm:text-sm leading-relaxed ${
-                          isLightMode ? 'text-slate-800' : 'text-slate-100'
+                        className={`mt-1 text-sm sm:text-[15px] leading-relaxed ${
+                          isLightMode ? 'text-slate-600' : 'text-slate-300'
                         }`}
                       >
-                        {renderRichText(h.vi)}
+                        {renderRichText(h.note)}
                       </div>
-                      {h.note && (
-                        <div
-                          className={`mt-0.5 text-[11.5px] leading-snug ${
-                            isLightMode ? 'text-slate-500' : 'text-slate-400'
-                          }`}
-                        >
-                          {renderRichText(h.note)}
-                        </div>
-                      )}
-                    </div>
+                    )}
                   </div>
                 );
               })}
@@ -549,7 +547,7 @@ const PracticeReadingPassage = ({
           ) : (
             <div>
               <div
-                className={`text-[13.5px] sm:text-sm leading-relaxed ${
+                className={`text-[15px] sm:text-base leading-relaxed ${
                   isLightMode ? 'text-slate-800' : 'text-slate-100'
                 }`}
               >
@@ -557,7 +555,7 @@ const PracticeReadingPassage = ({
               </div>
               {currentHint.note && (
                 <div
-                  className={`mt-1 pt-1 border-t text-xs leading-snug ${
+                  className={`mt-1.5 pt-1.5 border-t text-sm sm:text-[15px] leading-relaxed ${
                     isLightMode
                       ? 'border-black/10 text-slate-600'
                       : 'border-white/10 text-slate-300'
@@ -585,7 +583,7 @@ const PracticeReadingPassage = ({
         onClick={toggleHintsEnabled}
         title={hintsEnabled ? 'Ẩn highlight dịch câu liên quan' : 'Hiện highlight dịch câu liên quan'}
         className={`inline-flex items-center gap-1 rounded-md font-semibold border cursor-pointer transition-colors ${
-          compact ? 'px-2 py-1 text-[11px]' : 'px-2.5 py-1 text-xs'
+          compact ? 'px-2 py-1 text-xs' : 'px-2.5 py-1 text-xs'
         } ${
           hintsEnabled
             ? isLightMode
@@ -596,7 +594,7 @@ const PracticeReadingPassage = ({
             : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-slate-200'
         }`}
       >
-        <Languages size={compact ? 12 : 14} />
+        <Languages size={compact ? 13 : 14} />
         <span>{compact ? 'Dịch' : hintsEnabled ? 'Gợi ý dịch: Bật' : 'Gợi ý dịch: Tắt'}</span>
       </button>
     );
@@ -610,19 +608,19 @@ const PracticeReadingPassage = ({
     const passageBodyMaxHeight =
       passageMode === 'expanded'
         ? isDockOpen
-          ? 'max-h-[48vh]'
+          ? 'max-h-[46vh]'
           : 'max-h-[64vh]'
         : isDockOpen
-        ? 'max-h-[27vh]'
+        ? 'max-h-[26vh]'
         : 'max-h-[38vh]';
 
     return (
       <div
-        className={`sticky top-0 z-20 -mx-4 sm:mx-0 border-y sm:border sm:rounded-xl overflow-hidden shadow-sm transition-all flex flex-col ${passageBoxClass}`}
+        className={`sticky top-0 z-20 -mx-2 sm:mx-0 border-y sm:border sm:rounded-xl overflow-hidden shadow-sm transition-all flex flex-col ${passageBoxClass}`}
       >
         {/* Compact Passage Header Bar */}
         <div
-          className={`shrink-0 px-3 py-2 flex items-center justify-between gap-1.5 ${
+          className={`shrink-0 px-2.5 py-2 flex items-center justify-between gap-1.5 ${
             passageMode !== 'collapsed'
               ? `border-b ${isLightMode ? 'border-amber-200' : 'border-slate-700'}`
               : ''
@@ -657,7 +655,7 @@ const PracticeReadingPassage = ({
                 onClick={() =>
                   setPassageMode((prev) => (prev === 'expanded' ? 'split' : 'expanded'))
                 }
-                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold border cursor-pointer transition-colors ${
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold border cursor-pointer transition-colors ${
                   isLightMode
                     ? 'bg-white border-amber-300 text-amber-900 active:bg-amber-100'
                     : 'bg-slate-900 border-slate-700 text-amber-300 active:bg-slate-800'
@@ -683,7 +681,7 @@ const PracticeReadingPassage = ({
                 setPassageMode((prev) => (prev === 'collapsed' ? 'split' : 'collapsed'))
               }
               aria-label={passageMode === 'collapsed' ? 'Mở bài đọc' : 'Thu gọn bài đọc'}
-              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold border cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold border cursor-pointer transition-colors ${
                 isLightMode
                   ? 'bg-white border-amber-300 text-amber-900 active:bg-amber-100'
                   : 'bg-slate-900 border-slate-700 text-amber-300 active:bg-slate-800'
@@ -709,7 +707,7 @@ const PracticeReadingPassage = ({
           <>
             <div
               ref={passageScrollRef}
-              className={`px-3.5 py-3 overflow-y-auto overscroll-contain transition-[max-height] duration-200 ${passageBodyMaxHeight}`}
+              className={`px-3 py-2.5 overflow-y-auto overscroll-contain transition-[max-height] duration-200 ${passageBodyMaxHeight}`}
             >
               {renderBody()}
             </div>
