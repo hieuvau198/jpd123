@@ -306,3 +306,57 @@ body {
   max-width: 100%;
 }
 
+/* KaTeX formulas: remove cramped inner scrollbars and give fractions/subscripts full room */
+.katex {
+  overflow: visible;
+}
+
+.math-inline {
+  display: inline;
+  overflow: visible;
+  max-width: 100%;
+}
+
+.math-inline .katex {
+  overflow: visible;
+  line-height: 1.4;
+}
+
+.math-block {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+}
+
+.math-block::-webkit-scrollbar {
+  display: none;
+}
+
+.math-block .katex-display {
+  margin: 0.25em 0;
+  overflow: visible;
+  padding: 0;
+}
+
+.math-block .katex {
+  overflow: visible;
+  line-height: 1.45;
+}
+
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding: 0.2rem 0.1rem;
+}
+
+.katex-display::-webkit-scrollbar {
+  display: none;
+}

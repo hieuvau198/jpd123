@@ -39,13 +39,27 @@ const CONTRACTIONS_MAP = {
   "they'll": 'they will',
 };
 
+const INVISIBLE_CHARS_RE = /[\u200B-\u200D\u2060\uFEFF\u00AD]/g;
+
+/**
+ * In sans-serif mobile fonts (e.g. Roboto), lowercase "l" and uppercase "I" are
+ * nearly indistinguishable, so students often type "I wish l had..." by mistake.
+ * Replace standalone lowercase "l" (or l'm / l've / l'll / l'd) with "I" as a fallback.
+ */
+const replaceStandaloneLowercaseLWithI = (text = '') =>
+  String(text).replace(
+    /(^|[\s"'(\[])l(?=$|[\s"')\].,?!;:]|[\u2018\u2019\u02BC'](?:m|ve|ll|d)\b)/g,
+    '$1I'
+  );
+
 /**
  * Normalize text for flexible comparison (fill-in-the-blank, sentence rewrite, reorder).
  */
 export const normalizeAnswerText = (text, { caseSensitive = false, expandContractions = false } = {}) => {
   if (text === null || text === undefined) return '';
   let result = String(text)
-    .replace(/[\u2018\u2019\u02BC]/g, "'")
+    .replace(INVISIBLE_CHARS_RE, '')
+    .replace(/[\u2018\u2019\u02BC\u0060\u00B4]/g, "'")
     .replace(/[\u201C\u201D]/g, '"')
     .replace(/\s+/g, ' ')
     .replace(/\s+([.,?!;:])/g, '$1')
@@ -117,7 +131,7 @@ export const parseErrorPrompt = (prompt = '') => {
 const SafeExamInlineMath = ({ math }) => {
   if (!math) return null;
   return (
-    <span className="inline-block align-middle max-w-full overflow-x-auto">
+    <span className="math-inline">
       <InlineMath
         math={String(math)}
         renderError={() => <span className="font-mono text-rose-600">{math}</span>}
@@ -129,7 +143,7 @@ const SafeExamInlineMath = ({ math }) => {
 const SafeExamBlockMath = ({ math }) => {
   if (!math) return null;
   return (
-    <div className="my-1.5 overflow-x-auto max-w-full">
+    <div className="my-1.5 math-block">
       <BlockMath
         math={String(math)}
         renderError={() => <span className="font-mono text-rose-600">{math}</span>}
@@ -415,15 +429,24 @@ export const gradeQuestion = (question, type, userAnswer) => {
         : [question.correct_answer].filter(Boolean);
       const caseSensitive = Boolean(question.case_sensitive);
 
-      const normUser = normalizeAnswerText(userAnswer, { caseSensitive });
-      const normUserExpanded = normalizeAnswerText(userAnswer, { caseSensitive, expandContractions: true });
+      const userVariants = [userAnswer];
+      if (!caseSensitive) {
+        const fixedL = replaceStandaloneLowercaseLWithI(userAnswer);
+        if (fixedL !== String(userAnswer ?? '')) {
+          userVariants.push(fixedL);
+        }
+      }
 
       const isCorrect =
         answered &&
         acceptedList.some((ans) => {
           const normAns = normalizeAnswerText(ans, { caseSensitive });
           const normAnsExpanded = normalizeAnswerText(ans, { caseSensitive, expandContractions: true });
-          return normUser === normAns || normUserExpanded === normAnsExpanded;
+          return userVariants.some((variant) => {
+            const normUser = normalizeAnswerText(variant, { caseSensitive });
+            const normUserExpanded = normalizeAnswerText(variant, { caseSensitive, expandContractions: true });
+            return normUser === normAns || normUserExpanded === normAnsExpanded;
+          });
         });
 
       return {
@@ -444,23 +467,32 @@ export const gradeQuestion = (question, type, userAnswer) => {
       // Build candidate interpretations of student's input:
       // 1) Raw input as typed
       // 2) Combinations with prefix and/or suffix (when displayed outside the input box)
+      // 3) Fallback replacing standalone lowercase "l" with pronoun "I"
       const lowerRaw = rawUser.toLowerCase();
       const lowerPrefix = prefix.toLowerCase();
       const lowerSuffix = suffix.toLowerCase();
       const hasPrefix = Boolean(prefix) && !lowerRaw.startsWith(lowerPrefix);
       const hasSuffix = Boolean(suffix) && !lowerRaw.endsWith(lowerSuffix);
 
-      const userCandidates = [rawUser];
+      const baseCandidates = [rawUser];
       if (hasPrefix) {
-        userCandidates.push(`${prefix} ${rawUser}`);
+        baseCandidates.push(`${prefix} ${rawUser}`);
       }
       if (hasSuffix) {
-        userCandidates.push(`${rawUser} ${suffix}`);
-        userCandidates.push(`${rawUser}${suffix}`);
+        baseCandidates.push(`${rawUser} ${suffix}`);
+        baseCandidates.push(`${rawUser}${suffix}`);
       }
       if (hasPrefix && hasSuffix) {
-        userCandidates.push(`${prefix} ${rawUser} ${suffix}`);
-        userCandidates.push(`${prefix} ${rawUser}${suffix}`);
+        baseCandidates.push(`${prefix} ${rawUser} ${suffix}`);
+        baseCandidates.push(`${prefix} ${rawUser}${suffix}`);
+      }
+
+      const userCandidates = [...baseCandidates];
+      for (const cand of baseCandidates) {
+        const fixedL = replaceStandaloneLowercaseLWithI(cand);
+        if (fixedL !== cand) {
+          userCandidates.push(fixedL);
+        }
       }
 
       let matchedAnswer = null;

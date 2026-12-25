@@ -31,6 +31,14 @@ const CONTRACTIONS_MAP = {
   "they'll": 'they will',
 };
 
+const INVISIBLE_CHARS_RE = /[\u200B-\u200D\u2060\uFEFF\u00AD]/g;
+
+const replaceStandaloneLowercaseLWithI = (text = '') =>
+  String(text).replace(
+    /(^|[\s"'(\[])l(?=$|[\s"')\].,?!;:]|[\u2018\u2019\u02BC'](?:m|ve|ll|d)\b)/g,
+    '$1I'
+  );
+
 /**
  * Normalize text for flexible English grammar answer grading.
  */
@@ -40,7 +48,8 @@ export const normalizeAnswer = (
 ) => {
   if (text === null || text === undefined) return '';
   let result = String(text)
-    .replace(/[\u2018\u2019\u02BC]/g, "'")
+    .replace(INVISIBLE_CHARS_RE, '')
+    .replace(/[\u2018\u2019\u02BC\u0060\u00B4]/g, "'")
     .replace(/[\u201C\u201D]/g, '"')
     .replace(/\s+/g, ' ')
     .replace(/\s+([.,?!;:])/g, '$1')
@@ -82,13 +91,22 @@ export const matchesAcceptedAnswer = (
   );
   if (list.length === 0) return false;
 
-  const normUser = normalizeAnswer(raw, { caseSensitive });
-  const normUserExp = normalizeAnswer(raw, { caseSensitive, expandContractions: true });
+  const userVariants = [raw];
+  if (!caseSensitive) {
+    const fixedL = replaceStandaloneLowercaseLWithI(raw);
+    if (fixedL !== raw) {
+      userVariants.push(fixedL);
+    }
+  }
 
   return list.some((ans) => {
     const normAns = normalizeAnswer(ans, { caseSensitive });
     const normAnsExp = normalizeAnswer(ans, { caseSensitive, expandContractions: true });
-    return normUser === normAns || normUserExp === normAnsExp;
+    return userVariants.some((variant) => {
+      const normUser = normalizeAnswer(variant, { caseSensitive });
+      const normUserExp = normalizeAnswer(variant, { caseSensitive, expandContractions: true });
+      return normUser === normAns || normUserExp === normAnsExp;
+    });
   });
 };
 

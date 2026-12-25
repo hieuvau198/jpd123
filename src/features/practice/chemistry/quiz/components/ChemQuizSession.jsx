@@ -287,7 +287,7 @@ const ChemQuizSession = ({ data, onHome, initialNumbers, practiceId }) => {
           </div>
 
           {currentQuestion.formula && (
-            <div className="mt-3 p-3 rounded-lg bg-sky-50 border-l-4 border-sky-500 text-center overflow-x-auto text-base sm:text-lg">
+            <div className="mt-3 p-3 rounded-lg bg-sky-50 border-l-4 border-sky-500 text-center math-block text-base sm:text-lg">
               <SafeBlockMath math={currentQuestion.formula} />
             </div>
           )}
@@ -408,7 +408,7 @@ const ChemQuizSession = ({ data, onHome, initialNumbers, practiceId }) => {
                 </h3>
               )}
               {sec.formula && (
-                <div className="my-2 p-2.5 rounded-lg bg-sky-50 border-l-4 border-sky-500 text-center overflow-x-auto">
+                <div className="my-2 p-2.5 rounded-lg bg-sky-50 border-l-4 border-sky-500 text-center math-block">
                   <SafeBlockMath math={sec.formula} />
                 </div>
               )}

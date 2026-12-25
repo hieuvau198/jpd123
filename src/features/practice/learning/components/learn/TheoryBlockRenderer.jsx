@@ -153,7 +153,7 @@ const HIGHLIGHT_VARIANTS = {
 const SafeInlineMath = ({ math }) => {
   if (!math) return null;
   return (
-    <span className="inline-block align-middle max-w-full overflow-x-auto">
+    <span className="math-inline">
       <InlineMath
         math={String(math)}
         renderError={() => <span className="font-mono text-rose-600">{math}</span>}
@@ -165,7 +165,7 @@ const SafeInlineMath = ({ math }) => {
 const SafeBlockMath = ({ math }) => {
   if (!math) return null;
   return (
-    <div className="my-1.5 overflow-x-auto max-w-full">
+    <div className="my-1.5 math-block">
       <BlockMath
         math={String(math)}
         renderError={() => <span className="font-mono text-rose-600">{math}</span>}
@@ -245,7 +245,7 @@ export const InlineFormattedText = ({ content, segments, isLightMode = true, ton
             return (
               <span
                 key={idx}
-                className={`inline-block px-1.5 py-0.5 mx-0.5 rounded-md border font-bold ${segTone}`}
+                className={`inline-block align-middle px-2 py-1 mx-0.5 my-0.5 rounded-md border font-bold leading-normal ${segTone}`}
               >
                 {renderTextWithMath(seg.text)}
               </span>
@@ -268,7 +268,7 @@ export const InlineFormattedText = ({ content, segments, isLightMode = true, ton
         part.highlight ? (
           <span
             key={idx}
-            className={`inline-block px-1.5 py-0.5 mx-0.5 rounded-md border font-bold ${badgeStyle}`}
+            className={`inline-block align-middle px-2 py-1 mx-0.5 my-0.5 rounded-md border font-bold leading-normal ${badgeStyle}`}
           >
             {renderTextWithMath(part.text)}
           </span>
@@ -494,9 +494,9 @@ const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
                           >
                             {isObj && cell.highlight ? (
                               <span
-                                className={`inline-block px-1.5 py-0.5 rounded-md border font-bold ${badgeClass}`}
+                                className={`inline-block align-middle px-2 py-0.5 rounded-md border font-bold leading-normal ${badgeClass}`}
                               >
-                                {renderWithNewlines(cellText)}
+                                {renderTextWithMath(cellText)}
                               </span>
                             ) : (
                               <span className={isObj && cell.bold ? 'font-bold' : ''}>

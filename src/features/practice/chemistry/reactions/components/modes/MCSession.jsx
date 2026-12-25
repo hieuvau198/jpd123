@@ -275,7 +275,7 @@ const MCSession = ({ data, onBack }) => {
         }}
         bodyStyle={{ padding: '40px 24px' }}
       >
-        <div className="text-center mb-10 overflow-x-auto">
+        <div className="text-center mb-10 math-block">
           <div style={{ fontSize: '1.8rem', fontWeight: 'bold', marginTop: 16, color: '#1f2937' }}>
             {renderContent(currentQuestion.question, currentQuestion.qType)}
           </div>

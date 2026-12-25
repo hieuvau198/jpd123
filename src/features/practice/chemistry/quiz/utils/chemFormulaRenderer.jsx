@@ -14,10 +14,12 @@ import { BlockMath, InlineMath } from 'react-katex';
 const SafeInlineMath = ({ math }) => {
   if (!math) return null;
   return (
-    <InlineMath
-      math={String(math)}
-      renderError={() => <span className="font-mono text-rose-600">{math}</span>}
-    />
+    <span className="math-inline">
+      <InlineMath
+        math={String(math)}
+        renderError={() => <span className="font-mono text-rose-600">{math}</span>}
+      />
+    </span>
   );
 };
 
@@ -115,7 +117,7 @@ export const renderChemText = (text) => {
   return blockParts.map((blockPart, bIdx) => {
     if (bIdx % 2 === 1) {
       return (
-        <div key={`b-${bIdx}`} className="my-2 overflow-x-auto">
+        <div key={`b-${bIdx}`} className="my-2 math-block">
           <SafeBlockMath math={blockPart.trim()} />
         </div>
       );

@@ -406,7 +406,7 @@ const MissingSession = ({ data, onBack }) => {
               </div>
             ) : (
               <div className="flex flex-col items-center text-red-400 mb-4 gap-2">
-                <div className="text-xl sm:text-2xl text-yellow-300 bg-black/30 py-3 px-4 rounded-lg mt-2 w-full overflow-x-auto">
+                <div className="text-xl sm:text-2xl text-yellow-300 bg-black/30 py-3 px-4 rounded-lg mt-2 w-full math-block">
                    <SafeBlockMath math={currentQuestion.reaction.formula} />
                 </div>
               </div>
