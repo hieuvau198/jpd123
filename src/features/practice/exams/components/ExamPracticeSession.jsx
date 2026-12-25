@@ -502,6 +502,12 @@ const ExamPracticeSession = ({
       currentItem.sectionType === 'reading_comprehension') &&
     Boolean(currentItem.section?.passage);
 
+  const isSplitMcqLayout =
+    Boolean(currentItem) &&
+    !isReadingQuestion &&
+    resolvedType === 'multiple_choice' &&
+    !isCompactViewport;
+
   // Reset per-question hint ladder when switching question or round
   useEffect(() => {
     setRevealedHintCount(0);
@@ -588,6 +594,56 @@ const ExamPracticeSession = ({
     );
   };
 
+  const renderHintPanel = () => (
+    <PracticeHintPanel
+      steps={currentHintSteps}
+      revealedCount={revealedHintCount}
+      onRevealNext={handleRevealNextHint}
+      question={currentItem?.question}
+      resolvedType={resolvedType}
+      currentAnswer={currentAnswer}
+      onUpdateAnswer={(val) => {
+        if (!checked) setCurrentAnswer(val);
+      }}
+      rewriteWordsShown={rewriteWordsShown}
+      onRevealRewriteWord={handleRevealRewriteWord}
+      onHintUsed={markHintUsed}
+      checked={checked}
+      isLightMode={isLightMode}
+    />
+  );
+
+  const renderActionFooter = () => (
+    <div className="flex items-center justify-end px-3 sm:px-0 pt-0.5 pb-4 sm:pt-1 sm:pb-0">
+      {!checked ? (
+        <button
+          type="button"
+          disabled={!canCheck}
+          onClick={handleCheck}
+          className="w-full sm:w-auto px-8 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-extrabold text-base shadow-md transition-all cursor-pointer border-none flex items-center justify-center gap-2"
+        >
+          <CheckCircle2 size={18} />
+          <span>Kiểm tra</span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={handleNext}
+          className="w-full sm:w-auto px-8 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-base shadow-md transition-all cursor-pointer border-none flex items-center justify-center gap-2"
+        >
+          <span>
+            {attemptedCount < queue.length
+              ? 'Câu tiếp theo'
+              : nextRoundWrong.length > 0
+              ? `Ôn lại ${nextRoundWrong.length} câu sai`
+              : 'Hoàn thành'}
+          </span>
+          <ArrowRight size={18} />
+        </button>
+      )}
+    </div>
+  );
+
   const renderCurrentQuestionCard = () => {
     if (!currentItem) return null;
 
@@ -635,6 +691,9 @@ const ExamPracticeSession = ({
             {...commonProps}
             eliminatedIds={activeHintEffects.eliminatedIds}
             enableOptionAudio={isPhoneticsQuestion(currentItem.question, currentItem.section)}
+            splitLayout={isSplitMcqLayout}
+            hintSlot={isSplitMcqLayout ? renderHintPanel() : null}
+            footerSlot={isSplitMcqLayout ? renderActionFooter() : null}
           />
         );
     }
@@ -968,7 +1027,9 @@ const ExamPracticeSession = ({
       {phase === 'practicing' && currentItem && (
         <div
           className={`mx-auto px-0 sm:px-4 pt-0 sm:pt-4 flex flex-col ${
-            isReadingQuestion ? 'gap-0 sm:gap-4 max-w-7xl' : 'gap-1.5 sm:gap-4 max-w-3xl'
+            isReadingQuestion || isSplitMcqLayout
+              ? 'gap-0 sm:gap-4 max-w-7xl'
+              : 'gap-1.5 sm:gap-4 max-w-3xl'
           }`}
         >
           {/* Compact Top Status Bar — Edge-to-edge on mobile */}
@@ -1069,52 +1130,9 @@ const ExamPracticeSession = ({
             >
               {renderCurrentQuestionCard()}
 
-              <PracticeHintPanel
-                steps={currentHintSteps}
-                revealedCount={revealedHintCount}
-                onRevealNext={handleRevealNextHint}
-                question={currentItem?.question}
-                resolvedType={resolvedType}
-                currentAnswer={currentAnswer}
-                onUpdateAnswer={(val) => {
-                  if (!checked) setCurrentAnswer(val);
-                }}
-                rewriteWordsShown={rewriteWordsShown}
-                onRevealRewriteWord={handleRevealRewriteWord}
-                onHintUsed={markHintUsed}
-                checked={checked}
-                isLightMode={isLightMode}
-              />
+              {!isSplitMcqLayout && renderHintPanel()}
 
-              {/* Action Footer */}
-              <div className="flex items-center justify-end px-3 sm:px-0 pt-0.5 pb-4 sm:pt-1 sm:pb-0">
-                {!checked ? (
-                  <button
-                    type="button"
-                    disabled={!canCheck}
-                    onClick={handleCheck}
-                    className="w-full sm:w-auto px-8 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-extrabold text-base shadow-md transition-all cursor-pointer border-none flex items-center justify-center gap-2"
-                  >
-                    <CheckCircle2 size={18} />
-                    <span>Kiểm tra</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleNext}
-                    className="w-full sm:w-auto px-8 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-base shadow-md transition-all cursor-pointer border-none flex items-center justify-center gap-2"
-                  >
-                    <span>
-                      {attemptedCount < queue.length
-                        ? 'Câu tiếp theo'
-                        : nextRoundWrong.length > 0
-                        ? `Ôn lại ${nextRoundWrong.length} câu sai`
-                        : 'Hoàn thành'}
-                    </span>
-                    <ArrowRight size={18} />
-                  </button>
-                )}
-              </div>
+              {!isSplitMcqLayout && renderActionFooter()}
             </div>
           </div>
         </div>
