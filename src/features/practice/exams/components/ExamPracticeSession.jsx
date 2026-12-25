@@ -4,11 +4,9 @@ import {
   ArrowLeft,
   ArrowRight,
   BookMarked,
-  BookOpen,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
-  ChevronUp,
   ClipboardCheck,
   Clock,
   Eye,
@@ -30,7 +28,6 @@ import {
   gradeQuestion,
   isPhoneticsQuestion,
   isQuestionAnswered,
-  renderRichText,
   shuffleArray,
 } from './examUtils';
 import { saveExamAttempt } from '../services/examAttemptService';
@@ -41,6 +38,7 @@ import FillBlankQuestion from './questions/FillBlankQuestion';
 import FindErrorQuestion from './questions/FindErrorQuestion';
 import SentenceRewriteQuestion from './questions/SentenceRewriteQuestion';
 import SentenceReorderQuestion from './questions/SentenceReorderQuestion';
+import PracticeReadingPassage from './questions/PracticeReadingPassage';
 import SessionResult from '@/shared/components/practice/SessionResult';
 import {
   useStudyingExitGuard,
@@ -157,10 +155,6 @@ const ExamPracticeSession = ({
   const [prepModalOpen, setPrepModalOpen] = useState(false);
 
   const isCompactViewport = useIsMobile(1024);
-  // Mobile reading passage height state: 'split' (default) | 'expanded' | 'collapsed'
-  const [passageMode, setPassageMode] = useState('split');
-  const passageScrollRef = useRef(null);
-  const currentBlankRef = useRef(null);
 
   const queueIndexByQId = useMemo(() => {
     const map = {};
@@ -476,282 +470,22 @@ const ExamPracticeSession = ({
       currentItem.sectionType === 'reading_comprehension') &&
     Boolean(currentItem.section?.passage);
 
-  // Reset mobile passage mode to split view when moving to a new reading section
-  useEffect(() => {
-    setPassageMode('split');
-  }, [currentItem?.sectionId]);
-
-  // Smoothly scroll the active cloze blank into view inside the scrollable passage box
-  useEffect(() => {
-    if (
-      !isReadingQuestion ||
-      currentItem?.sectionType !== 'reading_cloze' ||
-      (isCompactViewport && passageMode === 'collapsed')
-    ) {
-      return;
-    }
-    const rafId = requestAnimationFrame(() => {
-      const container = passageScrollRef.current;
-      const blankEl = currentBlankRef.current;
-      if (!container || !blankEl) return;
-      const containerRect = container.getBoundingClientRect();
-      const blankRect = blankEl.getBoundingClientRect();
-      const relativeTop = blankRect.top - containerRect.top + container.scrollTop;
-      const targetScrollTop = Math.max(
-        0,
-        relativeTop - container.clientHeight / 2 + blankRect.height / 2
-      );
-      container.scrollTo({ top: targetScrollTop, behavior: 'smooth' });
-    });
-    return () => cancelAnimationFrame(rafId);
-  }, [isReadingQuestion, currentItem?.qId, currentItem?.sectionType, isCompactViewport, passageMode]);
-
   const renderReadingPassage = () => {
     if (!currentItem || !currentItem.section?.passage) return null;
-    const section = currentItem.section;
-    const isCloze = currentItem.sectionType === 'reading_cloze';
-    const passageText = section.passage || '';
-    const passageTitle =
-      section.passage_title || (isCloze ? 'Đoạn văn điền từ' : 'Đoạn văn đọc hiểu');
-
-    const passageBoxClass = isLightMode
-      ? 'bg-amber-50 border-amber-200 text-slate-800'
-      : 'bg-[#08102e] border-cyan-900/60 text-slate-100';
-
-    const renderBody = () => {
-      if (!isCloze) {
-        return (
-          <div className="space-y-3 text-[15px] sm:text-base lg:text-[17px] leading-relaxed text-justify">
-            {passageText.split(/\n\s*\n/).map((para, idx) => (
-              <p key={idx} className="m-0">
-                {renderRichText(para)}
-              </p>
-            ))}
-          </div>
-        );
-      }
-
-      const sectionQuestions = questionsBySection[currentItem.sectionIndex] || [];
-      const parts = passageText.split(/(\[(?:blank_)?\d+\])/g);
-
-      return (
-        <div className="text-[15px] sm:text-base lg:text-[17px] leading-[2.05] text-justify whitespace-pre-wrap">
-          {parts.map((part, idx) => {
-            const match = part.match(/^\[(?:blank_)?(\d+)\]$/);
-            if (!match) {
-              return <React.Fragment key={idx}>{renderRichText(part)}</React.Fragment>;
-            }
-
-            const localIdx = parseInt(match[1], 10) - 1;
-            const qItem =
-              sectionQuestions.find((q) => q.questionIndexInSection === localIdx) ||
-              sectionQuestions[localIdx];
-            if (!qItem) return <span key={idx}>{part}</span>;
-
-            const isCurrentBlank = qItem.qId === currentItem.qId;
-
-            if (isCurrentBlank) {
-              const displayText = getOptionDisplayText(qItem.question, currentAnswer);
-              const correctId = qItem.question.correct_answer || qItem.question.correct_option_id;
-              const correctOptText = getOptionDisplayText(qItem.question, correctId);
-
-              let pillStyle = isLightMode
-                ? 'bg-indigo-100 border-indigo-500 text-indigo-900 ring-2 ring-indigo-300/70 font-bold'
-                : 'bg-indigo-900/70 border-cyan-400 text-cyan-100 ring-2 ring-cyan-400/40 font-bold';
-
-              if (checked) {
-                pillStyle = currentResult?.isCorrect
-                  ? isLightMode
-                    ? 'bg-emerald-100 border-emerald-500 text-emerald-900 ring-2 ring-emerald-300/70 font-bold'
-                    : 'bg-emerald-900/70 border-emerald-400 text-emerald-200 ring-2 ring-emerald-400/40 font-bold'
-                  : isLightMode
-                  ? 'bg-rose-100 border-rose-500 text-rose-900 ring-2 ring-rose-300/70 font-bold'
-                  : 'bg-rose-900/70 border-rose-400 text-rose-200 ring-2 ring-rose-400/40 font-bold';
-              }
-
-              return (
-                <span
-                  key={idx}
-                  ref={currentBlankRef}
-                  className="inline-flex items-center flex-wrap gap-1 mx-1 align-baseline"
-                >
-                  <span
-                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border text-sm ${pillStyle}`}
-                  >
-                    <span className="opacity-75">({currentIndex + 1})</span>
-                    <span>{displayText ? renderRichText(displayText) : '______'}</span>
-                  </span>
-                  {checked && !currentResult?.isCorrect && correctOptText && (
-                    <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded-md border text-sm font-bold ${
-                        isLightMode
-                          ? 'bg-emerald-100 border-emerald-500 text-emerald-900'
-                          : 'bg-emerald-900/70 border-emerald-400 text-emerald-200'
-                      }`}
-                    >
-                      → {renderRichText(correctOptText)}
-                    </span>
-                  )}
-                </span>
-              );
-            }
-
-            // Other blanks in the same passage
-            const isMasteredOther = masteredIds.has(qItem.qId);
-            const solvedText = isMasteredOther
-              ? getOptionDisplayText(qItem.question, solvedAnswers[qItem.qId])
-              : null;
-
-            return (
-              <span
-                key={idx}
-                className={`inline-flex items-center gap-1 mx-1 px-2 py-0.5 rounded-md border text-xs font-semibold align-baseline ${
-                  isMasteredOther
-                    ? isLightMode
-                      ? 'bg-emerald-50/80 border-emerald-300 text-emerald-800'
-                      : 'bg-emerald-950/50 border-emerald-700/60 text-emerald-300'
-                    : isLightMode
-                    ? 'bg-white/80 border-slate-300 text-slate-500'
-                    : 'bg-slate-900/60 border-slate-700 text-slate-400'
-                }`}
-              >
-                <span>{solvedText ? renderRichText(solvedText) : '___'}</span>
-              </span>
-            );
-          })}
-        </div>
-      );
-    };
-
-    // Mobile / Tablet (< 1024px): Sticky resizable/collapsible opaque passage pane matching real exam mode
-    if (isCompactViewport) {
-      const passageBodyMaxHeight =
-        passageMode === 'expanded' ? 'max-h-[68vh]' : 'max-h-[38vh]';
-
-      return (
-        <div
-          className={`sticky top-0 z-20 -mx-4 sm:mx-0 border-y sm:border sm:rounded-xl overflow-hidden shadow-sm transition-all ${passageBoxClass}`}
-        >
-          {/* Compact Passage Header Bar */}
-          <div
-            className={`px-3.5 py-2 flex items-center justify-between gap-2 ${
-              passageMode !== 'collapsed'
-                ? `border-b ${isLightMode ? 'border-amber-200' : 'border-slate-700'}`
-                : ''
-            }`}
-          >
-            <button
-              type="button"
-              onClick={() =>
-                setPassageMode((prev) => (prev === 'collapsed' ? 'split' : 'collapsed'))
-              }
-              className="flex items-center gap-2 min-w-0 flex-1 text-left bg-transparent border-none p-0 cursor-pointer"
-            >
-              <BookOpen
-                size={16}
-                className={`shrink-0 ${isLightMode ? 'text-amber-700' : 'text-amber-400'}`}
-              />
-              <span
-                className={`font-bold text-xs uppercase tracking-wide truncate ${
-                  isLightMode ? 'text-amber-900' : 'text-amber-300'
-                }`}
-              >
-                {passageTitle}
-              </span>
-            </button>
-
-            <div className="shrink-0 flex items-center gap-1">
-              {passageMode !== 'collapsed' && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPassageMode((prev) => (prev === 'expanded' ? 'split' : 'expanded'))
-                  }
-                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold border cursor-pointer transition-colors ${
-                    isLightMode
-                      ? 'bg-white border-amber-300 text-amber-900 active:bg-amber-100'
-                      : 'bg-slate-900 border-slate-700 text-amber-300 active:bg-slate-800'
-                  }`}
-                >
-                  {passageMode === 'expanded' ? (
-                    <>
-                      <Minimize2 size={12} />
-                      <span>Chia đôi</span>
-                    </>
-                  ) : (
-                    <>
-                      <Maximize2 size={12} />
-                      <span>Mở rộng</span>
-                    </>
-                  )}
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() =>
-                  setPassageMode((prev) => (prev === 'collapsed' ? 'split' : 'collapsed'))
-                }
-                aria-label={passageMode === 'collapsed' ? 'Mở bài đọc' : 'Thu gọn bài đọc'}
-                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold border cursor-pointer transition-colors ${
-                  isLightMode
-                    ? 'bg-white border-amber-300 text-amber-900 active:bg-amber-100'
-                    : 'bg-slate-900 border-slate-700 text-amber-300 active:bg-slate-800'
-                }`}
-              >
-                {passageMode === 'collapsed' ? (
-                  <>
-                    <ChevronDown size={13} />
-                    <span>Xem bài</span>
-                  </>
-                ) : (
-                  <>
-                    <ChevronUp size={13} />
-                    <span>Thu gọn</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-
-          {/* Scrollable Passage Content */}
-          {passageMode !== 'collapsed' && (
-            <div
-              ref={passageScrollRef}
-              className={`px-3.5 py-3 overflow-y-auto overscroll-contain ${passageBodyMaxHeight}`}
-            >
-              {renderBody()}
-            </div>
-          )}
-        </div>
-      );
-    }
-
-    // Desktop (>= 1024px): Sticky left-column passage pane
     return (
-      <div
-        ref={passageScrollRef}
-        className={`rounded-2xl border p-5 sm:p-6 lg:sticky lg:top-24 lg:max-h-[calc(100vh-130px)] lg:overflow-y-auto ${passageBoxClass}`}
-      >
-        <div
-          className={`flex items-center gap-2 mb-3 pb-2.5 border-b ${
-            isLightMode ? 'border-amber-200/80' : 'border-slate-700/70'
-          }`}
-        >
-          <BookOpen
-            size={18}
-            className={`shrink-0 ${isLightMode ? 'text-amber-700' : 'text-amber-400'}`}
-          />
-          <span
-            className={`font-bold text-sm sm:text-base uppercase tracking-wide ${
-              isLightMode ? 'text-amber-900' : 'text-amber-300'
-            }`}
-          >
-            {passageTitle}
-          </span>
-        </div>
-        {renderBody()}
-      </div>
+      <PracticeReadingPassage
+        currentItem={currentItem}
+        currentIndex={currentIndex}
+        sectionQuestions={questionsBySection[currentItem.sectionIndex] || []}
+        currentAnswer={currentAnswer}
+        checked={checked}
+        currentResult={currentResult}
+        masteredIds={masteredIds}
+        solvedAnswers={solvedAnswers}
+        isLightMode={isLightMode}
+        isCompactViewport={isCompactViewport}
+        getOptionDisplayText={getOptionDisplayText}
+      />
     );
   };
 
