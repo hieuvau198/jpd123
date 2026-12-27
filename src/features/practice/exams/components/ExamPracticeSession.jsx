@@ -673,7 +673,16 @@ const ExamPracticeSession = ({
           />
         );
       case 'sentence_rewrite':
-        return <SentenceRewriteQuestion {...commonProps} value={currentAnswer || ''} />;
+        return (
+          <SentenceRewriteQuestion
+            {...commonProps}
+            value={currentAnswer || ''}
+            answerLabel={isReadingQuestion ? 'Câu trả lời của bạn' : 'Câu viết lại của bạn'}
+            answerPlaceholder={
+              isReadingQuestion ? 'Nhập câu trả lời của bạn...' : 'Viết lại câu hoàn chỉnh...'
+            }
+          />
+        );
       case 'sentence_reorder':
         return (
           <SentenceReorderQuestion

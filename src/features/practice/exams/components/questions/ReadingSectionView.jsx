@@ -15,6 +15,7 @@ import {
 import useIsMobile from '@/shared/hooks/useIsMobile';
 import MultipleChoiceQuestion from './MultipleChoiceQuestion';
 import FillBlankQuestion from './FillBlankQuestion';
+import SentenceRewriteQuestion from './SentenceRewriteQuestion';
 import CollapsibleQuestionItem from './CollapsibleQuestionItem';
 
 /**
@@ -221,6 +222,23 @@ const ReadingSectionView = ({
           result={resultsById[item.qId]}
           isLightMode={isLightMode}
           embedded={embedded}
+        />
+      );
+    }
+    if (qType === 'sentence_rewrite') {
+      return (
+        <SentenceRewriteQuestion
+          key={item.qId}
+          question={item.question}
+          qNumber={item.number}
+          value={answers[item.qId] || ''}
+          onChange={(val) => onAnswerChange(item.qId, val)}
+          submitted={submitted}
+          result={resultsById[item.qId]}
+          isLightMode={isLightMode}
+          embedded={embedded}
+          answerLabel="Câu trả lời của bạn"
+          answerPlaceholder="Nhập câu trả lời của bạn..."
         />
       );
     }

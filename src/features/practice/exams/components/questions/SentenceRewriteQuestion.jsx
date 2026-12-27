@@ -20,22 +20,31 @@ const SentenceRewriteQuestion = ({
   submitted,
   result,
   isLightMode = true,
+  embedded = false,
   practiceMode = false,
   onHintUsed = null,
+  answerLabel = 'Câu viết lại của bạn',
+  answerPlaceholder = 'Viết lại câu hoàn chỉnh...',
 }) => {
   const acceptedAnswers = Array.isArray(question.accepted_answers) && question.accepted_answers.length > 0
     ? question.accepted_answers
     : [question.correct_answer].filter(Boolean);
 
   const [showTranslation, setShowTranslation] = useState(false);
+  const [showAllAlternatives, setShowAllAlternatives] = useState(false);
   const textareaRef = useRef(null);
 
   useEffect(() => {
     setShowTranslation(false);
+    setShowAllAlternatives(false);
   }, [question?.id]);
 
   const translationText = String(question.prompt_vi || question.meaning || '').trim();
   const canTranslate = practiceMode && Boolean(translationText);
+  const effectiveLabel = String(question.answer_label || answerLabel || 'Câu viết lại của bạn');
+  const effectivePlaceholder = String(
+    question.answer_placeholder || answerPlaceholder || 'Viết lại câu hoàn chỉnh...'
+  );
 
   const trimmedPrefix = String(question.prefix || '').trim();
   const hasPrefix = Boolean(trimmedPrefix);
@@ -173,66 +182,78 @@ const SentenceRewriteQuestion = ({
 
   return (
     <div
-      id={`exam-q-${qNumber}`}
-      className={`rounded-none sm:rounded-xl border-x-0 border-y sm:border px-3 py-3 sm:p-5 transition-all scroll-mt-28 ${cardBg} ${statusBorder}`}
+      id={embedded ? undefined : `exam-q-${qNumber}`}
+      className={
+        embedded
+          ? 'transition-all'
+          : `rounded-none sm:rounded-xl border-x-0 border-y sm:border px-3 py-3 sm:p-5 transition-all scroll-mt-28 ${cardBg} ${statusBorder}`
+      }
     >
       <div className="flex flex-col gap-3">
-        {/* Original sentence & optional keyword — Full-bleed tinted header on mobile; rounded sub-card on sm+ */}
+        {/* Original sentence / prompt & optional keyword */}
         <div
-          className={`-mx-3 -mt-3 px-3 py-3 border-b rounded-none sm:mx-0 sm:mt-0 sm:p-3.5 sm:rounded-xl sm:border ${
-            isLightMode
-              ? 'bg-slate-50/90 border-slate-200 text-slate-800'
-              : 'bg-[#05081f] border-slate-800 text-slate-100'
-          }`}
+          className={
+            embedded
+              ? `${isLightMode ? 'text-slate-800' : 'text-slate-100'}`
+              : `-mx-3 -mt-3 px-3 py-3 border-b rounded-none sm:mx-0 sm:mt-0 sm:p-3.5 sm:rounded-xl sm:border ${
+                  isLightMode
+                    ? 'bg-slate-50/90 border-slate-200 text-slate-800'
+                    : 'bg-[#05081f] border-slate-800 text-slate-100'
+                }`
+          }
         >
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <div className="flex items-center gap-2 flex-wrap min-w-0">
-              <span
-                className={`shrink-0 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold tracking-wide ${
-                  submitted
-                    ? result?.isCorrect
-                      ? 'bg-emerald-500 text-white'
-                      : 'bg-rose-500 text-white'
-                    : String(userRemainder || '').trim()
-                    ? 'bg-indigo-600 text-white'
-                    : isLightMode
-                    ? 'bg-slate-200/80 text-slate-700'
-                    : 'bg-slate-800 text-slate-300'
-                }`}
-              >
-                Câu {qNumber}
-              </span>
-              {question.instruction && (
-                <div className="text-xs sm:text-sm font-bold text-indigo-600 dark:text-indigo-400 leading-snug">
-                  {question.instruction}
-                </div>
+          {(!embedded || question.instruction || canTranslate) && (
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="flex items-center gap-2 flex-wrap min-w-0">
+                {!embedded && (
+                  <span
+                    className={`shrink-0 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold tracking-wide ${
+                      submitted
+                        ? result?.isCorrect
+                          ? 'bg-emerald-500 text-white'
+                          : 'bg-rose-500 text-white'
+                        : String(userRemainder || '').trim()
+                        ? 'bg-indigo-600 text-white'
+                        : isLightMode
+                        ? 'bg-slate-200/80 text-slate-700'
+                        : 'bg-slate-800 text-slate-300'
+                    }`}
+                  >
+                    Câu {qNumber}
+                  </span>
+                )}
+                {question.instruction && (
+                  <div className="text-xs sm:text-sm font-bold text-indigo-600 dark:text-indigo-400 leading-snug">
+                    {question.instruction}
+                  </div>
+                )}
+              </div>
+              {canTranslate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowTranslation((prev) => {
+                      const next = !prev;
+                      if (next && !submitted && onHintUsed) onHintUsed();
+                      return next;
+                    });
+                  }}
+                  className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs font-bold cursor-pointer transition-colors ${
+                    showTranslation
+                      ? isLightMode
+                        ? 'bg-sky-100 border-sky-400 text-sky-900'
+                        : 'bg-sky-900/60 border-sky-500/70 text-sky-200'
+                      : isLightMode
+                      ? 'bg-white border-slate-200 text-slate-600 hover:border-sky-300 hover:text-sky-700'
+                      : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-sky-500/60 hover:text-sky-300'
+                  }`}
+                >
+                  <Languages size={13} />
+                  <span>{showTranslation ? 'Ẩn dịch' : 'Dịch'}</span>
+                </button>
               )}
             </div>
-            {canTranslate && (
-              <button
-                type="button"
-                onClick={() => {
-                  setShowTranslation((prev) => {
-                    const next = !prev;
-                    if (next && !submitted && onHintUsed) onHintUsed();
-                    return next;
-                  });
-                }}
-                className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs font-bold cursor-pointer transition-colors ${
-                  showTranslation
-                    ? isLightMode
-                      ? 'bg-sky-100 border-sky-400 text-sky-900'
-                      : 'bg-sky-900/60 border-sky-500/70 text-sky-200'
-                    : isLightMode
-                    ? 'bg-white border-slate-200 text-slate-600 hover:border-sky-300 hover:text-sky-700'
-                    : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-sky-500/60 hover:text-sky-300'
-                }`}
-              >
-                <Languages size={13} />
-                <span>{showTranslation ? 'Ẩn dịch' : 'Dịch'}</span>
-              </button>
-            )}
-          </div>
+          )}
 
           <div className="text-[15.5px] sm:text-[17px] font-medium leading-relaxed flex flex-wrap items-center gap-2">
             <span>{renderRichText(question.original_sentence || question.prompt)}</span>
@@ -271,7 +292,7 @@ const SentenceRewriteQuestion = ({
               }`}
             >
               <PenLine size={14} className="shrink-0" />
-              <span>Câu viết lại của bạn</span>
+              <span>{effectiveLabel}</span>
               {hasPrefix && !submitted && (
                 <span
                   className={`font-normal ${
@@ -389,7 +410,7 @@ const SentenceRewriteQuestion = ({
                   onKeyDown={handleKeyDown}
                   data-submit-on-enter="true"
                   enterKeyHint="done"
-                  placeholder={hasPrefix ? undefined : 'Viết lại câu hoàn chỉnh...'}
+                  placeholder={hasPrefix ? undefined : effectivePlaceholder}
                   autoComplete="off"
                   autoCorrect="off"
                   autoCapitalize="sentences"
@@ -412,61 +433,90 @@ const SentenceRewriteQuestion = ({
         {/* Grading result */}
         {submitted && (
           <div className="flex flex-col gap-2">
-            {!result?.isCorrect && acceptedAnswers.length > 0 && (
-              <div
-                className={`-mx-3 px-3 py-2.5 border-y sm:mx-0 sm:p-3 sm:rounded-lg sm:border text-[15px] sm:text-base leading-relaxed ${
-                  isLightMode
-                    ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
-                    : 'bg-[#063024] border-emerald-500/50 text-emerald-100'
-                }`}
-              >
-                <span
-                  className={`font-bold text-xs sm:text-sm uppercase tracking-wider block mb-1 ${
-                    isLightMode ? 'text-emerald-700' : 'text-emerald-300'
+            {!result?.isCorrect && acceptedAnswers.length > 0 && (() => {
+              const altAnswers = acceptedAnswers.slice(1);
+              const visibleAlts = showAllAlternatives ? altAnswers : altAnswers.slice(0, 3);
+              const hiddenAltCount = altAnswers.length - visibleAlts.length;
+              return (
+                <div
+                  className={`${
+                    embedded
+                      ? 'px-3 py-2.5 rounded-lg border'
+                      : '-mx-3 px-3 py-2.5 border-y sm:mx-0 sm:p-3 sm:rounded-lg sm:border'
+                  } text-[15px] sm:text-base leading-relaxed ${
+                    isLightMode
+                      ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                      : 'bg-[#063024] border-emerald-500/50 text-emerald-100'
                   }`}
                 >
-                  Đáp án chuẩn:
-                </span>
-                <div className="font-semibold">{acceptedAnswers[0]}</div>
-                {acceptedAnswers.length > 1 && (
-                  <div
-                    className={`mt-2 pt-2 border-t ${
-                      isLightMode ? 'border-emerald-200' : 'border-emerald-700/50'
+                  <span
+                    className={`font-bold text-xs sm:text-sm uppercase tracking-wider block mb-1 ${
+                      isLightMode ? 'text-emerald-700' : 'text-emerald-300'
                     }`}
                   >
-                    <span
-                      className={`font-bold text-xs sm:text-sm uppercase tracking-wider block mb-1 ${
-                        isLightMode ? 'text-emerald-700' : 'text-emerald-300'
+                    Đáp án chuẩn:
+                  </span>
+                  <div className="font-semibold">{acceptedAnswers[0]}</div>
+                  {altAnswers.length > 0 && (
+                    <div
+                      className={`mt-2 pt-2 border-t ${
+                        isLightMode ? 'border-emerald-200' : 'border-emerald-700/50'
                       }`}
                     >
-                      Các đáp án khác cũng được chấp nhận:
-                    </span>
-                    <ul className="list-disc pl-5 m-0 space-y-0.5 text-[15px] sm:text-base">
-                      {acceptedAnswers.slice(1).map((ans, idx) => (
-                        <li key={idx} className="font-medium">
-                          {ans}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            )}
+                      <span
+                        className={`font-bold text-xs sm:text-sm uppercase tracking-wider block mb-1 ${
+                          isLightMode ? 'text-emerald-700' : 'text-emerald-300'
+                        }`}
+                      >
+                        Các đáp án khác cũng được chấp nhận:
+                      </span>
+                      <ul className="list-disc pl-5 m-0 space-y-0.5 text-[15px] sm:text-base">
+                        {visibleAlts.map((ans, idx) => (
+                          <li key={idx} className="font-medium">
+                            {ans}
+                          </li>
+                        ))}
+                      </ul>
+                      {altAnswers.length > 3 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllAlternatives((prev) => !prev)}
+                          className={`mt-1.5 text-xs font-bold underline bg-transparent border-none p-0 cursor-pointer ${
+                            isLightMode ? 'text-emerald-700' : 'text-emerald-300'
+                          }`}
+                        >
+                          {showAllAlternatives
+                            ? 'Thu gọn'
+                            : `Xem thêm ${hiddenAltCount} đáp án khác`}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {result?.isCorrect && acceptedAnswers.length > 1 && (() => {
+              const ignoreCommas = Boolean(question.ignore_commas);
               const matchedNorm = normalizeAnswerText(
                 result?.matchedAnswer || result?.userDisplay || '',
-                { expandContractions: true }
+                { expandContractions: true, ignoreCommas }
               );
               const otherAnswers = acceptedAnswers.filter(
                 (ans) =>
                   ans !== result?.matchedAnswer &&
-                  normalizeAnswerText(ans, { expandContractions: true }) !== matchedNorm
+                  normalizeAnswerText(ans, { expandContractions: true, ignoreCommas }) !== matchedNorm
               );
               if (otherAnswers.length === 0) return null;
+              const visibleOthers = showAllAlternatives ? otherAnswers : otherAnswers.slice(0, 3);
+              const hiddenOtherCount = otherAnswers.length - visibleOthers.length;
               return (
                 <div
-                  className={`-mx-3 px-3 py-2.5 border-y sm:mx-0 sm:p-3 sm:rounded-lg sm:border text-[15px] sm:text-base leading-relaxed ${
+                  className={`${
+                    embedded
+                      ? 'px-3 py-2.5 rounded-lg border'
+                      : '-mx-3 px-3 py-2.5 border-y sm:mx-0 sm:p-3 sm:rounded-lg sm:border'
+                  } text-[15px] sm:text-base leading-relaxed ${
                     isLightMode
                       ? 'bg-teal-50/80 border-teal-200 text-teal-950'
                       : 'bg-[#062925] border-teal-500/40 text-teal-100'
@@ -480,19 +530,36 @@ const SentenceRewriteQuestion = ({
                     Các cách viết khác cũng đúng:
                   </span>
                   <ul className="list-disc pl-5 m-0 space-y-0.5 text-[15px] sm:text-base">
-                    {otherAnswers.map((ans, idx) => (
+                    {visibleOthers.map((ans, idx) => (
                       <li key={idx} className="font-medium">
                         {ans}
                       </li>
                     ))}
                   </ul>
+                  {otherAnswers.length > 3 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllAlternatives((prev) => !prev)}
+                      className={`mt-1.5 text-xs font-bold underline bg-transparent border-none p-0 cursor-pointer ${
+                        isLightMode ? 'text-teal-700' : 'text-teal-300'
+                      }`}
+                    >
+                      {showAllAlternatives
+                        ? 'Thu gọn'
+                        : `Xem thêm ${hiddenOtherCount} cách viết khác`}
+                    </button>
+                  )}
                 </div>
               );
             })()}
 
             {question.explanation && (
               <div
-                className={`-mx-3 px-3 py-2.5 border-y sm:mx-0 sm:p-3.5 sm:rounded-lg sm:border text-[15px] sm:text-base leading-relaxed ${
+                className={`${
+                  embedded
+                    ? 'px-3 py-2.5 rounded-lg border'
+                    : '-mx-3 px-3 py-2.5 border-y sm:mx-0 sm:p-3.5 sm:rounded-lg sm:border'
+                } text-[15px] sm:text-base leading-relaxed ${
                   isLightMode
                     ? 'bg-blue-50/70 border-blue-200 text-slate-800'
                     : 'bg-[#101c42] border-sky-500/35 text-slate-200'

@@ -55,7 +55,10 @@ const replaceStandaloneLowercaseLWithI = (text = '') =>
 /**
  * Normalize text for flexible comparison (fill-in-the-blank, sentence rewrite, reorder).
  */
-export const normalizeAnswerText = (text, { caseSensitive = false, expandContractions = false } = {}) => {
+export const normalizeAnswerText = (
+  text,
+  { caseSensitive = false, expandContractions = false, ignoreCommas = false } = {}
+) => {
   if (text === null || text === undefined) return '';
   let result = String(text)
     .replace(INVISIBLE_CHARS_RE, '')
@@ -65,6 +68,10 @@ export const normalizeAnswerText = (text, { caseSensitive = false, expandContrac
     .replace(/\s+([.,?!;:])/g, '$1')
     .replace(/,(?=\S)/g, ', ')
     .trim();
+
+  if (ignoreCommas) {
+    result = result.replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
+  }
 
   if (!caseSensitive) {
     result = result.toLowerCase();
@@ -495,14 +502,15 @@ export const gradeQuestion = (question, type, userAnswer) => {
         }
       }
 
+      const ignoreCommas = Boolean(question.ignore_commas);
       let matchedAnswer = null;
       if (answered) {
         for (const ans of acceptedList) {
-          const normAns = normalizeAnswerText(ans);
-          const normAnsExpanded = normalizeAnswerText(ans, { expandContractions: true });
+          const normAns = normalizeAnswerText(ans, { ignoreCommas });
+          const normAnsExpanded = normalizeAnswerText(ans, { expandContractions: true, ignoreCommas });
           const hit = userCandidates.some((cand) => {
-            const normCand = normalizeAnswerText(cand);
-            const normCandExpanded = normalizeAnswerText(cand, { expandContractions: true });
+            const normCand = normalizeAnswerText(cand, { ignoreCommas });
+            const normCandExpanded = normalizeAnswerText(cand, { expandContractions: true, ignoreCommas });
             return normCand === normAns || normCandExpanded === normAnsExpanded;
           });
           if (hit) {
