@@ -1,6 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import 'katex/dist/katex.min.css';
-import { BlockMath, InlineMath } from 'react-katex';
 import {
   Sparkles,
   Lightbulb,
@@ -21,8 +19,10 @@ import {
 import {
   getMultipleChoiceCorrectId,
   getMultipleChoiceOptions,
-  parseHighlightMarkup,
 } from '@/features/practice/learning/utils/learnUtils';
+import RichFormattedText from '@/features/practice/learning/core/RichFormattedText';
+import { useSubjectModule } from '@/features/practice/learning/core/SubjectContext';
+import { getCustomTheoryBlock } from '@/features/practice/learning/subjects/registry';
 
 const TONE_BADGE_CLASSES = {
   indigo: {
@@ -150,138 +150,17 @@ const HIGHLIGHT_VARIANTS = {
   },
 };
 
-const SafeInlineMath = ({ math }) => {
-  if (!math) return null;
-  return (
-    <span className="math-inline">
-      <InlineMath
-        math={String(math)}
-        renderError={() => <span className="font-mono text-rose-600">{math}</span>}
-      />
-    </span>
-  );
-};
-
-const SafeBlockMath = ({ math }) => {
-  if (!math) return null;
-  return (
-    <div className="my-1.5 math-block">
-      <BlockMath
-        math={String(math)}
-        renderError={() => <span className="font-mono text-rose-600">{math}</span>}
-      />
-    </div>
-  );
-};
-
-const renderWithNewlines = (str) => {
-  if (typeof str !== 'string') return str;
-  return str.split('\n').map((line, idx, arr) => (
-    <React.Fragment key={idx}>
-      {line}
-      {idx < arr.length - 1 && <br />}
-    </React.Fragment>
-  ));
-};
-
-// Matches inline math $...$ without matching currency like "$50" or "$50 to $100"
-const INLINE_MATH_RE = /\$([^\s$][^$\n]*?[^\s$]|[^\s$])\$/g;
-
-const renderTextWithMath = (str) => {
-  if (typeof str !== 'string' || !str.includes('$')) {
-    return renderWithNewlines(str);
-  }
-
-  const blockParts = str.split(/\$\$([\s\S]*?)\$\$/g);
-  return blockParts.map((blockPart, bIdx) => {
-    if (bIdx % 2 === 1) {
-      return <SafeBlockMath key={`bm-${bIdx}`} math={blockPart.trim()} />;
-    }
-    if (!blockPart.includes('$')) {
-      return <React.Fragment key={`bt-${bIdx}`}>{renderWithNewlines(blockPart)}</React.Fragment>;
-    }
-
-    const pieces = [];
-    let lastIndex = 0;
-    let match;
-    INLINE_MATH_RE.lastIndex = 0;
-    let mIdx = 0;
-    while ((match = INLINE_MATH_RE.exec(blockPart)) !== null) {
-      if (match.index > lastIndex) {
-        pieces.push(
-          <React.Fragment key={`t-${bIdx}-${mIdx}`}>
-            {renderWithNewlines(blockPart.slice(lastIndex, match.index))}
-          </React.Fragment>
-        );
-      }
-      pieces.push(<SafeInlineMath key={`m-${bIdx}-${mIdx}`} math={match[1]} />);
-      lastIndex = INLINE_MATH_RE.lastIndex;
-      mIdx += 1;
-    }
-    if (lastIndex < blockPart.length) {
-      pieces.push(
-        <React.Fragment key={`t-${bIdx}-end`}>
-          {renderWithNewlines(blockPart.slice(lastIndex))}
-        </React.Fragment>
-      );
-    }
-    return <React.Fragment key={`bp-${bIdx}`}>{pieces}</React.Fragment>;
-  });
-};
-
-export const InlineFormattedText = ({ content, segments, isLightMode = true, tone = 'indigo' }) => {
-  const badgeStyle =
-    (TONE_BADGE_CLASSES[tone] || TONE_BADGE_CLASSES.indigo)[isLightMode ? 'light' : 'dark'];
-
-  if (Array.isArray(segments) && segments.length > 0) {
-    return (
-      <>
-        {segments.map((seg, idx) => {
-          const segTone =
-            (TONE_BADGE_CLASSES[seg.tone || tone] || TONE_BADGE_CLASSES.indigo)[
-              isLightMode ? 'light' : 'dark'
-            ];
-          if (seg.highlight) {
-            return (
-              <span
-                key={idx}
-                className={`inline-block align-middle px-2 py-1 mx-0.5 my-0.5 rounded-md border font-bold leading-normal ${segTone}`}
-              >
-                {renderTextWithMath(seg.text)}
-              </span>
-            );
-          }
-          return (
-            <span key={idx} className={seg.bold ? 'font-bold' : ''}>
-              {renderTextWithMath(seg.text)}
-            </span>
-          );
-        })}
-      </>
-    );
-  }
-
-  const parts = parseHighlightMarkup(content || '');
-  return (
-    <>
-      {parts.map((part, idx) =>
-        part.highlight ? (
-          <span
-            key={idx}
-            className={`inline-block align-middle px-2 py-1 mx-0.5 my-0.5 rounded-md border font-bold leading-normal ${badgeStyle}`}
-          >
-            {renderTextWithMath(part.text)}
-          </span>
-        ) : (
-          <React.Fragment key={idx}>{renderTextWithMath(part.text)}</React.Fragment>
-        )
-      )}
-    </>
-  );
-};
+export const InlineFormattedText = RichFormattedText;
 
 const TheoryBlockRenderer = ({ block, isLightMode = true }) => {
+  const { subjectModule } = useSubjectModule();
+
   if (!block || !block.type) return null;
+
+  const CustomBlock = getCustomTheoryBlock(block.type, subjectModule);
+  if (CustomBlock) {
+    return <CustomBlock block={block} isLightMode={isLightMode} />;
+  }
 
   switch (block.type) {
     case 'text':

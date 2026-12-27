@@ -402,10 +402,18 @@ export const canSubmitLearnQuestion = (question, answer) => {
 /**
  * Grade any of the 5 Learn Mode question types.
  */
-export const gradeLearnQuestion = (question, answer) => {
+export const gradeLearnQuestion = (question, answer, { customTextMatcher = null } = {}) => {
   if (!question) {
     return { isCorrect: false, detail: {} };
   }
+
+  const checkText = (userText, acceptedList, opts = {}) => {
+    if (matchesAcceptedAnswer(userText, acceptedList, opts)) return true;
+    if (typeof customTextMatcher === 'function') {
+      return Boolean(customTextMatcher(userText, acceptedList, opts));
+    }
+    return false;
+  };
 
   switch (question.type) {
     case 'multiple_choice': {
@@ -427,7 +435,7 @@ export const gradeLearnQuestion = (question, answer) => {
       const values = Array.isArray(answer) ? answer : [];
       const blankResults = blanks.map((blank, idx) => {
         const userVal = String(values[idx] || '').trim();
-        const ok = matchesAcceptedAnswer(userVal, blank.accepted_answers, {
+        const ok = checkText(userVal, blank.accepted_answers, {
           caseSensitive: blank.case_sensitive,
         });
         return {
@@ -451,7 +459,7 @@ export const gradeLearnQuestion = (question, answer) => {
         getErrorCorrectionConfig(question);
 
       const isPartCorrect = Boolean(correctPartId) && selectedPartId === correctPartId;
-      const isReplacementCorrect = matchesAcceptedAnswer(typedCorrection, acceptedCorrections, {
+      const isReplacementCorrect = checkText(typedCorrection, acceptedCorrections, {
         caseSensitive: Boolean(question.case_sensitive),
       });
       const isCorrect = isPartCorrect && isReplacementCorrect;
@@ -482,7 +490,7 @@ export const gradeLearnQuestion = (question, answer) => {
       }
 
       const isCorrect = candidates.some((cand) =>
-        matchesAcceptedAnswer(cand, acceptedList, {
+        checkText(cand, acceptedList, {
           caseSensitive: Boolean(question.case_sensitive),
         })
       );
@@ -499,7 +507,7 @@ export const gradeLearnQuestion = (question, answer) => {
         ? question.accepted_answers
         : [question.correct_answer].filter(Boolean);
       const userSentence = joinWordTokens(Array.isArray(answer) ? answer : []);
-      const isCorrect = matchesAcceptedAnswer(userSentence, acceptedList, {
+      const isCorrect = checkText(userSentence, acceptedList, {
         caseSensitive: false,
       });
       return {

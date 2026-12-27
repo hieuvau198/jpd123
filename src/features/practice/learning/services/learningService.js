@@ -72,11 +72,17 @@ export const normalizeLearningPayload = (rawJson) => {
   if (typeof rawJson.title === 'string' && rawJson.title.trim()) {
     metadata.title = rawJson.title.trim();
   }
+  if (typeof rawJson.shortTitle === 'string' && rawJson.shortTitle.trim()) {
+    metadata.shortTitle = rawJson.shortTitle.trim();
+  }
   if (typeof rawJson.description === 'string' && rawJson.description.trim()) {
     metadata.description = rawJson.description.trim();
   }
   if (typeof rawJson.subject === 'string' && rawJson.subject.trim()) {
     metadata.subject = rawJson.subject.trim();
+  }
+  if (typeof rawJson.subjectKey === 'string' && rawJson.subjectKey.trim()) {
+    metadata.subjectKey = rawJson.subjectKey.trim();
   }
   if (typeof rawJson.grade === 'string' && rawJson.grade.trim()) {
     metadata.grade = rawJson.grade.trim();
@@ -156,8 +162,10 @@ export const importLearningSet = async (rawJson, { overwriteExistingModes = fals
     const newDoc = {
       id,
       title: metadata.title || id,
+      ...(metadata.shortTitle ? { shortTitle: metadata.shortTitle } : {}),
       ...(metadata.description ? { description: metadata.description } : {}),
       ...(metadata.subject ? { subject: metadata.subject } : {}),
+      ...(metadata.subjectKey ? { subjectKey: metadata.subjectKey } : {}),
       ...(metadata.grade ? { grade: metadata.grade } : {}),
       ...(metadata.author ? { author: metadata.author } : {}),
       ...(metadata.authorId ? { authorId: metadata.authorId } : {}),
@@ -212,11 +220,17 @@ export const importLearningSet = async (rawJson, { overwriteExistingModes = fals
   if (metadata.title && (!existing.title || overwriteExistingModes)) {
     merged.title = metadata.title;
   }
+  if (metadata.shortTitle && (!existing.shortTitle || overwriteExistingModes)) {
+    merged.shortTitle = metadata.shortTitle;
+  }
   if (metadata.description && (!existing.description || overwriteExistingModes)) {
     merged.description = metadata.description;
   }
   if (metadata.subject && (!existing.subject || overwriteExistingModes)) {
     merged.subject = metadata.subject;
+  }
+  if (metadata.subjectKey && (!existing.subjectKey || overwriteExistingModes)) {
+    merged.subjectKey = metadata.subjectKey;
   }
   if (metadata.grade && (!existing.grade || overwriteExistingModes)) {
     merged.grade = metadata.grade;

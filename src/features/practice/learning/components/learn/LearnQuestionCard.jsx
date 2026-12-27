@@ -24,6 +24,9 @@ import {
   shuffleDistinct,
 } from '@/features/practice/learning/utils/learnUtils';
 import { InlineFormattedText } from './TheoryBlockRenderer';
+import { SafeBlockMath } from '@/features/practice/learning/core/RichFormattedText';
+import { useSubjectModule } from '@/features/practice/learning/core/SubjectContext';
+import { getCustomQuestionHandler } from '@/features/practice/learning/subjects/registry';
 import LearnReadingView from './LearnReadingView';
 
 const QUESTION_TYPE_LABELS = {
@@ -35,6 +38,12 @@ const QUESTION_TYPE_LABELS = {
   sentence_order: 'Sắp xếp câu',
   reading_comprehension: 'Đọc hiểu',
   reading_cloze: 'Đọc điền từ',
+  true_false_group: 'Đúng / Sai',
+  numeric_calc: 'Trả lời ngắn',
+  balance_equation: 'Cân bằng PTHH',
+  reaction_complete: 'Hoàn thành phản ứng',
+  reaction_match: 'Ghép cặp Hóa học',
+  reaction_order: 'Sắp xếp PTHH',
 };
 
 const LearnQuestionCard = ({
@@ -51,10 +60,21 @@ const LearnQuestionCard = ({
   isUnanswered = false,
   mobileStickyTopClass = 'top-[86px]',
 }) => {
-  const [showHint, setShowHint] = useState(false);
+  const { subjectModule } = useSubjectModule();
+  const [hintStep, setHintStep] = useState(0);
+  const [focusedBlankIdx, setFocusedBlankIdx] = useState(0);
+
+  const hintList = useMemo(() => {
+    if (Array.isArray(question?.hints) && question.hints.length > 0) {
+      return question.hints.filter(Boolean);
+    }
+    if (question?.hint) return [question.hint];
+    return [];
+  }, [question?.hint, question?.hints]);
 
   useEffect(() => {
-    setShowHint(false);
+    setHintStep(0);
+    setFocusedBlankIdx(0);
   }, [question?.id, questionIndex]);
 
   // Shuffled tokens for word_order
@@ -93,15 +113,30 @@ const LearnQuestionCard = ({
 
     return (
       <div className="flex flex-col gap-2.5 sm:gap-3">
-        {question.prompt && (
+        {(question.prompt || question.formula || question.svgCode) && (
           <div
-            className={`text-[15px] sm:text-lg font-semibold leading-relaxed px-3 py-2.5 sm:p-4 rounded-xl border ${
+            className={`text-[15px] sm:text-lg font-semibold leading-relaxed px-3 py-2.5 sm:p-4 rounded-xl border flex flex-col gap-2 ${
               isLightMode
                 ? 'bg-slate-50/90 border-slate-200/80 text-slate-900'
                 : 'bg-[#05081f] border-slate-800 text-slate-100'
             }`}
           >
-            <InlineFormattedText content={question.prompt} isLightMode={isLightMode} />
+            {question.prompt && (
+              <div>
+                <InlineFormattedText content={question.prompt} isLightMode={isLightMode} />
+              </div>
+            )}
+            {question.formula && (
+              <div className="p-2.5 rounded-lg bg-cyan-50/80 dark:bg-cyan-950/40 border-l-4 border-cyan-500 text-center">
+                <SafeBlockMath math={question.formula} />
+              </div>
+            )}
+            {question.svgCode && (
+              <div
+                className="flex justify-center overflow-x-auto"
+                dangerouslySetInnerHTML={{ __html: question.svgCode }}
+              />
+            )}
           </div>
         )}
 
@@ -206,6 +241,15 @@ const LearnQuestionCard = ({
         : 'bg-rose-950/60 border-rose-500 text-rose-200 font-semibold';
     };
 
+    const InputAssistBar = subjectModule?.InputAssistBar || null;
+
+    const handleInsertIntoBlank = (sym) => {
+      if (checked) return;
+      const targetIdx = Math.min(focusedBlankIdx, Math.max(0, blanks.length - 1));
+      const cur = values[targetIdx] || '';
+      handleBlankChange(targetIdx, cur + sym);
+    };
+
     return (
       <div className="flex flex-col gap-3">
         <div
@@ -225,6 +269,7 @@ const LearnQuestionCard = ({
                       type="text"
                       disabled={checked}
                       value={values[idx] || ''}
+                      onFocus={() => setFocusedBlankIdx(idx)}
                       onChange={(e) => handleBlankChange(idx, e.target.value)}
                       onKeyDown={handleKeyDown}
                       placeholder={blanks[idx].placeholder}
@@ -255,6 +300,7 @@ const LearnQuestionCard = ({
                       type="text"
                       disabled={checked}
                       value={values[idx] || ''}
+                      onFocus={() => setFocusedBlankIdx(idx)}
                       onChange={(e) => handleBlankChange(idx, e.target.value)}
                       onKeyDown={handleKeyDown}
                       placeholder={blank.placeholder}
@@ -270,6 +316,15 @@ const LearnQuestionCard = ({
             </div>
           )}
         </div>
+
+        {InputAssistBar && !checked && (
+          <InputAssistBar
+            onInsert={handleInsertIntoBlank}
+            extraKeys={question.quick_keys}
+            isLightMode={isLightMode}
+            disabled={checked}
+          />
+        )}
 
         {checked && !gradeResult?.isCorrect && (
           <div
@@ -1098,7 +1153,24 @@ const LearnQuestionCard = ({
     />
   );
 
+  const customHandler = getCustomQuestionHandler(question?.type, subjectModule);
+
   const renderBody = () => {
+    if (customHandler?.Component) {
+      const CustomQuestion = customHandler.Component;
+      return (
+        <CustomQuestion
+          question={question}
+          answer={answer}
+          onChange={onChange}
+          checked={checked}
+          gradeResult={gradeResult}
+          onSubmitShortcut={onSubmitShortcut}
+          isLightMode={isLightMode}
+        />
+      );
+    }
+
     switch (question.type) {
       case 'multiple_choice':
         return renderMultipleChoice();
@@ -1120,6 +1192,19 @@ const LearnQuestionCard = ({
     }
   };
 
+  const handleHintButtonClick = () => {
+    if (hintStep === 0) {
+      setHintStep(1);
+    } else if (hintStep < hintList.length) {
+      setHintStep((prev) => prev + 1);
+    } else {
+      setHintStep(0);
+    }
+  };
+
+  const typeBadgeLabel =
+    customHandler?.label || QUESTION_TYPE_LABELS[question.type] || question.type;
+
   return (
     <div
       className={`px-3 py-3 sm:p-6 sm:rounded-2xl sm:border sm:shadow-sm flex flex-col gap-3 sm:gap-4 ${cardSurface}`}
@@ -1139,7 +1224,7 @@ const LearnQuestionCard = ({
                 : 'bg-slate-800 border-slate-700 text-cyan-300'
             }`}
           >
-            {QUESTION_TYPE_LABELS[question.type] || question.type}
+            {typeBadgeLabel}
           </span>
           {question.review_tag && (
             <span
@@ -1155,12 +1240,12 @@ const LearnQuestionCard = ({
           )}
         </div>
 
-        {question.hint && !checked && (
+        {hintList.length > 0 && !checked && (
           <button
             type="button"
-            onClick={() => setShowHint((prev) => !prev)}
+            onClick={handleHintButtonClick}
             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-              showHint
+              hintStep > 0
                 ? 'bg-amber-500 text-white border-amber-500'
                 : isLightMode
                 ? 'bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100'
@@ -1168,7 +1253,13 @@ const LearnQuestionCard = ({
             }`}
           >
             <Lightbulb size={13} />
-            <span>{showHint ? 'Ẩn gợi ý' : 'Gợi ý'}</span>
+            <span>
+              {hintStep === 0
+                ? 'Gợi ý'
+                : hintStep < hintList.length
+                ? `Gợi ý tiếp (${hintStep}/${hintList.length})`
+                : 'Ẩn gợi ý'}
+            </span>
           </button>
         )}
       </div>
@@ -1184,20 +1275,26 @@ const LearnQuestionCard = ({
         </div>
       )}
 
-      {/* Optional Hint */}
-      {showHint && question.hint && !checked && (
+      {/* Optional Progressive Hints */}
+      {hintStep > 0 && hintList.length > 0 && !checked && (
         <div
-          className={`px-3 py-2.5 rounded-xl border text-xs sm:text-sm flex items-start gap-2 ${
+          className={`px-3 py-2.5 rounded-xl border text-xs sm:text-sm flex flex-col gap-1.5 ${
             isLightMode
               ? 'bg-amber-50 border-amber-300 text-amber-950'
               : 'bg-amber-950/40 border-amber-500/40 text-amber-100'
           }`}
         >
-          <Lightbulb size={15} className="text-amber-500 shrink-0 mt-0.5" />
-          <div>
-            <strong className="mr-1">Gợi ý:</strong>
-            <InlineFormattedText content={question.hint} isLightMode={isLightMode} />
-          </div>
+          {hintList.slice(0, hintStep).map((h, hIdx) => (
+            <div key={hIdx} className="flex items-start gap-2">
+              <Lightbulb size={14} className="text-amber-500 shrink-0 mt-0.5" />
+              <div>
+                <strong className="mr-1">
+                  {hintList.length > 1 ? `Gợi ý ${hIdx + 1}:` : 'Gợi ý:'}
+                </strong>
+                <InlineFormattedText content={h} isLightMode={isLightMode} />
+              </div>
+            </div>
+          ))}
         </div>
       )}
 
@@ -1236,10 +1333,9 @@ const LearnQuestionCard = ({
               <>
                 <XCircle size={17} className="shrink-0" />
                 <span>
-                  {(question.type === 'reading_comprehension' ||
-                    question.type === 'reading_cloze') &&
-                  typeof gradeResult?.correctSubCount === 'number'
-                    ? `Đúng ${gradeResult.correctSubCount}/${gradeResult.totalSubCount} câu đọc hiểu.`
+                  {typeof gradeResult?.correctSubCount === 'number' &&
+                  typeof gradeResult?.totalSubCount === 'number'
+                    ? `Đúng ${gradeResult.correctSubCount}/${gradeResult.totalSubCount} ý. Xem đáp án và giải thích bên dưới.`
                     : 'Chưa chính xác. Xem đáp án và giải thích bên dưới.'}
                 </span>
               </>

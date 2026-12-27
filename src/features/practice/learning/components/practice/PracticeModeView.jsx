@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Button } from 'antd';
+import { Button, Drawer } from 'antd';
 import {
   Dumbbell,
   BookOpen,
@@ -15,14 +15,20 @@ import {
   ClipboardCheck,
   AlertTriangle,
   Trophy,
+  Eye,
+  RefreshCw,
 } from 'lucide-react';
 import LearnQuestionCard from '@/features/practice/learning/components/learn/LearnQuestionCard';
+import TheoryBlockRenderer from '@/features/practice/learning/components/learn/TheoryBlockRenderer';
 import LearningReviewView from '@/features/practice/learning/components/LearningReviewView';
 import SessionResult from '@/shared/components/practice/SessionResult';
+import useIsMobile from '@/shared/hooks/useIsMobile';
 import {
-  canSubmitLearnQuestion,
-  gradeLearnQuestion,
-} from '@/features/practice/learning/utils/learnUtils';
+  canSubmitQuestion,
+  gradeQuestion,
+} from '@/features/practice/learning/core/questionEngine';
+import { useSubjectModule } from '@/features/practice/learning/core/SubjectContext';
+import { SubjectToolbarButton } from '@/features/practice/learning/core/SubjectToolbar';
 
 const extractPracticeQuestions = (practice) => {
   if (!practice) return [];
@@ -44,28 +50,43 @@ const PracticeModeView = ({
   canFullscreen = false,
   onToggleFullscreen,
 }) => {
+  const isMobile = useIsMobile(640);
+  const { subjectModule } = useSubjectModule();
+
   const practice = data?.practice ?? data?.modes?.practice;
-  const questions = useMemo(() => extractPracticeQuestions(practice), [practice]);
+  const learn = data?.learn ?? data?.modes?.learn;
+  const learnTheorySections = useMemo(
+    () => (Array.isArray(learn?.theory?.sections) ? learn.theory.sections : []),
+    [learn]
+  );
+  const allQuestions = useMemo(() => extractPracticeQuestions(practice), [practice]);
   const practiceTitle = practice?.title || data?.title || 'Thực hành bài học';
 
   // phase: 'doing' | 'result'
   const [phase, setPhase] = useState('doing');
+  const [retryQuestions, setRetryQuestions] = useState(null); // null = full practice; array = wrong-only drill
   const [questionIdx, setQuestionIdx] = useState(0);
   const [draftAnswers, setDraftAnswers] = useState({});
   const [records, setRecords] = useState({});
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewFilter, setReviewFilter] = useState('all');
+  const [theoryDrawerOpen, setTheoryDrawerOpen] = useState(false);
 
   const topAnchorRef = useRef(null);
   const stripRef = useRef(null);
 
+  const isRetryMode = Array.isArray(retryQuestions) && retryQuestions.length > 0;
+  const questions = isRetryMode ? retryQuestions : allQuestions;
+
   useEffect(() => {
     setPhase('doing');
+    setRetryQuestions(null);
     setQuestionIdx(0);
     setDraftAnswers({});
     setRecords({});
     setReviewOpen(false);
     setReviewFilter('all');
+    setTheoryDrawerOpen(false);
   }, [data?.id]);
 
   // Auto-scroll active question chip into view
@@ -136,17 +157,19 @@ const PracticeModeView = ({
           questionIndex: idx,
           totalInGroup: questions.length,
           userAnswer: null,
-          gradeResult: gradeLearnQuestion(q, null),
+          gradeResult: gradeQuestion(q, null, subjectModule),
           isUnanswered: true,
         };
       }),
-    [questions, records]
+    [questions, records, subjectModule]
   );
 
-  const reviewWrongCount = useMemo(
-    () => reviewItems.filter((it) => !it.gradeResult?.isCorrect).length,
+  const wrongQuestionsList = useMemo(
+    () => reviewItems.filter((it) => !it.gradeResult?.isCorrect).map((it) => it.question),
     [reviewItems]
   );
+
+  const reviewWrongCount = wrongQuestionsList.length;
 
   const handleAnswerChange = (nextVal) => {
     if (checked) return;
@@ -158,9 +181,9 @@ const PracticeModeView = ({
 
   const handleCheckAnswer = () => {
     if (!currentQuestion || checked) return;
-    if (!canSubmitLearnQuestion(currentQuestion, currentAnswer)) return;
+    if (!canSubmitQuestion(currentQuestion, currentAnswer, subjectModule)) return;
 
-    const result = gradeLearnQuestion(currentQuestion, currentAnswer);
+    const result = gradeQuestion(currentQuestion, currentAnswer, subjectModule);
     setRecords((prev) => ({
       ...prev,
       [questionIdx]: {
@@ -191,6 +214,18 @@ const PracticeModeView = ({
   };
 
   const handleRestart = () => {
+    setPhase('doing');
+    setRetryQuestions(null);
+    setQuestionIdx(0);
+    setDraftAnswers({});
+    setRecords({});
+    setReviewOpen(false);
+    setReviewFilter('all');
+  };
+
+  const handleRetryWrongOnly = () => {
+    if (wrongQuestionsList.length === 0) return;
+    setRetryQuestions(wrongQuestionsList);
     setPhase('doing');
     setQuestionIdx(0);
     setDraftAnswers({});
@@ -281,7 +316,7 @@ const PracticeModeView = ({
     );
   }
 
-  // PHASE 2: FINAL SCORE RESULT + INTEGRATED REVIEW VIEW
+  // PHASE 2: FINAL SCORE RESULT + INTEGRATED REVIEW VIEW + RETRY WRONG DRILL
   if (phase === 'result') {
     const score = questions.length > 0 ? Math.round((correctCount / questions.length) * 100) : 100;
 
@@ -291,7 +326,7 @@ const PracticeModeView = ({
           <LearningReviewView
             items={reviewItems}
             initialFilter={reviewFilter}
-            title="Xem lại bài làm"
+            title={isRetryMode ? 'Xem lại lượt ôn câu sai' : 'Xem lại bài làm'}
             backLabel="Kết quả"
             onClose={() => setReviewOpen(false)}
             isLightMode={isLightMode}
@@ -303,18 +338,39 @@ const PracticeModeView = ({
         <div className={reviewOpen ? 'hidden' : 'w-full'}>
           <SessionResult
             score={score}
-            practiceId={data?.id}
+            practiceId={isRetryMode ? null : data?.id}
             practiceType="Quiz"
             practiceName={practiceTitle}
             practiceMode="practice"
             availableModes={availableModes}
             backText="Danh sách bài học"
-            restartText="Làm lại"
-            resultMessage={`Hoàn thành bài Thực hành! Đạt ${correctCount}/${questions.length} câu đúng (${score}%).`}
+            restartText="Làm lại cả bài"
+            resultMessage={
+              isRetryMode
+                ? `Hoàn thành ôn câu sai! Đạt ${correctCount}/${questions.length} câu đúng (${score}%).`
+                : `Hoàn thành bài Thực hành! Đạt ${correctCount}/${questions.length} câu đúng (${score}%).`
+            }
             onBack={onHome}
             onRestart={handleRestart}
             extraActions={
               <>
+                {reviewWrongCount > 0 && (
+                  <Button
+                    type="primary"
+                    size="large"
+                    icon={<RefreshCw size={16} />}
+                    onClick={handleRetryWrongOnly}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      backgroundColor: '#d97706',
+                      borderColor: '#d97706',
+                    }}
+                  >
+                    Luyện lại {reviewWrongCount} câu sai
+                  </Button>
+                )}
                 <Button
                   size="large"
                   icon={<ClipboardCheck size={16} />}
@@ -383,6 +439,12 @@ const PracticeModeView = ({
               </button>
             )}
 
+            {isRetryMode && (
+              <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 text-[10px] font-extrabold shrink-0">
+                Ôn sai
+              </span>
+            )}
+
             <span className="text-xs sm:text-sm font-extrabold shrink-0 tabular-nums">
               Câu {questionIdx + 1}/{questions.length}
             </span>
@@ -408,6 +470,24 @@ const PracticeModeView = ({
               >
                 <Trophy size={13} />
                 <span>Kết quả</span>
+              </button>
+            )}
+
+            <SubjectToolbarButton isLightMode={isLightMode} compact />
+
+            {learnTheorySections.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setTheoryDrawerOpen(true)}
+                title="Xem lại lý thuyết bài học"
+                className={`h-8 px-2 sm:px-2.5 rounded-lg border text-xs font-bold inline-flex items-center gap-1 cursor-pointer ${
+                  isLightMode
+                    ? 'bg-indigo-50 border-indigo-200 text-indigo-700'
+                    : 'bg-indigo-950/70 border-indigo-500/40 text-cyan-300'
+                }`}
+              >
+                <Eye size={13} />
+                <span className="hidden sm:inline">Lý thuyết</span>
               </button>
             )}
 
@@ -457,7 +537,7 @@ const PracticeModeView = ({
           {questions.map((q, idx) => {
             const rec = records[idx];
             const isCurrent = idx === questionIdx;
-            const hasDraft = !rec && canSubmitLearnQuestion(q, draftAnswers[idx]);
+            const hasDraft = !rec && canSubmitQuestion(q, draftAnswers[idx], subjectModule);
 
             let dotClass = isLightMode
               ? 'bg-slate-100 border-slate-200 text-slate-500 hover:border-amber-400'
@@ -559,7 +639,7 @@ const PracticeModeView = ({
           {!checked ? (
             <button
               type="button"
-              disabled={!canSubmitLearnQuestion(currentQuestion, currentAnswer)}
+              disabled={!canSubmitQuestion(currentQuestion, currentAnswer, subjectModule)}
               onClick={handleCheckAnswer}
               className="flex-1 sm:flex-none sm:min-w-[180px] h-10 sm:h-11 px-5 rounded-xl bg-amber-500 active:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs sm:text-sm shadow-sm cursor-pointer border-none"
             >
@@ -601,8 +681,8 @@ const PracticeModeView = ({
           )}
 
           {/* Right Next Question (always allows skipping to next question when not checked) */}
-          {!checked && (
-            !isLastQuestion ? (
+          {!checked &&
+            (!isLastQuestion ? (
               <button
                 type="button"
                 onClick={() => handleGoToQuestion(questionIdx + 1)}
@@ -631,10 +711,66 @@ const PracticeModeView = ({
               </button>
             ) : (
               <div className="w-10 sm:w-20 shrink-0" />
-            )
-          )}
+            ))}
         </div>
       </div>
+
+      {/* ON-DEMAND LESSON THEORY PEEK DRAWER */}
+      {learnTheorySections.length > 0 && (
+        <Drawer
+          title={
+            <div className="flex items-center gap-2 font-extrabold text-sm sm:text-base">
+              <BookOpen size={16} className="text-indigo-600" />
+              <span className="truncate">{learn?.theory?.title || 'Lý thuyết bài học'}</span>
+            </div>
+          }
+          placement={isMobile ? 'bottom' : 'right'}
+          height={isMobile ? '80vh' : undefined}
+          width={isMobile ? undefined : 520}
+          open={theoryDrawerOpen}
+          onClose={() => setTheoryDrawerOpen(false)}
+          zIndex={110}
+          styles={{
+            header: {
+              padding: '10px 14px',
+              background: isLightMode ? '#ffffff' : '#070b24',
+              color: isLightMode ? '#0f172a' : '#f8fafc',
+              borderBottom: isLightMode ? '1px solid #e2e8f0' : '1px solid #1e293b',
+            },
+            body: {
+              padding: isMobile ? 12 : 16,
+              background: isLightMode ? '#f8fafc' : '#060a1e',
+              color: isLightMode ? '#0f172a' : '#f1f5f9',
+            },
+          }}
+        >
+          <div className="flex flex-col gap-4">
+            {learnTheorySections.map((sec, sIdx) => (
+              <div
+                key={sec.id || sIdx}
+                className={`p-3 sm:p-4 rounded-xl border flex flex-col gap-3 ${
+                  isLightMode
+                    ? 'bg-white border-slate-200'
+                    : 'bg-[#08102d] border-slate-800'
+                }`}
+              >
+                {sec.title && (
+                  <h3
+                    className={`text-sm sm:text-base font-extrabold m-0 ${
+                      isLightMode ? 'text-slate-900' : 'text-white'
+                    }`}
+                  >
+                    {sec.title}
+                  </h3>
+                )}
+                {(sec.blocks || []).map((blk, bIdx) => (
+                  <TheoryBlockRenderer key={bIdx} block={blk} isLightMode={isLightMode} />
+                ))}
+              </div>
+            ))}
+          </div>
+        </Drawer>
+      )}
     </div>
   );
 };

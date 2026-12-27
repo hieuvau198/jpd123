@@ -5,9 +5,9 @@ import { Loader2, RefreshCw, Search, X } from 'lucide-react';
 import { Input } from 'antd';
 import { getLearningCatalog } from '@/features/practice/learning/services/learningService';
 import {
-  clearChemistryCache,
-  getChemistryCatalog,
-} from '@/features/practice/chemistry/quiz/services/chemistryService';
+  clearChemReactionCache,
+  getChemReactionCatalog,
+} from '@/features/practice/chemistry/reactions/services/chemReactionService';
 import { getUserHistory } from '@/shared/services/historyService';
 import {
   getTagsByType,
@@ -23,7 +23,7 @@ import PracticeCard from '@/shared/components/practice/PracticeCard';
 import gradesData from '@/shared/data/grades.json';
 import { safeLocalStorageGet } from '@/shared/utils/storageUtils';
 
-const mergeLearningCatalogs = (learningItems = [], chemItems = []) => {
+const mergeLearningCatalogs = (learningItems = [], reactionItems = []) => {
   const seen = new Set();
   const merged = [];
 
@@ -37,13 +37,13 @@ const mergeLearningCatalogs = (learningItems = [], chemItems = []) => {
     });
   });
 
-  (chemItems || []).forEach((item) => {
+  (reactionItems || []).forEach((item) => {
     if (!item?.id || seen.has(item.id)) return;
     seen.add(item.id);
     merged.push({
       ...item,
-      subject: normalizeSubjectName(item.subject, 'chem_quiz'),
-      _source: 'chem_quiz',
+      subject: normalizeSubjectName(item.subject, 'chem_reaction'),
+      _source: 'chem_reaction',
     });
   });
 
@@ -85,16 +85,16 @@ const LearningList = () => {
       setLoading(true);
       try {
         const storedUser = JSON.parse(safeLocalStorageGet('userSession', '{}') || '{}');
-        const [historyMap, tags, learningItems, chemItems] = await Promise.all([
+        const [historyMap, tags, learningItems, reactionItems] = await Promise.all([
           storedUser?.id ? getUserHistory(storedUser.id) : Promise.resolve({}),
           getTagsByType('quiz'),
           getLearningCatalog(),
-          getChemistryCatalog(),
+          getChemReactionCatalog(),
         ]);
         if (cancelled) return;
         setUserHistory(historyMap || {});
         setDynamicTags(tags || []);
-        setAllItems(mergeLearningCatalogs(learningItems, chemItems));
+        setAllItems(mergeLearningCatalogs(learningItems, reactionItems));
       } catch (err) {
         console.error('Failed to load LearningList data:', err);
         if (!cancelled) setAllItems([]);
@@ -207,14 +207,14 @@ const LearningList = () => {
     if (refreshing) return;
     setRefreshing(true);
     try {
-      clearChemistryCache();
-      const [freshTags, freshLearnings, freshChem] = await Promise.all([
+      clearChemReactionCache();
+      const [freshTags, freshLearnings, freshReactions] = await Promise.all([
         getTagsByType('quiz', true),
         getLearningCatalog(true),
-        getChemistryCatalog(true),
+        getChemReactionCatalog(true),
       ]);
       setDynamicTags(freshTags || []);
-      setAllItems(mergeLearningCatalogs(freshLearnings, freshChem));
+      setAllItems(mergeLearningCatalogs(freshLearnings, freshReactions));
     } catch (error) {
       console.error('Error refreshing learnings:', error);
     } finally {
@@ -227,8 +227,8 @@ const LearningList = () => {
     if (selectedGrade) qs.set('grade', selectedGrade);
     if (selectedSubject && selectedSubject !== 'all') qs.set('subject', selectedSubject);
     if (selectedTag) qs.set('tag', selectedTag);
-    if (item?._source === 'chem_quiz' || item?.type === 'chemistry') {
-      qs.set('source', 'chem_quiz');
+    if (item?._source === 'chem_reaction' || item?.type === 'chemReaction') {
+      qs.set('source', 'chem_reaction');
     }
     const str = qs.toString();
     return str ? `?${str}` : '';

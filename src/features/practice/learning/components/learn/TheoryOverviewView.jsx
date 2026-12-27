@@ -8,6 +8,7 @@ import {
   Minimize2,
 } from 'lucide-react';
 import TheoryBlockRenderer from './TheoryBlockRenderer';
+import { SubjectToolbarButton } from '@/features/practice/learning/core/SubjectToolbar';
 
 const TheoryOverviewView = ({
   title,
@@ -72,6 +73,7 @@ const TheoryOverviewView = ({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <SubjectToolbarButton isLightMode={isLightMode} compact />
             {canFullscreen && onToggleFullscreen && (
               <button
                 type="button"

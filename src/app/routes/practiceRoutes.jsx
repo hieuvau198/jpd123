@@ -11,9 +11,6 @@ const ExamList = lazyWithRetry(() => import('@/features/practice/exams/pages/Exa
 const ExamDetail = lazyWithRetry(() => import('@/features/practice/exams/pages/ExamDetail'));
 const ReadingList = lazyWithRetry(() => import('@/features/practice/reading/pages/ReadingList'));
 const ReadingDetail = lazyWithRetry(() => import('@/features/practice/reading/pages/ReadingDetail'));
-const ChemQuizDetail = lazyWithRetry(() => import('@/features/practice/chemistry/quiz/pages/ChemQuizDetail'));
-const ChemReactionList = lazyWithRetry(() => import('@/features/practice/chemistry/reactions/pages/ChemReactionList'));
-const ChemReactionDetail = lazyWithRetry(() => import('@/features/practice/chemistry/reactions/pages/ChemReactionDetail'));
 const RoadmapList = lazyWithRetry(() => import('@/features/roadmaps/pages/RoadmapList'));
 const RoadmapDetail = lazyWithRetry(() => import('@/features/roadmaps/pages/RoadmapDetail'));
 
@@ -28,6 +25,14 @@ const LegacyPracticeDetailRedirect = () => {
   return <Navigate to={`/learning/${encodeURIComponent(id || '')}${search || ''}`} replace />;
 };
 
+const LegacyChemReactionDetailRedirect = () => {
+  const { id } = useParams();
+  const { search } = useLocation();
+  const qs = new URLSearchParams(search || '');
+  qs.set('source', 'chem_reaction');
+  return <Navigate to={`/learning/${encodeURIComponent(id || '')}?${qs.toString()}`} replace />;
+};
+
 export const practiceRoutes = (
   <>
     {/* Roadmaps */}
@@ -38,7 +43,7 @@ export const practiceRoutes = (
     <Route path="/flashcards" element={<ProtectedRoute><WordList /></ProtectedRoute>} />
     <Route path="/flashcard/:id" element={<ProtectedRoute><WordDetail /></ProtectedRoute>} />
 
-    {/* Learning (Lessons + Chemistry Quizzes unified) */}
+    {/* Unified Multi-Subject Learning (all subjects + merged Chemistry & Reactions) */}
     <Route path="/learning" element={<ProtectedRoute><LearningList /></ProtectedRoute>} />
     <Route path="/learning/:id" element={<ProtectedRoute><LearningDetail /></ProtectedRoute>} />
     <Route path="/practice" element={<ProtectedRoute><LegacyPracticeListRedirect /></ProtectedRoute>} />
@@ -52,10 +57,10 @@ export const practiceRoutes = (
     <Route path="/reading" element={<ProtectedRoute><ReadingList /></ProtectedRoute>} />
     <Route path="/reading/:id" element={<ProtectedRoute><ReadingDetail /></ProtectedRoute>} />
 
-    {/* Chemistry */}
-    <Route path="/chem-quiz" element={<ProtectedRoute><Navigate to="/learning" replace /></ProtectedRoute>} />
-    <Route path="/chem-quiz/:id" element={<ProtectedRoute><ChemQuizDetail /></ProtectedRoute>} />
-    <Route path="/chem-reaction" element={<ProtectedRoute><ChemReactionList /></ProtectedRoute>} />
-    <Route path="/chem-reaction/:id" element={<ProtectedRoute><ChemReactionDetail /></ProtectedRoute>} />
+    {/* Legacy Chemistry routes redirected into unified Learning */}
+    <Route path="/chem-quiz" element={<ProtectedRoute><Navigate to="/learning?subject=H%C3%B3a" replace /></ProtectedRoute>} />
+    <Route path="/chem-quiz/:id" element={<ProtectedRoute><Navigate to="/learning?subject=H%C3%B3a" replace /></ProtectedRoute>} />
+    <Route path="/chem-reaction" element={<ProtectedRoute><Navigate to="/learning?subject=H%C3%B3a" replace /></ProtectedRoute>} />
+    <Route path="/chem-reaction/:id" element={<ProtectedRoute><LegacyChemReactionDetailRedirect /></ProtectedRoute>} />
   </>
 );

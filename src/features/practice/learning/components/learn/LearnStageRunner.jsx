@@ -23,9 +23,11 @@ import LearningReviewView from '@/features/practice/learning/components/Learning
 import SessionResult from '@/shared/components/practice/SessionResult';
 import useIsMobile from '@/shared/hooks/useIsMobile';
 import {
-  canSubmitLearnQuestion,
-  gradeLearnQuestion,
-} from '@/features/practice/learning/utils/learnUtils';
+  canSubmitQuestion,
+  gradeQuestion,
+} from '@/features/practice/learning/core/questionEngine';
+import { useSubjectModule } from '@/features/practice/learning/core/SubjectContext';
+import { SubjectToolbarButton } from '@/features/practice/learning/core/SubjectToolbar';
 
 const getStageKey = (stage, idx) => stage?.id || `stage_${idx}`;
 
@@ -46,6 +48,7 @@ const LearnStageRunner = ({
   onToggleFullscreen,
 }) => {
   const isMobile = useIsMobile(640);
+  const { subjectModule } = useSubjectModule();
 
   const initialStageIndex = useMemo(() => {
     const idx = stages.findIndex((s) => !completedStageIds.includes(s.id));
@@ -182,9 +185,9 @@ const LearnStageRunner = ({
 
   const handleCheckAnswer = () => {
     if (!currentQuestion || checked) return;
-    if (!canSubmitLearnQuestion(currentQuestion, currentAnswer)) return;
+    if (!canSubmitQuestion(currentQuestion, currentAnswer, subjectModule)) return;
 
-    const result = gradeLearnQuestion(currentQuestion, currentAnswer);
+    const result = gradeQuestion(currentQuestion, currentAnswer, subjectModule);
     setStageRecordsMap((prev) => ({
       ...prev,
       [currentStageKey]: {
@@ -275,11 +278,11 @@ const LearnStageRunner = ({
         stageLabel: `Trạm ${stageIdx + 1}: ${currentStage.title || ''}`.trim(),
         shortLabel: `${qIdx + 1}`,
         userAnswer: null,
-        gradeResult: gradeLearnQuestion(q, null),
+        gradeResult: gradeQuestion(q, null, subjectModule),
         isUnanswered: true,
       };
     });
-  }, [currentStage, currentStageKey, questions, stageRecordsMap, stageIdx]);
+  }, [currentStage, currentStageKey, questions, stageRecordsMap, stageIdx, subjectModule]);
 
   // Build review items across ALL stages for final completion screen
   const allStagesReviewItems = useMemo(() => {
@@ -311,14 +314,14 @@ const LearnStageRunner = ({
             stageLabel: `Trạm ${sIdx + 1}${st.title ? ` · ${st.title}` : ''}`,
             shortLabel: `T${sIdx + 1}.${qIdx + 1}`,
             userAnswer: null,
-            gradeResult: gradeLearnQuestion(q, null),
+            gradeResult: gradeQuestion(q, null, subjectModule),
             isUnanswered: true,
           });
         }
       });
     });
     return items;
-  }, [stages, stageRecordsMap]);
+  }, [stages, stageRecordsMap, subjectModule]);
 
   if (!stages.length) {
     return (
@@ -491,6 +494,8 @@ const LearnStageRunner = ({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <SubjectToolbarButton isLightMode={isLightMode} compact />
+
             {phase === 'questions' && theoryPages.length > 0 ? (
               <button
                 type="button"
@@ -1029,7 +1034,7 @@ const LearnStageRunner = ({
                 {!checked ? (
                   <button
                     type="button"
-                    disabled={!canSubmitLearnQuestion(currentQuestion, currentAnswer)}
+                    disabled={!canSubmitQuestion(currentQuestion, currentAnswer, subjectModule)}
                     onClick={handleCheckAnswer}
                     className="flex-1 sm:flex-none sm:min-w-[180px] h-10 sm:h-11 px-5 rounded-xl bg-indigo-600 active:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs sm:text-sm shadow-sm cursor-pointer border-none"
                   >

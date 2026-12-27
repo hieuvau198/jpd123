@@ -1,15 +1,11 @@
-import React, { Suspense, useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { Result, Button, Spin } from 'antd';
 import LearningSession from '@/features/practice/learning/components/LearningSession';
 import { getLearningById } from '@/features/practice/learning/services/learningService';
-import { getChemistryById } from '@/features/practice/chemistry/quiz/services/chemistryService';
+import { getChemReactionById } from '@/features/practice/chemistry/reactions/services/chemReactionService';
+import { resolveSubjectModule } from '@/features/practice/learning/subjects/registry';
 import { useSmartBack } from '@/shared/hooks/useSmartBack';
-import { lazyWithRetry } from '@/shared/utils/lazyWithRetry';
-
-const ChemQuizSession = lazyWithRetry(() =>
-  import('@/features/practice/chemistry/quiz/components/ChemQuizSession')
-);
 
 const LearningDetail = () => {
   const { id } = useParams();
@@ -19,11 +15,8 @@ const LearningDetail = () => {
   const backTag = searchParams.get('tag');
   const initialMode = searchParams.get('mode');
   const requestedSource = searchParams.get('source');
-  const numbersParam = searchParams.get('numbers');
-  const initialNumbers = numbersParam ? parseInt(numbersParam, 10) : null;
 
-  const [data, setData] = useState(null);
-  const [resolvedSource, setResolvedSource] = useState(requestedSource || 'quizzes');
+  const [rawData, setRawData] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const fallbackPath = useMemo(() => {
@@ -42,11 +35,10 @@ const LearningDetail = () => {
     const fetchLearning = async () => {
       setLoading(true);
       try {
-        if (requestedSource === 'chem_quiz') {
-          const chemRes = await getChemistryById(id);
+        if (requestedSource === 'chem_reaction') {
+          const rxRes = await getChemReactionById(id);
           if (active) {
-            setData(chemRes);
-            setResolvedSource('chem_quiz');
+            setRawData(rxRes ? { ...rxRes, _source: 'chem_reaction' } : null);
           }
           return;
         }
@@ -54,22 +46,20 @@ const LearningDetail = () => {
         const learningRes = await getLearningById(id);
         if (learningRes) {
           if (active) {
-            setData(learningRes);
-            setResolvedSource('quizzes');
+            setRawData({ ...learningRes, _source: 'quizzes' });
           }
           return;
         }
 
-        // Fallback: allow opening chem_quiz items directly via /learning/:id
-        const chemFallback = await getChemistryById(id);
+        // Fallback: allow opening merged chem_reaction lessons directly via /learning/:id
+        const rxFallback = await getChemReactionById(id);
         if (active) {
-          setData(chemFallback);
-          setResolvedSource(chemFallback ? 'chem_quiz' : 'quizzes');
+          setRawData(rxFallback ? { ...rxFallback, _source: 'chem_reaction' } : null);
         }
       } catch (err) {
         console.error('Error fetching learning:', err);
         if (active) {
-          setData(null);
+          setRawData(null);
         }
       } finally {
         if (active) {
@@ -83,6 +73,14 @@ const LearningDetail = () => {
     };
   }, [id, requestedSource]);
 
+  const { lessonData, subjectModule } = useMemo(() => {
+    if (!rawData) return { lessonData: null, subjectModule: null };
+    const mod = resolveSubjectModule(rawData);
+    const adapted =
+      typeof mod?.adaptLegacyRecord === 'function' ? mod.adaptLegacyRecord(rawData) : rawData;
+    return { lessonData: adapted, subjectModule: mod };
+  }, [rawData]);
+
   if (loading) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
@@ -91,7 +89,7 @@ const LearningDetail = () => {
     );
   }
 
-  if (!data) {
+  if (!lessonData) {
     return (
       <div className="max-w-xl mx-auto my-20 px-4">
         <div className="bg-white/95 rounded-2xl shadow-lg p-6">
@@ -109,26 +107,14 @@ const LearningDetail = () => {
     );
   }
 
-  if (resolvedSource === 'chem_quiz') {
-    return (
-      <Suspense
-        fallback={
-          <div className="min-h-[60vh] flex items-center justify-center">
-            <Spin size="large" />
-          </div>
-        }
-      >
-        <ChemQuizSession
-          data={data}
-          onHome={handleBackToList}
-          initialNumbers={initialNumbers}
-          practiceId={id}
-        />
-      </Suspense>
-    );
-  }
-
-  return <LearningSession data={data} initialMode={initialMode} onHome={handleBackToList} />;
+  return (
+    <LearningSession
+      data={lessonData}
+      subjectModule={subjectModule}
+      initialMode={initialMode}
+      onHome={handleBackToList}
+    />
+  );
 };
 
 export default LearningDetail;

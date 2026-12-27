@@ -9,14 +9,21 @@ const TYPE_TO_BASE_PATH = {
   learning: '/learning',
   exam: '/exam',
   reading: '/reading',
-  'chem quiz': '/chem-quiz',
-  'chem-quiz': '/chem-quiz',
-  chem_quiz: '/chem-quiz',
-  'chem reaction': '/chem-reaction',
-  'chem swap': '/chem-reaction',
-  'chem-reaction': '/chem-reaction',
-  chem_reaction: '/chem-reaction',
+  'chem quiz': '/learning',
+  'chem-quiz': '/learning',
+  chem_quiz: '/learning',
+  'chem reaction': '/learning',
+  'chem swap': '/learning',
+  'chem-reaction': '/learning',
+  chem_reaction: '/learning',
 };
+
+const CHEM_REACTION_TYPES = new Set([
+  'chem reaction',
+  'chem swap',
+  'chem-reaction',
+  'chem_reaction',
+]);
 
 /**
  * Resolves the practice detail route for a given practice type and ID.
@@ -27,5 +34,14 @@ export const getPracticeRoute = (type, id, queryString = '') => {
   const normalizedType = String(type).trim().toLowerCase();
   const basePath = TYPE_TO_BASE_PATH[normalizedType];
   if (!basePath) return null;
-  return `${basePath}/${encodeURIComponent(id)}${queryString}`;
+
+  let finalQuery = queryString || '';
+  if (CHEM_REACTION_TYPES.has(normalizedType)) {
+    const qs = new URLSearchParams(finalQuery.startsWith('?') ? finalQuery.slice(1) : finalQuery);
+    if (!qs.get('source')) qs.set('source', 'chem_reaction');
+    const str = qs.toString();
+    finalQuery = str ? `?${str}` : '';
+  }
+
+  return `${basePath}/${encodeURIComponent(id)}${finalQuery}`;
 };

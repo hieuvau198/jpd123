@@ -9,6 +9,7 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import LearnQuestionCard from './learn/LearnQuestionCard';
+import { SubjectToolbarButton } from '@/features/practice/learning/core/SubjectToolbar';
 
 /**
  * Unified mobile-first review screen for completed Learning sessions
@@ -185,6 +186,8 @@ const LearningReviewView = ({
                 Đúng ({counts.correct})
               </button>
             </div>
+
+            <SubjectToolbarButton isLightMode={isLightMode} compact />
 
             {onToggleTheme && (
               <button

@@ -18,7 +18,6 @@ import {
 
 import LearningManager from './LearningManager';
 import FlashcardManager from './FlashcardManager';
-import ChemistryManager from './ChemistryManager';
 import ChemReactionManager from './ChemReactionManager';
 import ReadingManager from './ReadingManager';
 import ExamManager from './ExamManager';
@@ -30,12 +29,6 @@ import readingTagsData from '@/shared/data/reading_tags.json';
 import chemTagsData from '@/shared/data/chem_tags.json';
 import { getAllTags } from '@/shared/services/tagService';
 
-import {
-  getAllChemistry,
-  getChemistryByTag,
-  saveChemistrySet,
-  deleteChemistrySet,
-} from '@/features/practice/chemistry/quiz/services/chemistryService';
 import {
   getAllChemReactions,
   getChemReactionsByTag,
@@ -51,8 +44,7 @@ const TAB_CONFIGS = [
   { key: 'exam', label: 'Đề thi', mode: 'dynamic' },
   { key: 'tag_cleanup', label: 'Quản lý Tag & Dọn dẹp', mode: 'management' },
   { key: 'reading', label: 'Đọc hiểu', tags: readingTagsData },
-  { key: 'chem_quiz', label: 'Hóa học (Quiz)', tags: chemTagsData },
-  { key: 'chem_reaction', label: 'Phản ứng hóa học', tags: chemTagsData },
+  { key: 'chem_reaction', label: 'Phản ứng Hóa học (Gộp Bài Học)', tags: chemTagsData },
 ];
 
 const DataManager = () => {
@@ -211,21 +203,6 @@ const DataManager = () => {
             color="volcano"
             uploadText="Import Đọc hiểu / Readings (JSON)"
             uploadColor="#fa541c"
-            externalTag={selectedTag}
-            externalSort={sortBy}
-          />
-        );
-      case 'chem_quiz':
-        return (
-          <ChemistryManager
-            icon={<FlaskConical color="#722ed1" />}
-            color="#f9f0ff"
-            uploadText="Upload Chem Quiz JSON"
-            uploadColor="#722ed1"
-            fetchFn={getAllChemistry}
-            fetchByTagFn={getChemistryByTag}
-            saveFn={saveChemistrySet}
-            deleteFn={deleteChemistrySet}
             externalTag={selectedTag}
             externalSort={sortBy}
           />

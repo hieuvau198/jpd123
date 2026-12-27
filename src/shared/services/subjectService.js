@@ -53,7 +53,12 @@ const SUBJECT_ALIASES = {
 export const normalizeSubjectName = (rawSubject = '', fallbackSource = '') => {
   const trimmed = String(rawSubject || '').trim();
   if (!trimmed) {
-    if (fallbackSource === 'chem_quiz' || fallbackSource === 'chemistry') {
+    if (
+      fallbackSource === 'chem_quiz' ||
+      fallbackSource === 'chem_reaction' ||
+      fallbackSource === 'chemReaction' ||
+      fallbackSource === 'chemistry'
+    ) {
       return 'Hóa';
     }
     return '';
