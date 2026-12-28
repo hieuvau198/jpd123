@@ -1,7 +1,7 @@
 // src/pages/WordList.jsx
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Loader2, ChevronLeft, ChevronRight, RefreshCw, Search, X } from 'lucide-react';
+import { Loader2, RefreshCw, Search, X } from 'lucide-react';
 import { Input } from 'antd';
 import { getFlashcardCatalog } from '@/features/practice/flashcards/services/flashcardService';
 import { getUserHistory } from '@/shared/services/historyService';
@@ -12,28 +12,15 @@ import {
 } from '@/shared/services/tagService';
 import { normalizeText, sortItemsByTitle } from '@/shared/utils/textUtils';
 import PracticeCard from '@/shared/components/practice/PracticeCard';
+import ListPagination, {
+  PRACTICE_LIST_PAGE_SIZE,
+  STUDENT_ORDERED_GRADES,
+} from '@/shared/components/practice/ListPagination';
 import gradesData from '@/shared/data/grades.json';
 import { safeLocalStorageGet } from '@/shared/utils/storageUtils';
 
-const PAGE_SIZE = 12;
+const PAGE_SIZE = PRACTICE_LIST_PAGE_SIZE;
 const lastPageByFilter = {};
-
-const getPageNumbers = (currentPage, totalPages) => {
-  if (totalPages <= 7) {
-    return Array.from({ length: totalPages }, (_, i) => i + 1);
-  }
-  const pages = [1];
-  const start = Math.max(2, currentPage - 1);
-  const end = Math.min(totalPages - 1, currentPage + 1);
-
-  if (start > 2) pages.push('...');
-  for (let i = start; i <= end; i += 1) {
-    pages.push(i);
-  }
-  if (end < totalPages - 1) pages.push('...');
-  pages.push(totalPages);
-  return pages;
-};
 
 const WordList = () => {
   const [data, setData] = useState([]);
@@ -153,8 +140,6 @@ const WordList = () => {
     return filteredBySearch.slice(startIdx, startIdx + PAGE_SIZE);
   }, [filteredBySearch, safePage]);
 
-  const pageNumbers = useMemo(() => getPageNumbers(safePage, totalPages), [safePage, totalPages]);
-
   const handlePageChange = (page) => {
     if (page < 1 || page > totalPages || page === safePage) return;
     lastPageByFilter[filterKey] = page;
@@ -270,18 +255,7 @@ const WordList = () => {
         className="flex items-center gap-1.5 overflow-x-auto pb-2"
         style={{ scrollbarWidth: 'none' }}
       >
-        <button
-          type="button"
-          onClick={() => handleSelectGrade('all')}
-          className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer transition-all ${
-            selectedGrade === 'all'
-              ? 'bg-yellow-400 border-yellow-300 text-slate-950 shadow-xs'
-              : 'bg-white/15 border-white/25 text-white'
-          }`}
-        >
-          Tất cả
-        </button>
-        {gradesData.map((grade) => (
+        {STUDENT_ORDERED_GRADES.map((grade) => (
           <button
             key={grade}
             type="button"
@@ -295,6 +269,17 @@ const WordList = () => {
             {grade}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => handleSelectGrade('all')}
+          className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer transition-all ${
+            selectedGrade === 'all'
+              ? 'bg-yellow-400 border-yellow-300 text-slate-950 shadow-xs'
+              : 'bg-white/15 border-white/25 text-white'
+          }`}
+        >
+          Tất cả
+        </button>
       </div>
 
       {/* Horizontal Tag Chips */}
@@ -303,17 +288,6 @@ const WordList = () => {
           className="flex items-center gap-1.5 overflow-x-auto pb-3"
           style={{ scrollbarWidth: 'none' }}
         >
-          <button
-            type="button"
-            onClick={() => handleSelectTag('')}
-            className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold border cursor-pointer transition-all ${
-              !selectedTag
-                ? 'bg-sky-400 border-sky-300 text-slate-950'
-                : 'bg-white/12 border-white/20 text-white/90'
-            }`}
-          >
-            Tất cả chủ đề
-          </button>
           {visibleTags.map((tag) => (
             <button
               key={tag.id}
@@ -328,6 +302,17 @@ const WordList = () => {
               {tag.name}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => handleSelectTag('')}
+            className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold border cursor-pointer transition-all ${
+              !selectedTag
+                ? 'bg-sky-400 border-sky-300 text-slate-950'
+                : 'bg-white/12 border-white/20 text-white/90'
+            }`}
+          >
+            Tất cả chủ đề
+          </button>
         </div>
       )}
 
@@ -369,50 +354,11 @@ const WordList = () => {
             ))}
           </div>
 
-          {totalPages > 1 && (
-            <div className="mt-6 flex items-center justify-center gap-1.5 flex-wrap">
-              <button
-                type="button"
-                onClick={() => handlePageChange(safePage - 1)}
-                disabled={safePage === 1}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-white/15 border border-white/25 text-white disabled:opacity-40 cursor-pointer"
-              >
-                <ChevronLeft size={14} />
-                <span>Trước</span>
-              </button>
-
-              {pageNumbers.map((page, index) =>
-                page === '...' ? (
-                  <span key={`ellipsis-${index}`} className="px-1.5 text-white/60 text-xs">
-                    ...
-                  </span>
-                ) : (
-                  <button
-                    key={page}
-                    type="button"
-                    onClick={() => handlePageChange(page)}
-                    className={`min-w-8 h-8 px-2.5 rounded-full text-xs font-bold cursor-pointer border ${
-                      safePage === page
-                        ? 'bg-yellow-400 border-yellow-300 text-slate-950'
-                        : 'bg-white/15 border-white/25 text-white'
-                    }`}
-                  >
-                    {page}
-                  </button>
-                )
-              )}
-
-              <button
-                type="button"
-                onClick={() => handlePageChange(safePage + 1)}
-                disabled={safePage === totalPages}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-white/15 border border-white/25 text-white disabled:opacity-40 cursor-pointer"
-              >
-                <span>Sau</span>
-                <ChevronRight size={14} />
-              </button>
-            </div>
-          )}
+          <ListPagination
+            currentPage={safePage}
+            totalPages={totalPages}
+            onPageChange={handlePageChange}
+          />
         </>
       )}
     </div>

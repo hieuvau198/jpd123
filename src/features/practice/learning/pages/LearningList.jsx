@@ -20,8 +20,14 @@ import {
 } from '@/shared/services/subjectService';
 import { normalizeText, sortItemsByTitle } from '@/shared/utils/textUtils';
 import PracticeCard from '@/shared/components/practice/PracticeCard';
+import ListPagination, {
+  PRACTICE_LIST_PAGE_SIZE,
+  STUDENT_ORDERED_GRADES,
+} from '@/shared/components/practice/ListPagination';
 import gradesData from '@/shared/data/grades.json';
 import { safeLocalStorageGet } from '@/shared/utils/storageUtils';
+
+const lastPageByFilter = {};
 
 const mergeLearningCatalogs = (learningItems = [], reactionItems = []) => {
   const seen = new Set();
@@ -58,6 +64,7 @@ const LearningList = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchText, setSearchText] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
   const [searchParams, setSearchParams] = useSearchParams();
 
   const defaultGrade = useMemo(() => {
@@ -76,6 +83,7 @@ const LearningList = () => {
   const gradeParam = searchParams.get('grade');
   // When filtering by topic (Chủ đề), ignore grade filter by default and take all grades.
   const selectedGrade = selectedTag ? 'all' : gradeParam || defaultGrade;
+  const filterKey = `${selectedGrade}__${selectedSubject}__${selectedTag}`;
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -161,6 +169,25 @@ const LearningList = () => {
     );
   }, [filteredData, searchText]);
 
+  const totalPages = Math.max(1, Math.ceil(displayedData.length / PRACTICE_LIST_PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedData = useMemo(() => {
+    const startIdx = (safePage - 1) * PRACTICE_LIST_PAGE_SIZE;
+    return displayedData.slice(startIdx, startIdx + PRACTICE_LIST_PAGE_SIZE);
+  }, [displayedData, safePage]);
+
+  useEffect(() => {
+    const restoredPage = Math.min(lastPageByFilter[filterKey] || 1, totalPages);
+    setCurrentPage(restoredPage);
+  }, [filterKey, totalPages]);
+
+  const handlePageChange = (page) => {
+    if (page < 1 || page > totalPages || page === safePage) return;
+    lastPageByFilter[filterKey] = page;
+    setCurrentPage(page);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const hasSubjectItemsInOtherGrades = useMemo(() => {
     if (displayedData.length > 0 || selectedTag || selectedGrade === 'all' || selectedSubject === 'all') {
       return false;
@@ -173,6 +200,7 @@ const LearningList = () => {
     if (grade) nextParams.grade = grade;
     if (subject && subject !== 'all') nextParams.subject = subject;
     if (tag) nextParams.tag = tag;
+    setCurrentPage(1);
     setSearchParams(nextParams, { replace: true });
   };
 
@@ -279,7 +307,10 @@ const LearningList = () => {
             prefix={<Search size={15} className="text-slate-400" />}
             placeholder="Tìm bài học..."
             value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
+            onChange={(e) => {
+              setSearchText(e.target.value);
+              setCurrentPage(1);
+            }}
             style={{ borderRadius: 14 }}
           />
         </div>
@@ -290,18 +321,7 @@ const LearningList = () => {
         className="flex items-center gap-1.5 overflow-x-auto pb-2"
         style={{ scrollbarWidth: 'none' }}
       >
-        <button
-          type="button"
-          onClick={() => handleSelectGrade('all')}
-          className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer transition-all ${
-            !selectedTag && selectedGrade === 'all'
-              ? 'bg-yellow-400 border-yellow-300 text-slate-950 shadow-xs'
-              : 'bg-white/15 border-white/25 text-white'
-          }`}
-        >
-          Tất cả khối
-        </button>
-        {gradesData.map((grade) => (
+        {STUDENT_ORDERED_GRADES.map((grade) => (
           <button
             key={grade}
             type="button"
@@ -315,6 +335,17 @@ const LearningList = () => {
             {grade}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => handleSelectGrade('all')}
+          className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer transition-all ${
+            !selectedTag && selectedGrade === 'all'
+              ? 'bg-yellow-400 border-yellow-300 text-slate-950 shadow-xs'
+              : 'bg-white/15 border-white/25 text-white'
+          }`}
+        >
+          Tất cả khối
+        </button>
       </div>
 
       {/* Horizontal Subject Chips (combinable with Grade or Topic) */}
@@ -323,17 +354,6 @@ const LearningList = () => {
           className="flex items-center gap-1.5 overflow-x-auto pb-2"
           style={{ scrollbarWidth: 'none' }}
         >
-          <button
-            type="button"
-            onClick={() => handleSelectSubject('all')}
-            className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold border cursor-pointer transition-all ${
-              selectedSubject === 'all'
-                ? 'bg-sky-400 border-sky-300 text-slate-950 shadow-xs'
-                : 'bg-white/12 border-white/20 text-white/90'
-            }`}
-          >
-            Tất cả môn
-          </button>
           {availableSubjects.map((subjectName) => (
             <button
               key={subjectName}
@@ -348,6 +368,17 @@ const LearningList = () => {
               {subjectName}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => handleSelectSubject('all')}
+            className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold border cursor-pointer transition-all ${
+              selectedSubject === 'all'
+                ? 'bg-sky-400 border-sky-300 text-slate-950 shadow-xs'
+                : 'bg-white/12 border-white/20 text-white/90'
+            }`}
+          >
+            Tất cả môn
+          </button>
         </div>
       )}
 
@@ -357,17 +388,6 @@ const LearningList = () => {
           className="flex items-center gap-1.5 overflow-x-auto pb-3"
           style={{ scrollbarWidth: 'none' }}
         >
-          <button
-            type="button"
-            onClick={() => handleSelectTag('')}
-            className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold border cursor-pointer transition-all ${
-              !selectedTag
-                ? 'bg-emerald-400 border-emerald-300 text-slate-950'
-                : 'bg-white/12 border-white/20 text-white/90'
-            }`}
-          >
-            Tất cả chủ đề
-          </button>
           {dynamicTags.map((tag) => (
             <button
               key={tag.id}
@@ -382,6 +402,17 @@ const LearningList = () => {
               {tag.name}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => handleSelectTag('')}
+            className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold border cursor-pointer transition-all ${
+              !selectedTag
+                ? 'bg-emerald-400 border-emerald-300 text-slate-950'
+                : 'bg-white/12 border-white/20 text-white/90'
+            }`}
+          >
+            Tất cả chủ đề
+          </button>
         </div>
       )}
 
@@ -390,7 +421,7 @@ const LearningList = () => {
         <div className="flex justify-center items-center h-52">
           <Loader2 className="w-9 h-9 text-white animate-spin opacity-80" />
         </div>
-      ) : displayedData.length === 0 ? (
+      ) : paginatedData.length === 0 ? (
         <div className="rounded-2xl bg-white/95 p-8 text-center text-slate-500 text-sm shadow-sm mt-1 flex flex-col items-center gap-3">
           <span>Chưa có bài học nào cho mục này.</span>
           {hasSubjectItemsInOtherGrades && (
@@ -407,7 +438,7 @@ const LearningList = () => {
         <>
           {/* Mobile Flat Full-Row List */}
           <div className="sm:hidden rounded-2xl bg-white shadow-md overflow-hidden divide-y divide-slate-100 mt-1">
-            {displayedData.map((item) => (
+            {paginatedData.map((item) => (
               <PracticeCard
                 key={item.id}
                 variant="row"
@@ -422,7 +453,7 @@ const LearningList = () => {
 
           {/* Desktop Card Grid */}
           <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 mt-2">
-            {displayedData.map((item) => (
+            {paginatedData.map((item) => (
               <PracticeCard
                 key={item.id}
                 practice={item}
@@ -433,6 +464,12 @@ const LearningList = () => {
               />
             ))}
           </div>
+
+          <ListPagination
+            currentPage={safePage}
+            totalPages={totalPages}
+            onPageChange={handlePageChange}
+          />
         </>
       )}
     </div>

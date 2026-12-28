@@ -22,8 +22,14 @@ import {
 } from '@/shared/services/tagService';
 import { normalizeText, sortItemsByTitle } from '@/shared/utils/textUtils';
 import PracticeCard from '@/shared/components/practice/PracticeCard';
+import ListPagination, {
+  PRACTICE_LIST_PAGE_SIZE,
+  STUDENT_ORDERED_GRADES,
+} from '@/shared/components/practice/ListPagination';
 import gradesData from '@/shared/data/grades.json';
 import { safeLocalStorageGet } from '@/shared/utils/storageUtils';
+
+const lastPageByFilter = {};
 
 const countQuestions = (exam) => {
   if (typeof exam?.questionCount === 'number') return exam.questionCount;
@@ -66,6 +72,7 @@ const ExamList = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchText, setSearchText] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
   const [searchParams, setSearchParams] = useSearchParams();
 
   const defaultGrade = useMemo(() => {
@@ -81,6 +88,7 @@ const ExamList = () => {
   const selectedGrade = searchParams.get('grade') || defaultGrade;
   const selectedTag = searchParams.get('tag') || '';
   const selectedGroupId = searchParams.get('group') || '';
+  const filterKey = `${selectedGrade}__${selectedTag}`;
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -150,12 +158,14 @@ const ExamList = () => {
   }, [selectedGrade, selectedTag, dynamicTags]);
 
   const handleSelectGrade = (grade) => {
+    setCurrentPage(1);
     setSearchParams({ grade }, { replace: true });
   };
 
   const handleSelectTag = (tagId) => {
     const nextParams = { grade: selectedGrade };
     if (tagId) nextParams.tag = tagId;
+    setCurrentPage(1);
     setSearchParams(nextParams, { replace: true });
   };
 
@@ -255,6 +265,25 @@ const ExamList = () => {
     });
   }, [data, searchText, userHistory]);
 
+  const totalPages = Math.max(1, Math.ceil(displayItems.length / PRACTICE_LIST_PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedItems = useMemo(() => {
+    const startIdx = (safePage - 1) * PRACTICE_LIST_PAGE_SIZE;
+    return displayItems.slice(startIdx, startIdx + PRACTICE_LIST_PAGE_SIZE);
+  }, [displayItems, safePage]);
+
+  useEffect(() => {
+    const restoredPage = Math.min(lastPageByFilter[filterKey] || 1, totalPages);
+    setCurrentPage(restoredPage);
+  }, [filterKey, totalPages]);
+
+  const handlePageChange = (page) => {
+    if (page < 1 || page > totalPages || page === safePage) return;
+    lastPageByFilter[filterKey] = page;
+    setCurrentPage(page);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const activeGroup = useMemo(() => {
     if (!selectedGroupId) return null;
     return (
@@ -309,7 +338,10 @@ const ExamList = () => {
             prefix={<Search size={15} className="text-slate-400" />}
             placeholder="Tìm đề thi..."
             value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
+            onChange={(e) => {
+              setSearchText(e.target.value);
+              setCurrentPage(1);
+            }}
             style={{ borderRadius: 14 }}
           />
         </div>
@@ -320,18 +352,7 @@ const ExamList = () => {
         className="flex items-center gap-1.5 overflow-x-auto pb-2"
         style={{ scrollbarWidth: 'none' }}
       >
-        <button
-          type="button"
-          onClick={() => handleSelectGrade('all')}
-          className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer transition-all ${
-            selectedGrade === 'all'
-              ? 'bg-amber-400 border-amber-300 text-slate-950 shadow-xs'
-              : 'bg-white/15 border-white/25 text-white'
-          }`}
-        >
-          Tất cả
-        </button>
-        {gradesData.map((grade) => (
+        {STUDENT_ORDERED_GRADES.map((grade) => (
           <button
             key={grade}
             type="button"
@@ -345,6 +366,17 @@ const ExamList = () => {
             {grade}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => handleSelectGrade('all')}
+          className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer transition-all ${
+            selectedGrade === 'all'
+              ? 'bg-amber-400 border-amber-300 text-slate-950 shadow-xs'
+              : 'bg-white/15 border-white/25 text-white'
+          }`}
+        >
+          Tất cả
+        </button>
       </div>
 
       {/* Horizontal Tag Chips */}
@@ -353,17 +385,6 @@ const ExamList = () => {
           className="flex items-center gap-1.5 overflow-x-auto pb-3"
           style={{ scrollbarWidth: 'none' }}
         >
-          <button
-            type="button"
-            onClick={() => handleSelectTag('')}
-            className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold border cursor-pointer transition-all ${
-              !selectedTag
-                ? 'bg-amber-300 border-amber-200 text-slate-950'
-                : 'bg-white/12 border-white/20 text-white/90'
-            }`}
-          >
-            Tất cả chủ đề
-          </button>
           {visibleTags.map((tag) => (
             <button
               key={tag.id}
@@ -378,6 +399,17 @@ const ExamList = () => {
               {tag.name}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => handleSelectTag('')}
+            className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold border cursor-pointer transition-all ${
+              !selectedTag
+                ? 'bg-amber-300 border-amber-200 text-slate-950'
+                : 'bg-white/12 border-white/20 text-white/90'
+            }`}
+          >
+            Tất cả chủ đề
+          </button>
         </div>
       )}
 
@@ -386,7 +418,7 @@ const ExamList = () => {
         <div className="flex justify-center items-center h-52">
           <Loader2 className="w-9 h-9 text-white animate-spin opacity-80" />
         </div>
-      ) : displayItems.length === 0 ? (
+      ) : paginatedItems.length === 0 ? (
         <div className="rounded-2xl bg-white/95 p-8 text-center text-slate-500 text-sm shadow-sm mt-1">
           Chưa có đề thi nào cho mục này.
         </div>
@@ -394,7 +426,7 @@ const ExamList = () => {
         <>
           {/* Mobile Flat Full-Row List */}
           <div className="sm:hidden rounded-2xl bg-white shadow-md overflow-hidden divide-y divide-slate-100 mt-1">
-            {displayItems.map((entry) => {
+            {paginatedItems.map((entry) => {
               if (entry.kind === 'group') {
                 return (
                   <PracticeCard
@@ -433,7 +465,7 @@ const ExamList = () => {
 
           {/* Desktop Card Grid */}
           <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 mt-2">
-            {displayItems.map((entry) => {
+            {paginatedItems.map((entry) => {
               if (entry.kind === 'group') {
                 return (
                   <div key={`group-${entry.groupId}`} className="flex flex-col h-full">
@@ -495,6 +527,13 @@ const ExamList = () => {
               );
             })}
           </div>
+
+          <ListPagination
+            currentPage={safePage}
+            totalPages={totalPages}
+            onPageChange={handlePageChange}
+            activeClassName="bg-amber-400 border-amber-300 text-slate-950"
+          />
         </>
       )}
 
