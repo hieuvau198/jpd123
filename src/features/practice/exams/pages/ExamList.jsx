@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { getExamCatalog } from '@/features/practice/exams/services/examService';
-import { getUserHistory } from '@/shared/services/historyService';
+import { getEffectiveUserHistory } from '@/shared/services/historyService';
 import {
   getTagsByType,
   itemMatchesDynamicTag,
@@ -96,7 +96,7 @@ const ExamList = () => {
       try {
         const storedUser = JSON.parse(safeLocalStorageGet('userSession', '{}') || '{}');
         const [historyMap, tags] = await Promise.all([
-          storedUser?.id ? getUserHistory(storedUser.id) : Promise.resolve({}),
+          getEffectiveUserHistory(storedUser?.id || null),
           getTagsByType('exam'),
         ]);
         setUserHistory(historyMap || {});

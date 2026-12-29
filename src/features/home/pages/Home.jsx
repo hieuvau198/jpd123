@@ -1,6 +1,6 @@
 // src/pages/Home.jsx
-import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React from 'react';
+import { Link } from 'react-router-dom';
 import { Card, Typography, Row, Col } from 'antd';
 import {
   BookOpen,
@@ -14,23 +14,12 @@ import RecentPracticeRecords from '@/features/home/components/RecentPracticeReco
 import StudentRoadmapCard from '@/features/home/components/StudentRoadmapCard';
 import StudentQuickReviewBar from '@/features/home/components/StudentQuickReviewBar';
 import StudentHomeworkCard from '@/features/home/components/StudentHomeworkCard';
+import { useUserSession } from '@/shared/hooks/useUserSession';
 
 const { Title } = Typography;
 
 const Home = () => {
-  const navigate = useNavigate();
-  const [loggedInUser, setLoggedInUser] = useState(null);
-
-  useEffect(() => {
-    try {
-      const storedUser = JSON.parse(localStorage.getItem('userSession'));
-      if (storedUser) {
-        setLoggedInUser(storedUser);
-      }
-    } catch (e) {
-      console.error('Failed to read user from localStorage', e);
-    }
-  }, []);
+  const loggedInUser = useUserSession();
 
   return (
     <div

@@ -48,13 +48,18 @@ export const makeVocabCardKey = (deckId, origin) =>
 
 export const getUserVocabSrs = async (userId = null, forceRefresh = false) => {
   const uid = userId || getCurrentUserId();
-  if (!uid) return {};
+  const cacheKey = uid || 'guest';
 
-  if (!forceRefresh && memoryCache.has(uid)) {
-    return memoryCache.get(uid);
+  if (!forceRefresh && memoryCache.has(cacheKey)) {
+    return memoryCache.get(cacheKey);
   }
 
-  const localCards = readLocalCards(uid);
+  const localCards = readLocalCards(cacheKey);
+  if (!uid) {
+    memoryCache.set(cacheKey, localCards);
+    return localCards;
+  }
+
   try {
     const snap = await getDoc(doc(db, COLLECTION_NAME, String(uid)));
     const remoteCards = snap.exists() ? (snap.data()?.cards || {}) : {};
@@ -67,12 +72,12 @@ export const getUserVocabSrs = async (userId = null, forceRefresh = false) => {
         merged[k] = localVal;
       }
     });
-    memoryCache.set(uid, merged);
-    writeLocalCards(uid, merged);
+    memoryCache.set(cacheKey, merged);
+    writeLocalCards(cacheKey, merged);
     return merged;
   } catch (err) {
     console.warn('Could not load vocab_srs from Firestore:', err?.message || err);
-    memoryCache.set(uid, localCards);
+    memoryCache.set(cacheKey, localCards);
     return localCards;
   }
 };
@@ -82,8 +87,9 @@ export const getUserVocabSrs = async (userId = null, forceRefresh = false) => {
  * Each entry: { deckId, deckTitle, origin, def, pos, ipa, isCorrect }
  */
 export const recordVocabSrsBatch = async (entries = [], userId = null) => {
+  if (!Array.isArray(entries) || entries.length === 0) return {};
   const uid = userId || getCurrentUserId();
-  if (!uid || !Array.isArray(entries) || entries.length === 0) return {};
+  const cacheKey = uid || 'guest';
 
   const existing = await getUserVocabSrs(uid, false);
   const nextCards = { ...existing };
@@ -117,17 +123,19 @@ export const recordVocabSrsBatch = async (entries = [], userId = null) => {
     };
   });
 
-  memoryCache.set(uid, nextCards);
-  writeLocalCards(uid, nextCards);
+  memoryCache.set(cacheKey, nextCards);
+  writeLocalCards(cacheKey, nextCards);
 
-  try {
-    await setDoc(
-      doc(db, COLLECTION_NAME, String(uid)),
-      { userId: String(uid), cards: nextCards, updatedAt: nowIso },
-      { merge: true }
-    );
-  } catch (err) {
-    console.warn('Could not save vocab_srs to Firestore:', err?.message || err);
+  if (uid) {
+    try {
+      await setDoc(
+        doc(db, COLLECTION_NAME, String(uid)),
+        { userId: String(uid), cards: nextCards, updatedAt: nowIso },
+        { merge: true }
+      );
+    } catch (err) {
+      console.warn('Could not save vocab_srs to Firestore:', err?.message || err);
+    }
   }
 
   return nextCards;

@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Loader2, RefreshCw, Search, X } from 'lucide-react';
 import { Input } from 'antd';
 import { getFlashcardCatalog } from '@/features/practice/flashcards/services/flashcardService';
-import { getUserHistory } from '@/shared/services/historyService';
+import { getEffectiveUserHistory } from '@/shared/services/historyService';
 import {
   getTagsByType,
   itemMatchesDynamicTag,
@@ -54,7 +54,7 @@ const WordList = () => {
       try {
         const storedUser = JSON.parse(safeLocalStorageGet('userSession', '{}') || '{}');
         const [historyMap, tags] = await Promise.all([
-          storedUser?.id ? getUserHistory(storedUser.id) : Promise.resolve({}),
+          getEffectiveUserHistory(storedUser?.id || null),
           getTagsByType('flashcard'),
         ]);
         setUserHistory(historyMap || {});

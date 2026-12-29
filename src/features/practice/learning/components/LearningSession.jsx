@@ -10,7 +10,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { detectLearningModes } from '@/features/practice/learning/services/learningService';
-import { getUserHistory } from '@/shared/services/historyService';
+import { getEffectiveUserHistory } from '@/shared/services/historyService';
 import {
   useStudyingExitGuard,
   requestFullscreenSafe,
@@ -55,8 +55,7 @@ const LearningSession = ({ data, subjectModule: propSubjectModule = null, initia
     if (!data?.id) return;
     try {
       const storedUser = JSON.parse(safeLocalStorageGet('userSession', '{}') || '{}');
-      if (!storedUser?.id) return;
-      const historyMap = await getUserHistory(storedUser.id);
+      const historyMap = await getEffectiveUserHistory(storedUser?.id || null);
       setLearningHistory(historyMap?.[data.id] || null);
     } catch {
       setLearningHistory(null);

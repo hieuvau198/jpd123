@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Typography, Row, Col } from 'antd';
 import { BookOpen, Filter, Loader2, RefreshCw } from 'lucide-react';
 import { getReadingCatalogByTag, getReadingCatalog } from '@/features/practice/reading/services/readingService';
-import { getUserHistory } from '@/shared/services/historyService'; 
+import { getEffectiveUserHistory } from '@/shared/services/historyService'; 
 import PracticeCard from '@/shared/components/practice/PracticeCard'; 
 import readingTags from '@/shared/data/reading_tags.json';
 
@@ -27,10 +27,8 @@ const ReadingList = () => {
     const fetchHistory = async () => {
       try {
         const storedUser = JSON.parse(localStorage.getItem('userSession') || '{}');
-        if (storedUser?.id) {
-          const historyMap = await getUserHistory(storedUser.id);
-          setUserHistory(historyMap || {});
-        }
+        const historyMap = await getEffectiveUserHistory(storedUser?.id || null);
+        setUserHistory(historyMap || {});
       } catch (err) {
         console.error("Failed to load user history in ReadingList:", err);
       }

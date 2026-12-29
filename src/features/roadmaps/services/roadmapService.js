@@ -131,8 +131,60 @@ export const getUserRoadmapProgress = async (userId, forceRefresh = false) => {
   });
 };
 
+const GUEST_ROADMAP_PROGRESS_KEY = 'guest_roadmap_progress_v1';
+
+export const getGuestRoadmapProgress = () => {
+  try {
+    const raw = localStorage.getItem(GUEST_ROADMAP_PROGRESS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+export const toggleGuestManualTaskCompletion = (roadmapId, taskId, completed) => {
+  if (!roadmapId || !taskId) return [];
+  try {
+    const currentAll = getGuestRoadmapProgress();
+    const currentEntry = currentAll[roadmapId] || { completedTaskIds: [] };
+    const nextSet = new Set(
+      Array.isArray(currentEntry.completedTaskIds) ? currentEntry.completedTaskIds : []
+    );
+    if (completed) {
+      nextSet.add(taskId);
+    } else {
+      nextSet.delete(taskId);
+    }
+    const completedTaskIds = [...nextSet];
+    const nextAll = {
+      ...currentAll,
+      [roadmapId]: {
+        ...currentEntry,
+        completedTaskIds,
+        updatedAt: new Date().toISOString(),
+      },
+    };
+    localStorage.setItem(GUEST_ROADMAP_PROGRESS_KEY, JSON.stringify(nextAll));
+    return completedTaskIds;
+  } catch {
+    return [];
+  }
+};
+
+export const getEffectiveRoadmapProgress = async (userId, forceRefresh = false) => {
+  if (userId) {
+    return getUserRoadmapProgress(userId, forceRefresh);
+  }
+  return getGuestRoadmapProgress();
+};
+
 export const toggleManualTaskCompletion = async (userId, roadmapId, taskId, completed) => {
-  if (!userId || !roadmapId || !taskId) return [];
+  if (!roadmapId || !taskId) return [];
+  if (!userId) {
+    return toggleGuestManualTaskCompletion(roadmapId, taskId, completed);
+  }
   const currentAll = await getUserRoadmapProgress(userId);
   const currentEntry = currentAll[roadmapId] || { completedTaskIds: [] };
   const nextSet = new Set(Array.isArray(currentEntry.completedTaskIds) ? currentEntry.completedTaskIds : []);
@@ -207,7 +259,21 @@ export const loadContentAvailabilityMap = async (catalogTypes = [], forceRefresh
 // ============================================================
 export const getAssignedRoadmapsForUser = async (sessionUser, forceRefresh = false) => {
   if (!sessionUser?.id) {
-    return { roadmaps: [], assignmentMap: {} };
+    const allRoadmaps = await getAllRoadmaps(forceRefresh);
+    const assignmentMap = {};
+    const visibleRoadmaps = allRoadmaps.filter(
+      (rm) => rm.status !== 'archived' && rm.status !== 'draft'
+    );
+    visibleRoadmaps.forEach((rm) => {
+      assignmentMap[rm.id] = {
+        direct: false,
+        courseIds: [],
+        courseNames: [],
+        isPublic: Boolean(rm.isPublic),
+        isJoined: false,
+      };
+    });
+    return { roadmaps: visibleRoadmaps, assignmentMap };
   }
 
   const isStaff = sessionUser.role === 'Admin' || sessionUser.role === 'Teacher';

@@ -17,12 +17,13 @@ import {
   CheckCircle2,
   UserPlus,
 } from 'lucide-react';
-import { getUserHistory } from '@/shared/services/historyService';
+import { getEffectiveUserHistory } from '@/shared/services/historyService';
+import { useUserSession } from '@/shared/hooks/useUserSession';
 import {
   clearRoadmapCache,
   getRoadmapById,
   getAssignedRoadmapsForUser,
-  getUserRoadmapProgress,
+  getEffectiveRoadmapProgress,
   loadContentAvailabilityMap,
   toggleManualTaskCompletion,
   getRoadmapRequestsByStudent,
@@ -61,14 +62,7 @@ const RoadmapDetail = () => {
   const [searchText, setSearchText] = useState('');
   const [infoOpen, setInfoOpen] = useState(false);
 
-  const currentUser = useMemo(() => {
-    try {
-      return JSON.parse(localStorage.getItem('userSession')) || null;
-    } catch {
-      return null;
-    }
-  }, []);
-
+  const currentUser = useUserSession();
   const isAdmin = currentUser?.role === 'Admin';
   const isStaff = currentUser?.role === 'Admin' || currentUser?.role === 'Teacher';
 
@@ -84,10 +78,8 @@ const RoadmapDetail = () => {
         }
         const [rm, history, progress, assignRes, reqs] = await Promise.all([
           getRoadmapById(id, forceRefresh),
-          currentUser?.id ? getUserHistory(currentUser.id, forceRefresh) : Promise.resolve({}),
-          currentUser?.id
-            ? getUserRoadmapProgress(currentUser.id, forceRefresh)
-            : Promise.resolve({}),
+          getEffectiveUserHistory(currentUser?.id, forceRefresh),
+          getEffectiveRoadmapProgress(currentUser?.id, forceRefresh),
           currentUser?.id && !isStaff
             ? getAssignedRoadmapsForUser(currentUser, forceRefresh)
             : Promise.resolve(null),
@@ -275,11 +267,11 @@ const RoadmapDetail = () => {
 
   const handleToggleManual = useCallback(
     async (task, nextCompleted) => {
-      if (!currentUser?.id || !roadmap?.id) return;
+      if (!roadmap?.id) return;
       setTogglingTaskId(task.id);
       try {
         const updatedIds = await toggleManualTaskCompletion(
-          currentUser.id,
+          currentUser?.id || null,
           roadmap.id,
           task.id,
           nextCompleted

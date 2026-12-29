@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { getUserHistory } from '@/shared/services/historyService';
+import { getEffectiveUserHistory } from '@/shared/services/historyService';
 import { readStoredUserSession } from './useUserSession';
 
 export const useUserHistory = () => {
@@ -10,10 +10,8 @@ export const useUserHistory = () => {
     const fetchHistory = async () => {
       try {
         const storedUser = readStoredUserSession();
-        if (storedUser?.id) {
-          const historyMap = await getUserHistory(storedUser.id);
-          if (active) setUserHistory(historyMap || {});
-        }
+        const historyMap = await getEffectiveUserHistory(storedUser?.id || null);
+        if (active) setUserHistory(historyMap || {});
       } catch (err) {
         console.error('Failed to load user history:', err);
       }

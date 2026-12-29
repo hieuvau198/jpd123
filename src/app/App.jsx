@@ -5,7 +5,6 @@ import './App.css';
 
 import NavBar from '@/shared/components/layout/NavBar';
 import AppUpdateBanner from '@/shared/components/layout/AppUpdateBanner';
-import ProtectedRoute from '@/shared/components/layout/ProtectedRoute';
 import ErrorBoundary from '@/shared/components/layout/ErrorBoundary';
 import { lazyWithRetry } from '@/shared/utils/lazyWithRetry';
 import { flushPendingExamAttempts } from '@/features/practice/exams/services/examAttemptService';
@@ -46,13 +45,13 @@ export default function App() {
           <Suspense fallback={<PageLoader />}>
             <Routes>
               <Route path="/login" element={<Login />} />
-              <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
+              <Route path="/" element={<Home />} />
 
               {profileRoutes}
               {adminRoutes}
               {practiceRoutes}
 
-              <Route path="*" element={<ProtectedRoute><Home /></ProtectedRoute>} />
+              <Route path="*" element={<Home />} />
             </Routes>
           </Suspense>
         </ErrorBoundary>

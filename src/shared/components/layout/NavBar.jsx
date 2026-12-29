@@ -98,9 +98,9 @@ export default function NavBar() {
         {!isLoggedIn ? (
           <Link
             to="/login"
-            className="pointer-events-auto bg-yellow-600/90 backdrop-blur-md text-white px-4 py-1.5 rounded-full text-sm font-medium shadow-md hover:bg-yellow-500 transition"
+            className="pointer-events-auto bg-indigo-600/90 backdrop-blur-md text-white px-4 py-1.5 rounded-full text-sm font-medium shadow-md hover:bg-indigo-500 transition"
           >
-            Login
+            Đăng nhập
           </Link>
         ) : (
           <>

@@ -14,11 +14,12 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import { getUserHistory } from '@/shared/services/historyService';
+import { getEffectiveUserHistory } from '@/shared/services/historyService';
+import { useUserSession } from '@/shared/hooks/useUserSession';
 import {
   clearRoadmapCache,
   getAssignedRoadmapsForUser,
-  getUserRoadmapProgress,
+  getEffectiveRoadmapProgress,
   loadContentAvailabilityMap,
   getRoadmapRequestsByStudent,
   createRoadmapRequest,
@@ -42,23 +43,13 @@ const RoadmapList = () => {
   const [actionRoadmapId, setActionRoadmapId] = useState(null);
   const [filterMode, setFilterMode] = useState('all'); // 'all' | 'mine'
 
-  const currentUser = useMemo(() => {
-    try {
-      return JSON.parse(localStorage.getItem('userSession')) || null;
-    } catch {
-      return null;
-    }
-  }, []);
-
+  const currentUser = useUserSession();
+  const isLoggedIn = Boolean(currentUser?.id);
   const isAdmin = currentUser?.role === 'Admin';
   const isStaff = currentUser?.role === 'Admin' || currentUser?.role === 'Teacher';
 
   const loadData = useCallback(
     async (forceRefresh = false) => {
-      if (!currentUser?.id) {
-        setLoading(false);
-        return;
-      }
       if (forceRefresh) setRefreshing(true);
       else setLoading(true);
 
@@ -68,9 +59,11 @@ const RoadmapList = () => {
         }
         const [{ roadmaps: list, assignmentMap: aMap }, history, progress, reqs] = await Promise.all([
           getAssignedRoadmapsForUser(currentUser, forceRefresh),
-          getUserHistory(currentUser.id, forceRefresh),
-          getUserRoadmapProgress(currentUser.id, forceRefresh),
-          isStaff ? Promise.resolve([]) : getRoadmapRequestsByStudent(currentUser.id),
+          getEffectiveUserHistory(currentUser?.id, forceRefresh),
+          getEffectiveRoadmapProgress(currentUser?.id, forceRefresh),
+          currentUser?.id && !isStaff
+            ? getRoadmapRequestsByStudent(currentUser.id)
+            : Promise.resolve([]),
         ]);
 
         const catalogTypes = new Set();
@@ -208,7 +201,7 @@ const RoadmapList = () => {
       </div>
 
       {/* Compact Filter Toggle: Tất cả lộ trình vs Lộ trình của tôi */}
-      {!loading && evaluatedRoadmaps.length > 0 && (
+      {isLoggedIn && !loading && evaluatedRoadmaps.length > 0 && (
         <div className="flex items-center gap-2 mb-3.5">
           <button
             type="button"
@@ -390,7 +383,7 @@ const RoadmapList = () => {
                     )}
                   </div>
 
-                  {!isStaff && !isJoined ? (
+                  {isLoggedIn && !isStaff && !isJoined ? (
                     pendingReq ? (
                       <button
                         type="button"

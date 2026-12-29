@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { Card, Typography, Select, Input, Button, message } from 'antd';
 import { User, Lock, ShieldCheck, LogIn, ArrowLeft } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { loginUser } from '@/shared/services/userService';
 import { safeLocalStorageRemove, safeLocalStorageSet } from '@/shared/utils/storageUtils';
 
@@ -15,6 +15,7 @@ const Login = () => {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
 
   // Xóa phiên làm việc cũ khi truy cập lại trang đăng nhập
   useEffect(() => {
@@ -39,10 +40,17 @@ const Login = () => {
         window.dispatchEvent(new Event('authChange'));
         message.success(`Chào mừng ${result.user.name || result.user.username}!`);
 
+        const fromLoc = location.state?.from;
+        const fromPath = fromLoc?.pathname
+          ? `${fromLoc.pathname}${fromLoc.search || ''}`
+          : null;
+
         if (role === 'Admin') {
-          navigate('/admin');
+          navigate(fromPath && fromPath.startsWith('/admin') ? fromPath : '/admin', { replace: true });
         } else {
-          navigate('/profile');
+          const validStudentReturn =
+            fromPath && fromPath !== '/login' && !fromPath.startsWith('/admin');
+          navigate(validStudentReturn ? fromPath : '/profile', { replace: true });
         }
       } else {
         message.error(result.message || "Tên đăng nhập hoặc mật khẩu không chính xác");
@@ -134,14 +142,14 @@ const Login = () => {
             Đăng nhập
           </Button>
 
-          {/* Back Home */}
+          {/* Continue as Guest */}
           <Button
             type="text"
             icon={<ArrowLeft size={16} />}
             onClick={() => navigate('/')}
-            className="text-slate-500 hover:text-slate-800 rounded-xl mt-1"
+            className="text-slate-600 hover:text-indigo-600 font-medium rounded-xl mt-1"
           >
-            Quay về trang chủ
+            Học không cần đăng nhập
           </Button>
         </div>
       </Card>

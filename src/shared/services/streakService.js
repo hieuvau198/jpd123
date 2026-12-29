@@ -46,30 +46,32 @@ const writeLocalStreak = (userId, payload) => {
 
 export const getUserStreak = async (userId = null) => {
   const uid = userId || getCurrentUserId();
+  const storageKey = uid || 'guest';
   const empty = { currentStreak: 0, bestStreak: 0, lastStudyDate: null, todayCount: 0 };
-  if (!uid) return empty;
 
-  const local = readLocalStreak(uid);
+  const local = readLocalStreak(storageKey);
   let data = local || empty;
 
-  try {
-    const snap = await getDoc(doc(db, COLLECTION_NAME, String(uid)));
-    if (snap.exists()) {
-      const remote = snap.data() || {};
-      const remDate = remote.lastStudyDate || '';
-      const locDate = local?.lastStudyDate || '';
-      if (remDate >= locDate) {
-        data = {
-          currentStreak: Number(remote.currentStreak) || 0,
-          bestStreak: Number(remote.bestStreak) || 0,
-          lastStudyDate: remote.lastStudyDate || null,
-          todayCount: Number(remote.todayCount) || 0,
-        };
-        writeLocalStreak(uid, data);
+  if (uid) {
+    try {
+      const snap = await getDoc(doc(db, COLLECTION_NAME, String(uid)));
+      if (snap.exists()) {
+        const remote = snap.data() || {};
+        const remDate = remote.lastStudyDate || '';
+        const locDate = local?.lastStudyDate || '';
+        if (remDate >= locDate) {
+          data = {
+            currentStreak: Number(remote.currentStreak) || 0,
+            bestStreak: Number(remote.bestStreak) || 0,
+            lastStudyDate: remote.lastStudyDate || null,
+            todayCount: Number(remote.todayCount) || 0,
+          };
+          writeLocalStreak(storageKey, data);
+        }
       }
+    } catch {
+      // fallback to local
     }
-  } catch {
-    // fallback to local
   }
 
   const today = getLocalDateKey();
@@ -86,7 +88,7 @@ export const getUserStreak = async (userId = null) => {
 
 export const recordStudyActivity = async (userId = null) => {
   const uid = userId || getCurrentUserId();
-  if (!uid) return null;
+  const storageKey = uid || 'guest';
 
   const current = await getUserStreak(uid);
   const today = getLocalDateKey();
@@ -105,7 +107,7 @@ export const recordStudyActivity = async (userId = null) => {
 
   const nextBest = Math.max(current.bestStreak || 0, nextStreak);
   const payload = {
-    userId: String(uid),
+    userId: String(storageKey),
     currentStreak: nextStreak,
     bestStreak: nextBest,
     lastStudyDate: today,
@@ -113,12 +115,14 @@ export const recordStudyActivity = async (userId = null) => {
     updatedAt: new Date().toISOString(),
   };
 
-  writeLocalStreak(uid, payload);
+  writeLocalStreak(storageKey, payload);
 
-  try {
-    await setDoc(doc(db, COLLECTION_NAME, String(uid)), payload, { merge: true });
-  } catch {
-    // ignore offline error
+  if (uid) {
+    try {
+      await setDoc(doc(db, COLLECTION_NAME, String(uid)), payload, { merge: true });
+    } catch {
+      // ignore offline error
+    }
   }
 
   return payload;

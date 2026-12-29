@@ -8,7 +8,7 @@ import {
   clearChemReactionCache,
   getChemReactionCatalog,
 } from '@/features/practice/chemistry/reactions/services/chemReactionService';
-import { getUserHistory } from '@/shared/services/historyService';
+import { getEffectiveUserHistory } from '@/shared/services/historyService';
 import {
   getTagsByType,
   itemMatchesDynamicTag,
@@ -94,7 +94,7 @@ const LearningList = () => {
       try {
         const storedUser = JSON.parse(safeLocalStorageGet('userSession', '{}') || '{}');
         const [historyMap, tags, learningItems, reactionItems] = await Promise.all([
-          storedUser?.id ? getUserHistory(storedUser.id) : Promise.resolve({}),
+          getEffectiveUserHistory(storedUser?.id || null),
           getTagsByType('quiz'),
           getLearningCatalog(),
           getChemReactionCatalog(),

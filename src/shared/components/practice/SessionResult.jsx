@@ -1,16 +1,20 @@
 // src/components/SessionResult.jsx
 import React, { useEffect, useState, useRef } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Typography, Flex, Card, Spin, Modal, Result, Progress, Tag } from 'antd';
 import { Award, ArrowRight, Map as MapIcon } from 'lucide-react';
 import { ALL_LEVELS, getRatingInfo } from '@/features/practice/flashcards/components/wordConstants';
 import { getUserMissions, updateMission } from '@/shared/services/missionService';
 import { awardUserCoins } from '@/shared/services/userService';
-import { getUserHistory, updateUserHistory } from '@/shared/services/historyService';
+import {
+  getEffectiveUserHistory,
+  updateGuestHistory,
+  updateUserHistory,
+} from '@/shared/services/historyService';
 import { recordStudyActivity } from '@/shared/services/streakService';
 import {
   getRoadmapById,
-  getUserRoadmapProgress,
+  getEffectiveRoadmapProgress,
   loadContentAvailabilityMap,
 } from '@/features/roadmaps/services/roadmapService';
 import {
@@ -36,6 +40,7 @@ const SessionResult = ({
   skipSave = false,
 }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const roadmapId = searchParams.get('roadmapId') || null;
 
@@ -51,6 +56,7 @@ const SessionResult = ({
 
   // Retrieve user information for display
   const [userFullName, setUserFullName] = useState('');
+  const [isGuest, setIsGuest] = useState(false);
 
   useEffect(() => {
     try {
@@ -58,20 +64,27 @@ const SessionResult = ({
       const stored = localStorage.getItem(storageKey);
       if (stored) {
         const parsed = JSON.parse(stored);
-        setUserFullName(parsed.name || parsed.username || '');
+        if (parsed?.id) {
+          setUserFullName(parsed.name || parsed.username || '');
+          setIsGuest(false);
+          return;
+        }
       }
+      setUserFullName('');
+      setIsGuest(true);
     } catch (e) {
       console.error("Failed to read user name", e);
+      setIsGuest(true);
     }
   }, []);
 
-  const loadNextRoadmapStep = async (userId) => {
-    if (!roadmapId || !userId) return;
+  const loadNextRoadmapStep = async (userId = null) => {
+    if (!roadmapId) return;
     try {
       const [rm, history, progress] = await Promise.all([
         getRoadmapById(roadmapId, false),
-        getUserHistory(userId, false),
-        getUserRoadmapProgress(userId, false),
+        getEffectiveUserHistory(userId, false),
+        getEffectiveRoadmapProgress(userId, false),
       ]);
       if (!rm) return;
       setRoadmapTitle(rm.shortTitle || rm.title || '');
@@ -95,9 +108,9 @@ const SessionResult = ({
         try {
           const storageKey = localStorage.getItem('userSession') ? 'userSession' : 'user';
           const user = JSON.parse(localStorage.getItem(storageKey) || 'null');
-          if (user?.id) loadNextRoadmapStep(user.id);
+          loadNextRoadmapStep(user?.id || null);
         } catch {
-          // ignore
+          loadNextRoadmapStep(null);
         }
       }
       return;
@@ -111,13 +124,22 @@ const SessionResult = ({
       try {
         const storageKey = localStorage.getItem('userSession') ? 'userSession' : 'user';
         const userStr = localStorage.getItem(storageKey);
+        const user = userStr ? JSON.parse(userStr) : null;
 
-        if (!userStr) {
-          setIsCheckingMission(false);
-          return;
-        }
-        const user = JSON.parse(userStr);
         if (!user?.id) {
+          // Guest mode: persist completion and study streak locally on device without Firestore writes
+          updateGuestHistory({
+            id: practiceId,
+            name: practiceName || `${practiceType} Practice`,
+            type: practiceType,
+            score: score,
+            mode: practiceMode,
+            availableModes: availableModes,
+          });
+          recordStudyActivity(null);
+          if (roadmapId) {
+            await loadNextRoadmapStep(null);
+          }
           setIsCheckingMission(false);
           return;
         }
@@ -293,6 +315,19 @@ const SessionResult = ({
               <Text style={{ fontSize: 14, textAlign: 'center', maxWidth: 440, color: '#475569' }}>
                 {resultMessage}
               </Text>
+            )}
+            {isGuest && (
+              <div className="text-xs text-slate-500 text-center">
+                Chế độ vãng lai · Tiến độ được lưu tạm trên máy này.{' '}
+                <button
+                  type="button"
+                  onClick={() => navigate('/login', { state: { from: location } })}
+                  className="text-indigo-600 font-semibold underline bg-transparent border-0 p-0 cursor-pointer"
+                >
+                  Đăng nhập
+                </button>{' '}
+                để đồng bộ & tích Xu.
+              </div>
             )}
 
             {/* Next Roadmap Task Primary CTA */}

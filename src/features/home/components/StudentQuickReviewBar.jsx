@@ -7,7 +7,9 @@ import { getUserStreak } from '@/shared/services/streakService';
 
 const StudentQuickReviewBar = ({ user }) => {
   const navigate = useNavigate();
-  const isStudent = Boolean(user?.id && user.role !== 'Admin' && user.role !== 'Teacher');
+  const isStaff = user?.role === 'Admin' || user?.role === 'Teacher';
+  const isGuest = !user?.id;
+  const isLoggedInStudent = Boolean(user?.id && !isStaff);
 
   const [dueCount, setDueCount] = useState(0);
   const [mistakeCount, setMistakeCount] = useState(0);
@@ -15,16 +17,17 @@ const StudentQuickReviewBar = ({ user }) => {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    if (!isStudent) {
+    if (isStaff) {
       setLoaded(false);
       return;
     }
     let active = true;
+    const targetUserId = user?.id || null;
 
     Promise.all([
-      getUserVocabSrs(user.id, false),
-      getUserMistakes(user.id, false),
-      getUserStreak(user.id),
+      getUserVocabSrs(targetUserId, false),
+      getUserMistakes(targetUserId, false),
+      getUserStreak(targetUserId),
     ])
       .then(([srsMap, mistakesMap, streakInfo]) => {
         if (!active) return;
@@ -40,9 +43,12 @@ const StudentQuickReviewBar = ({ user }) => {
     return () => {
       active = false;
     };
-  }, [isStudent, user?.id]);
+  }, [isStaff, user?.id]);
 
-  if (!isStudent || !loaded) return null;
+  if (isStaff || !loaded) return null;
+  if (isGuest && !isLoggedInStudent && streak === 0 && dueCount === 0 && mistakeCount === 0) {
+    return null;
+  }
 
   return (
     <div className="mb-5 flex items-center gap-2 overflow-x-auto pb-0.5" style={{ scrollbarWidth: 'none' }}>
