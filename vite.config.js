@@ -219,11 +219,33 @@ function safariCssCompatPlugin() {
   }
 }
 
+function firestoreTelemetryPlugin() {
+  const srcRoot = path.resolve(__dirname, 'src')
+  const wrapperPath = path.resolve(srcRoot, 'shared/services/firestoreInstrumented.js')
+  return {
+    name: 'firestore-telemetry-instrument',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (source !== 'firebase/firestore' || !importer) return null
+      const cleanImporter = importer.split('?')[0]
+      if (
+        cleanImporter === wrapperPath ||
+        cleanImporter.includes('node_modules') ||
+        !cleanImporter.startsWith(srcRoot)
+      ) {
+        return null
+      }
+      return wrapperPath
+    },
+  }
+}
+
 export default defineConfig({
   define: {
     'import.meta.env.VITE_APP_VERSION': JSON.stringify(APP_VERSION),
   },
   plugins: [
+    firestoreTelemetryPlugin(),
     react(),
     tailwindcss(),
     safariCssCompatPlugin(),

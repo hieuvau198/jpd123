@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Typography, Card, Badge } from 'antd';
-import { Database, Users, Calendar, Layers, TrendingUp, Map } from 'lucide-react';
+import { Database, Users, Calendar, Layers, TrendingUp, Map, Activity } from 'lucide-react';
 import { getPendingRoadmapRequestCount } from '@/features/roadmaps/services/roadmapService';
 
 const { Title } = Typography;
@@ -55,6 +55,14 @@ const ADMIN_SECTIONS = [
     icon: TrendingUp,
     accentColor: '#13c2c2',
     bgTint: '#e6fffb',
+  },
+  {
+    key: 'system-monitor',
+    title: 'Giám sát hệ thống',
+    path: '/admin/system-monitor',
+    icon: Activity,
+    accentColor: '#eb2f96',
+    bgTint: '#fff0f6',
   },
 ];
 

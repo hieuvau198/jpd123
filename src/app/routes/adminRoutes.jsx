@@ -12,6 +12,7 @@ const RevenueManager = lazyWithRetry(() => import('@/features/admin/revenue/Reve
 const GroupManager = lazyWithRetry(() => import('@/features/admin/groups/GroupManager'));
 const UserHistoryPage = lazyWithRetry(() => import('@/features/admin/user-history/UserHistoryPage'));
 const RoadmapManager = lazyWithRetry(() => import('@/features/admin/roadmaps/RoadmapManager'));
+const SystemMonitorPage = lazyWithRetry(() => import('@/features/admin/system-monitor/SystemMonitorPage'));
 
 export const adminRoutes = (
   <>
@@ -25,5 +26,6 @@ export const adminRoutes = (
     <Route path="/admin/revenue" element={<ProtectedRoute allowedRoles={['Admin']}><RevenueManager /></ProtectedRoute>} />
     <Route path="/admin/groups" element={<ProtectedRoute allowedRoles={['Admin']}><GroupManager /></ProtectedRoute>} />
     <Route path="/admin/user-history" element={<ProtectedRoute allowedRoles={['Admin']}><UserHistoryPage /></ProtectedRoute>} />
+    <Route path="/admin/system-monitor" element={<ProtectedRoute allowedRoles={['Admin']}><SystemMonitorPage /></ProtectedRoute>} />
   </>
 );

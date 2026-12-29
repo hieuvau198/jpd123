@@ -1,5 +1,6 @@
 import { cert, getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
+import { recordServerTelemetry } from '../src/shared/services/serverTelemetryHelper.js';
 
 const LEADERBOARD_LIMIT = 15;
 const RECENT_RECORDS_LIMIT = 100;
@@ -57,6 +58,14 @@ export default async function handler(req, res) {
       db.collection('users').select('name', 'username', 'personal_coins', 'level', 'title', 'role').get(),
       db.collection('history').get(),
     ]);
+
+    await recordServerTelemetry(db, {
+      route: '/api/home-feed',
+      ops: [
+        { collection: 'users', reads: Math.max(1, usersSnap.size), calls: 1 },
+        { collection: 'history', reads: Math.max(1, historySnap.size), calls: 1 },
+      ],
+    });
 
     const userMap = {};
     const users = [];

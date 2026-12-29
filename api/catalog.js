@@ -1,5 +1,6 @@
 import { cert, getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
+import { recordServerTelemetry } from '../src/shared/services/serverTelemetryHelper.js';
 
 const parseServiceAccount = () => {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
@@ -292,6 +293,11 @@ export default async function handler(req, res) {
     const snapshot = Array.isArray(config.select) && config.select.length > 0
       ? await colRef.select(...config.select).get()
       : await colRef.get();
+
+    await recordServerTelemetry(db, {
+      route: '/api/catalog',
+      ops: [{ collection: collectionType, reads: Math.max(1, snapshot.size), calls: 1 }],
+    });
 
     let items = [];
     snapshot.forEach((docSnap) => {

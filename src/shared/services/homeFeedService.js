@@ -10,6 +10,7 @@ import {
   safeLocalStorageRemove,
   safeLocalStorageSet,
 } from '@/shared/utils/storageUtils';
+import { recordCacheHit } from '@/shared/services/telemetryTracker';
 
 const STORAGE_KEY = 'nedu_home_feed_v1';
 const LEADERBOARD_LIMIT = 15;
@@ -151,12 +152,16 @@ const fetchFromFirestoreFallback = async () => {
 export const getHomeFeed = async (forceRefresh = false) => {
   if (!forceRefresh) {
     const cached = readCachedHomeFeed();
-    if (cached) return cached;
+    if (cached) {
+      recordCacheHit('history', 20, 'home_feed:local');
+      return cached;
+    }
   }
 
   return dedupeInFlight('home-feed', async () => {
     try {
       const apiData = await fetchFromApi();
+      recordCacheHit('history', 20, 'home_feed:cdn');
       return writeCachedHomeFeed(apiData);
     } catch (apiErr) {
       console.warn('home-feed API unavailable, falling back to Firestore:', apiErr.message);

@@ -4,6 +4,7 @@ import {
   buildVocabSummary,
   getEffectiveVocabSummary,
 } from '../src/shared/utils/vocabSummaryUtils.js';
+import { recordServerTelemetry } from '../src/shared/services/serverTelemetryHelper.js';
 
 const COLLECTION_NAME = 'flashcards';
 const VALID_MODES = new Set(['overview', 'stats', 'words', 'groups', 'full']);
@@ -460,6 +461,17 @@ export default async function handler(req, res) {
 
   try {
     const { docs, missingIds, usedPrecomputedSummary } = await fetchVocabDocs(db, params);
+
+    await recordServerTelemetry(db, {
+      route: '/api/vocab-index',
+      ops: [
+        {
+          collection: COLLECTION_NAME,
+          reads: Math.max(1, docs.length + (missingIds?.length || 0)),
+          calls: 1,
+        },
+      ],
+    });
 
     if (params.mode === 'full') {
       res.setHeader('Cache-Control', params.refresh ? 'no-store' : 'public, max-age=300, s-maxage=1800');

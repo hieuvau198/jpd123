@@ -7,6 +7,7 @@ import {
   removePersistentCache,
   writePersistentCache,
 } from '@/shared/utils/cacheManager';
+import { recordCacheHit } from '@/shared/services/telemetryTracker';
 
 /**
  * Lightweight catalog client backed by CDN-cached `/api/catalog?type=<collection>`.
@@ -75,6 +76,7 @@ export const getCatalog = async (
     memoryCache[collectionName] &&
     isCacheFresh(memoryCacheAt[collectionName], CATALOG_CLIENT_TTL_MS)
   ) {
+    recordCacheHit(collectionName, Math.max(1, memoryCache[collectionName].length), 'catalog:ram');
     return memoryCache[collectionName];
   }
 
@@ -86,12 +88,14 @@ export const getCatalog = async (
         memoryCache[collectionName] &&
         isCacheFresh(memoryCacheAt[collectionName], CATALOG_CLIENT_TTL_MS)
       ) {
+        recordCacheHit(collectionName, Math.max(1, memoryCache[collectionName].length), 'catalog:ram');
         return memoryCache[collectionName];
       }
       const persisted = await readPersistentCache(idbKey, CATALOG_CLIENT_TTL_MS);
       if (persisted && Array.isArray(persisted.data)) {
         memoryCache[collectionName] = persisted.data;
         memoryCacheAt[collectionName] = persisted.cachedAt;
+        recordCacheHit(collectionName, Math.max(1, persisted.data.length), 'catalog:idb');
         return persisted.data;
       }
     }
@@ -101,6 +105,9 @@ export const getCatalog = async (
       memoryCache[collectionName] = items;
       memoryCacheAt[collectionName] = Date.now();
       writePersistentCache(idbKey, items);
+      if (!forceRefresh) {
+        recordCacheHit(collectionName, Math.max(1, items.length), 'catalog:cdn');
+      }
       return items;
     } catch (apiErr) {
       if (typeof fallbackFetch === 'function') {

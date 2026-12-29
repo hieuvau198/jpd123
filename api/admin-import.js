@@ -5,6 +5,7 @@ import {
   attachVocabSummary,
   buildVocabSummary,
 } from '../src/shared/utils/vocabSummaryUtils.js';
+import { recordServerTelemetry } from '../src/shared/services/serverTelemetryHelper.js';
 
 const ALLOWED_COLLECTIONS = new Set([
   'flashcards',
@@ -184,6 +185,11 @@ export default async function handler(req, res) {
       listItems.push(entry);
     });
 
+    await recordServerTelemetry(db, {
+      route: '/api/admin-import',
+      ops: [{ collection: collectionName, reads: Math.max(1, listItems.length), calls: 1 }],
+    });
+
     return res.status(200).json({
       ok: true,
       action: 'list',
@@ -348,6 +354,18 @@ export default async function handler(req, res) {
       }
     }
 
+    await recordServerTelemetry(db, {
+      route: '/api/admin-import',
+      ops: [
+        {
+          collection: collectionName,
+          reads: summary.deleted + summary.notFound,
+          deletes: summary.deleted,
+          calls: Math.max(1, ids.length),
+        },
+      ],
+    });
+
     return res.status(200).json({
       ok: true,
       action: 'delete',
@@ -462,6 +480,18 @@ export default async function handler(req, res) {
     if (pendingWrites > 0) {
       await batch.commit();
     }
+
+    await recordServerTelemetry(db, {
+      route: '/api/admin-import',
+      ops: [
+        {
+          collection: collectionName,
+          reads: validEntries.length,
+          writes: pendingWrites,
+          calls: pendingWrites > 0 ? 2 : 1,
+        },
+      ],
+    });
   }
 
   results.sort((a, b) => a.index - b.index);
