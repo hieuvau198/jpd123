@@ -30,6 +30,16 @@ const WordDetail = () => {
     ? parseInt(numbersParam, 10) 
     : null;
 
+  const rawModeParam = String(searchParams.get('mode') || '').trim().toLowerCase();
+  const initialMode =
+    rawModeParam === 'study' || rawModeParam === 'studying'
+      ? 'studying'
+      : rawModeParam === 'test'
+        ? 'test'
+        : rawModeParam === 'view' || rawModeParam === 'flashcard'
+          ? 'view'
+          : null;
+
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -95,7 +105,8 @@ const WordDetail = () => {
     <WordSession 
       data={data} 
       onHome={handleBackToList}
-      initialNumbers={initialNumbers} // Pass down the initial numbers
+      initialNumbers={initialNumbers}
+      initialMode={initialMode}
     />
   );
 };

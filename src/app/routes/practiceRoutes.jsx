@@ -13,6 +13,8 @@ const ReadingList = lazyWithRetry(() => import('@/features/practice/reading/page
 const ReadingDetail = lazyWithRetry(() => import('@/features/practice/reading/pages/ReadingDetail'));
 const RoadmapList = lazyWithRetry(() => import('@/features/roadmaps/pages/RoadmapList'));
 const RoadmapDetail = lazyWithRetry(() => import('@/features/roadmaps/pages/RoadmapDetail'));
+const SrsReviewPage = lazyWithRetry(() => import('@/features/practice/review/SrsReviewPage'));
+const MistakeBankPage = lazyWithRetry(() => import('@/features/practice/review/MistakeBankPage'));
 
 const LegacyPracticeListRedirect = () => {
   const { search } = useLocation();
@@ -38,6 +40,10 @@ export const practiceRoutes = (
     {/* Roadmaps */}
     <Route path="/roadmaps" element={<ProtectedRoute><RoadmapList /></ProtectedRoute>} />
     <Route path="/roadmap/:id" element={<ProtectedRoute><RoadmapDetail /></ProtectedRoute>} />
+
+    {/* Personal Review: Spaced Repetition & Mistake Bank */}
+    <Route path="/review/srs" element={<ProtectedRoute><SrsReviewPage /></ProtectedRoute>} />
+    <Route path="/review/mistakes" element={<ProtectedRoute><MistakeBankPage /></ProtectedRoute>} />
 
     {/* Flashcards */}
     <Route path="/flashcards" element={<ProtectedRoute><WordList /></ProtectedRoute>} />

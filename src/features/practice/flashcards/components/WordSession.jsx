@@ -21,9 +21,20 @@ const shuffleArray = (array) => {
   return newArr;
 };
 
-const WordSession = ({ data, onHome, initialNumbers }) => {
-  const [mode, setMode] = useState(null);
+const WordSession = ({ data, onHome, initialNumbers, initialMode = null }) => {
+  const canUseStudyingMode = isWordStudyingModeData(data);
+  const resolvedInitialMode =
+    initialMode === 'view'
+      ? 'view'
+      : (initialMode === 'studying' || initialMode === 'test') && canUseStudyingMode
+        ? initialMode
+        : null;
+  const [mode, setMode] = useState(resolvedInitialMode);
   const [sessionData, setSessionData] = useState(null);
+
+  useEffect(() => {
+    setMode(resolvedInitialMode);
+  }, [data?.id, resolvedInitialMode]);
 
   useEffect(() => {
     if (data && data.questions) {
@@ -43,8 +54,6 @@ const WordSession = ({ data, onHome, initialNumbers }) => {
   }, [data, initialNumbers]);
 
   if (!data || !sessionData) return null;
-
-  const canUseStudyingMode = isWordStudyingModeData(data);
 
   const handleEnterGuardedMode = (targetMode) => {
     requestFullscreenSafe();

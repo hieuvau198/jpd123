@@ -79,7 +79,8 @@ const StudentRoadmapCard = ({ user }) => {
 
   const { summary, nextTask } = featuredRoadmap;
   const isDone = summary.totalTasks > 0 && summary.progressPercent === 100;
-  const targetUrl = `/roadmap/${encodeURIComponent(featuredRoadmap.id)}`;
+  const overviewUrl = `/roadmap/${encodeURIComponent(featuredRoadmap.id)}`;
+  const directTaskUrl = !isDone && nextTask?.route ? nextTask.route : overviewUrl;
   const ctaLabel = isDone
     ? 'Xem lại'
     : summary.completedTasks > 0
@@ -87,19 +88,19 @@ const StudentRoadmapCard = ({ user }) => {
     : 'Bắt đầu';
 
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      onClick={() => navigate(targetUrl)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          navigate(targetUrl);
-        }
-      }}
-      className="mb-5 rounded-2xl bg-white border-2 border-indigo-500/80 shadow-md hover:shadow-lg transition-all overflow-hidden cursor-pointer select-none active:scale-[0.995]"
-    >
-      <div className="px-4 pt-3.5 pb-3">
+    <div className="mb-5 rounded-2xl bg-white border-2 border-indigo-500/80 shadow-md hover:shadow-lg transition-all overflow-hidden select-none">
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={() => navigate(overviewUrl)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            navigate(overviewUrl);
+          }
+        }}
+        className="px-4 pt-3.5 pb-3 cursor-pointer hover:bg-slate-50/70 transition-colors"
+      >
         <div className="flex items-start justify-between gap-2.5 mb-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
@@ -141,10 +142,17 @@ const StudentRoadmapCard = ({ user }) => {
           <span>
             Hoàn thành {summary.completedTasks}/{summary.totalTasks} bài
           </span>
+          <span className="text-indigo-600 font-semibold inline-flex items-center gap-0.5">
+            Xem lộ trình <ChevronRight size={13} />
+          </span>
         </div>
       </div>
 
-      <div className="px-4 py-2.5 bg-indigo-50/70 border-t border-indigo-100 flex items-center justify-between gap-3">
+      <button
+        type="button"
+        onClick={() => navigate(directTaskUrl)}
+        className="w-full text-left px-4 py-2.5 bg-indigo-50/80 hover:bg-indigo-100/80 active:bg-indigo-100 border-t border-indigo-100 border-x-0 border-b-0 flex items-center justify-between gap-3 cursor-pointer transition-colors"
+      >
         <div className="min-w-0 flex-1">
           {nextTask ? (
             <div className="text-[13px] font-semibold text-slate-800 truncate">
@@ -163,7 +171,7 @@ const StudentRoadmapCard = ({ user }) => {
           <span>{ctaLabel}</span>
           {isDone && <ChevronRight size={13} />}
         </span>
-      </div>
+      </button>
     </div>
   );
 };

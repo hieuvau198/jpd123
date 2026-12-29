@@ -12,6 +12,7 @@ import {
 import HallOfFame from '@/features/home/components/HallOfFame';
 import RecentPracticeRecords from '@/features/home/components/RecentPracticeRecords';
 import StudentRoadmapCard from '@/features/home/components/StudentRoadmapCard';
+import StudentQuickReviewBar from '@/features/home/components/StudentQuickReviewBar';
 
 const { Title } = Typography;
 
@@ -40,6 +41,7 @@ const Home = () => {
       }}
     >
       <StudentRoadmapCard user={loggedInUser} />
+      <StudentQuickReviewBar user={loggedInUser} />
 
       <Row gutter={[32, 32]}>
         {/* CỘT TRÁI (desktop) / DƯỚI (mobile): Hall of Fame & Hoạt động gần đây */}

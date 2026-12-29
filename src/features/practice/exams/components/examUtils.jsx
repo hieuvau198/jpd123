@@ -590,8 +590,23 @@ export const gradeQuestion = (question, type, userAnswer) => {
  */
 export const gradeExam = (examData, answers = {}) => {
   const flatQuestions = flattenExamQuestions(examData);
+  const sections = Array.isArray(examData?.sections) ? examData.sections : [];
   const resultsById = {};
+  const wrongQuestionIds = [];
+  const sectionStatsMap = new Map();
   let totalCorrect = 0;
+
+  sections.forEach((sec, idx) => {
+    sectionStatsMap.set(idx, {
+      sectionIndex: idx,
+      title: sec.shortTitle || sec.title || SECTION_TYPE_LABELS[sec.type] || `Phần ${idx + 1}`,
+      type: sec.type || 'multiple_choice',
+      typeLabel: SECTION_TYPE_LABELS[sec.type] || sec.type || 'Câu hỏi',
+      correct: 0,
+      total: 0,
+      wrongQuestionIds: [],
+    });
+  });
 
   flatQuestions.forEach((item) => {
     const res = gradeQuestion(item.question, item.type, answers[item.qId]);
@@ -604,8 +619,36 @@ export const gradeExam = (examData, answers = {}) => {
       type: item.type,
       question: item.question,
     };
-    if (res.isCorrect) totalCorrect += 1;
+
+    if (!sectionStatsMap.has(item.sectionIndex)) {
+      sectionStatsMap.set(item.sectionIndex, {
+        sectionIndex: item.sectionIndex,
+        title: item.sectionTitle || SECTION_TYPE_LABELS[item.type] || `Phần ${item.sectionIndex + 1}`,
+        type: item.type || 'multiple_choice',
+        typeLabel: SECTION_TYPE_LABELS[item.type] || item.type || 'Câu hỏi',
+        correct: 0,
+        total: 0,
+        wrongQuestionIds: [],
+      });
+    }
+    const stat = sectionStatsMap.get(item.sectionIndex);
+    stat.total += 1;
+
+    if (res.isCorrect) {
+      totalCorrect += 1;
+      stat.correct += 1;
+    } else {
+      wrongQuestionIds.push(item.qId);
+      stat.wrongQuestionIds.push(item.qId);
+    }
   });
+
+  const sectionBreakdown = Array.from(sectionStatsMap.values())
+    .filter((s) => s.total > 0)
+    .map((s) => ({
+      ...s,
+      percent: Math.round((s.correct / s.total) * 100),
+    }));
 
   const totalQuestions = flatQuestions.length;
   const scorePercent = totalQuestions > 0 ? Math.round((totalCorrect / totalQuestions) * 100) : 100;
@@ -619,5 +662,7 @@ export const gradeExam = (examData, answers = {}) => {
     scoreOutOf10,
     resultsById,
     flatQuestions,
+    wrongQuestionIds,
+    sectionBreakdown,
   };
 };

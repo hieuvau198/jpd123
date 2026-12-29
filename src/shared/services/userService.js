@@ -3,7 +3,7 @@ import { db } from './firebase-config';
 import { 
   collection, getDocs, getDoc, doc, addDoc, updateDoc, deleteDoc, 
   serverTimestamp, query, where, orderBy, limit,
-  writeBatch, arrayUnion, arrayRemove, getCountFromServer
+  writeBatch, arrayUnion, arrayRemove, getCountFromServer, runTransaction
 } from 'firebase/firestore'; 
 import titlesData from '@/shared/data/titles.json';
 import {
@@ -621,4 +621,46 @@ export const deleteGroup = async (id) => {
     console.error("Error deleting group:", error);
     throw error;
   }
+};
+
+/**
+ * Atomically awards coins to a user and recalculates level & title using a Firestore transaction
+ * so multi-device / concurrent updates never overwrite coins with stale localStorage values.
+ */
+export const awardUserCoins = async (userId, deltaCoins) => {
+  const safeDelta = Math.max(0, Math.round(Number(deltaCoins) || 0));
+  if (!userId || safeDelta <= 0) return null;
+
+  const userRef = doc(db, COLLECTION_NAME, String(userId));
+  const result = await runTransaction(db, async (tx) => {
+    const snap = await tx.get(userRef);
+    if (!snap.exists()) return null;
+
+    const currentData = snap.data() || {};
+    const prevCoins = Number(currentData.personal_coins) || 0;
+    const prevTitle = currentData.title || (titlesData[0]?.title || 'Noob');
+    const newTotalCoins = prevCoins + safeDelta;
+    const newLevel = Math.floor(newTotalCoins / 100) + 1;
+    const titleObj = titlesData.find((t) => newLevel >= t.minLevel && newLevel <= t.maxLevel);
+    const calculatedTitle = titleObj ? titleObj.title : (titlesData[0]?.title || prevTitle);
+
+    tx.update(userRef, {
+      personal_coins: newTotalCoins,
+      level: newLevel,
+      title: calculatedTitle,
+    });
+
+    return {
+      personal_coins: newTotalCoins,
+      level: newLevel,
+      title: calculatedTitle,
+      previousTitle: prevTitle,
+      hasNewTitle: calculatedTitle !== prevTitle,
+    };
+  });
+
+  if (result) {
+    clearUserCache();
+  }
+  return result;
 };

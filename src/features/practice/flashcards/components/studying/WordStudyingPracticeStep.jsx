@@ -147,18 +147,33 @@ const WordStudyingPracticeStep = ({
       speakText(currentQ.word.origin, 'en-US');
     }
 
-    const wrongDelay = currentQ.subPhase === 'context' ? 9600 : 4800;
-    const delay = isCorrect ? 850 : wrongDelay;
-    timerRef.current = setTimeout(() => {
-      advanceQuestion(isCorrect);
-    }, delay);
+    if (isCorrect) {
+      timerRef.current = setTimeout(() => {
+        advanceQuestion(true);
+      }, 750);
+    }
   };
+
+  useEffect(() => {
+    if (selectedAnswer === null || !currentQ) return;
+    const isCorrectNow = selectedAnswer === currentQ.correctAnswer;
+    if (isCorrectNow) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        advanceQuestion(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedAnswer, currentQ, advanceQuestion]);
 
   if (!currentQ) return null;
 
   const isAnswered = selectedAnswer !== null;
   const isCorrectSelected = isAnswered && selectedAnswer === currentQ.correctAnswer;
-  const isContextWrong = currentQ.subPhase === 'context' && isAnswered && !isCorrectSelected;
+  const isWrongSelected = isAnswered && !isCorrectSelected;
+  const isContextWrong = currentQ.subPhase === 'context' && isWrongSelected;
   const correctMeaning = currentQ.optionDefs?.[currentQ.correctAnswer] || currentQ.word?.def || '';
   const wrongMeaning = selectedAnswer ? currentQ.optionDefs?.[selectedAnswer] || '' : '';
   const progressPercent = Math.round((currentIndex / Math.max(1, queue.length)) * 100);
@@ -362,27 +377,33 @@ const WordStudyingPracticeStep = ({
         </div>
       )}
 
-      {isContextWrong && (
+      {isWrongSelected && (
         <div className="rounded-xl p-3.5 sm:p-4 border bg-rose-50/90 border-rose-200 text-slate-800 flex flex-col gap-2.5">
           <div className="flex flex-col gap-1.5 text-sm sm:text-base">
             <div className="flex items-start gap-2 text-emerald-800">
               <CheckCircle2 size={18} className="text-emerald-600 shrink-0 mt-0.5" />
               <span>
                 Đáp án đúng: <strong>{currentQ.correctAnswer}</strong>
-                {correctMeaning ? ` — ${correctMeaning}` : ''}
+                {isContextWrong && correctMeaning ? ` — ${correctMeaning}` : ''}
+                {!isContextWrong && currentQ.subPhase === 'origin_to_def' && currentQ.word?.origin
+                  ? ` (${currentQ.word.origin})`
+                  : ''}
+                {!isContextWrong && currentQ.subPhase === 'def_to_origin' && currentQ.word?.def
+                  ? ` — ${currentQ.word.def}`
+                  : ''}
               </span>
             </div>
             <div className="flex items-start gap-2 text-rose-800">
               <XCircle size={18} className="text-rose-600 shrink-0 mt-0.5" />
               <span>
                 Bạn chọn: <strong>{selectedAnswer}</strong>
-                {wrongMeaning ? ` — ${wrongMeaning}` : ''}
+                {isContextWrong && wrongMeaning ? ` — ${wrongMeaning}` : ''}
               </span>
             </div>
           </div>
           <div className="flex justify-end">
-            <Button size="small" type="primary" onClick={() => advanceQuestion(false)}>
-              Tiếp theo
+            <Button size="middle" type="primary" onClick={() => advanceQuestion(false)}>
+              Đã hiểu → Tiếp theo
             </Button>
           </div>
         </div>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Button, Drawer, Modal } from 'antd';
+import { Button, Drawer, Modal, message } from 'antd';
 import {
   ArrowLeft,
   ChevronLeft,
@@ -18,6 +18,9 @@ import {
   Trophy,
   ChevronsUpDown,
   RotateCcw,
+  Flag,
+  Sparkles,
+  BarChart3,
 } from 'lucide-react';
 import dayjs from 'dayjs';
 import {
@@ -27,6 +30,8 @@ import {
   renderRichText,
 } from './examUtils';
 import { saveExamAttempt } from '../services/examAttemptService';
+import { loadExamDraft, saveExamDraft, clearExamDraft } from '../services/examDraftStorage';
+import { recordUserMistakes } from '@/shared/services/mistakeService';
 import useIsMobile from '@/shared/hooks/useIsMobile';
 import MultipleChoiceQuestion from './questions/MultipleChoiceQuestion';
 import FillBlankQuestion from './questions/FillBlankQuestion';
@@ -68,6 +73,7 @@ const ExamSession = ({
   initialReviewFilter = 'all',
   onRetryMode = null,
   onAttemptSaved = null,
+  onPracticeWrong = null,
 }) => {
   const sections = data?.sections || [];
   const durationMinutes = Number(data?.duration_minutes) || 0;
@@ -75,6 +81,11 @@ const ExamSession = ({
   const isCompactLayout = useIsMobile(1280);
   const isReviewingSavedAttempt = Boolean(initialAttempt);
   const reviewSourceMode = initialAttempt?.mode === 'practice' ? 'practice' : 'real';
+
+  const restoredDraft = useMemo(
+    () => (!isReviewingSavedAttempt && data?.id ? loadExamDraft(data.id, 'real') : null),
+    [isReviewingSavedAttempt, data?.id]
+  );
 
   const savedHistoryList = useMemo(() => {
     if (!initialAttempt) return [];
@@ -92,9 +103,13 @@ const ExamSession = ({
     return saved ? saved === 'light' : true;
   });
 
-  const [answers, setAnswers] = useState(() =>
-    initialAttempt ? initialAttempt.answers || {} : {}
-  );
+  const [answers, setAnswers] = useState(() => {
+    if (initialAttempt) return initialAttempt.answers || {};
+    if (restoredDraft?.answers && typeof restoredDraft.answers === 'object') {
+      return restoredDraft.answers;
+    }
+    return {};
+  });
   const [submitted, setSubmitted] = useState(() => Boolean(initialAttempt));
   const [gradeResult, setGradeResult] = useState(() =>
     initialAttempt ? gradeExam(data, initialAttempt.answers || {}) : null
@@ -106,15 +121,55 @@ const ExamSession = ({
   const [reviewFilter, setReviewFilter] = useState(() =>
     initialAttempt && initialReviewFilter === 'wrong' ? 'wrong' : 'all'
   );
-  const [elapsedSeconds, setElapsedSeconds] = useState(() =>
-    initialAttempt ? Number(initialAttempt.elapsedSeconds) || 0 : 0
+  const startedAtRef = useRef(
+    !isReviewingSavedAttempt && Number(restoredDraft?.startedAt) > 0
+      ? Number(restoredDraft.startedAt)
+      : Date.now()
   );
+  const [elapsedSeconds, setElapsedSeconds] = useState(() => {
+    if (initialAttempt) return Number(initialAttempt.elapsedSeconds) || 0;
+    if (Number(restoredDraft?.startedAt) > 0) {
+      return Math.max(0, Math.floor((Date.now() - Number(restoredDraft.startedAt)) / 1000));
+    }
+    return 0;
+  });
   const [activeMobileSectionIdx, setActiveMobileSectionIdx] = useState(0);
   const [focusRequest, setFocusRequest] = useState(null);
   // Optional compact accordion mode for non-reading sections on mobile
   const [compactSectionMap, setCompactSectionMap] = useState({});
   const [openCompactQuestionId, setOpenCompactQuestionId] = useState(null);
+  const [flaggedIds, setFlaggedIds] = useState(
+    () =>
+      new Set(
+        !isReviewingSavedAttempt && Array.isArray(restoredDraft?.flaggedIds)
+          ? restoredDraft.flaggedIds
+          : []
+      )
+  );
   const timeoutTriggeredRef = useRef(false);
+  const draftNotifiedRef = useRef(false);
+
+  const handleToggleFlag = (qId) => {
+    if (submitted || !qId) return;
+    setFlaggedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(qId)) next.delete(qId);
+      else next.add(qId);
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (
+      !isReviewingSavedAttempt &&
+      !draftNotifiedRef.current &&
+      restoredDraft?.answers &&
+      Object.keys(restoredDraft.answers).length > 0
+    ) {
+      draftNotifiedRef.current = true;
+      message.info('Đã khôi phục bài thi đang làm dở của bạn');
+    }
+  }, [isReviewingSavedAttempt, restoredDraft]);
 
   const {
     isFullscreen,
@@ -190,23 +245,42 @@ const ExamSession = ({
     }
   }, [visibleSections, activeMobileSectionIdx]);
 
+  // Auto-save real exam draft whenever answers or flags change
+  useEffect(() => {
+    if (submitted || isReviewingSavedAttempt || !data?.id) return;
+    if (Object.keys(answers).length === 0 && flaggedIds.size === 0) return;
+    saveExamDraft(data.id, 'real', {
+      answers,
+      flaggedIds: [...flaggedIds],
+      startedAt: startedAtRef.current,
+    });
+  }, [answers, flaggedIds, submitted, isReviewingSavedAttempt, data?.id]);
+
+  // Wall-clock timer resilient to mobile screen lock / tab backgrounding
   useEffect(() => {
     if (submitted) return;
-    const interval = setInterval(() => {
-      setElapsedSeconds((prev) => {
-        const next = prev + 1;
-        if (
-          totalDurationSeconds > 0 &&
-          next >= totalDurationSeconds &&
-          !timeoutTriggeredRef.current
-        ) {
-          timeoutTriggeredRef.current = true;
-          setShowTimeoutModal(true);
-        }
-        return next;
-      });
-    }, 1000);
-    return () => clearInterval(interval);
+    const syncElapsed = () => {
+      const next = Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000));
+      setElapsedSeconds(next);
+      if (
+        totalDurationSeconds > 0 &&
+        next >= totalDurationSeconds &&
+        !timeoutTriggeredRef.current
+      ) {
+        timeoutTriggeredRef.current = true;
+        setShowTimeoutModal(true);
+      }
+    };
+    syncElapsed();
+    const interval = setInterval(syncElapsed, 1000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') syncElapsed();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [submitted, totalDurationSeconds]);
 
   const toggleTheme = () => {
@@ -222,26 +296,68 @@ const ExamSession = ({
     setAnswers((prev) => ({ ...prev, [qId]: value }));
   };
 
+  const handleTriggerPracticeWrong = () => {
+    if (!onPracticeWrong || !gradeResult?.wrongQuestionIds?.length) return;
+    setShowResultModal(false);
+    onPracticeWrong(gradeResult.wrongQuestionIds);
+  };
+
   const executeSubmit = () => {
+    const finalElapsed = Math.max(
+      elapsedSeconds,
+      Math.floor((Date.now() - startedAtRef.current) / 1000)
+    );
+    setElapsedSeconds(finalElapsed);
     const graded = gradeExam(data, answers);
     setGradeResult(graded);
     setSubmitted(true);
     setShowSubmitConfirm(false);
     setShowTimeoutModal(false);
     setShowResultModal(true);
+    if (data?.id) clearExamDraft(data.id, 'real');
+
+    if (graded.wrongQuestionIds?.length > 0 && data?.id) {
+      const mistakeEntries = graded.wrongQuestionIds
+        .map((qId) => graded.resultsById?.[qId])
+        .filter(Boolean)
+        .map((r) => ({
+          sourceType: 'exam',
+          sourceId: data.id,
+          sourceTitle: data.shortTitle || data.title || data.id,
+          questionId: r.qId,
+          questionNumber: r.number,
+          subject: data.subject || 'Tiếng Anh',
+          sectionType: r.type || '',
+          sectionTitle: r.sectionTitle || '',
+          prompt:
+            r.question?.prompt ||
+            r.question?.sentence ||
+            r.question?.question ||
+            r.question?.original_sentence ||
+            '',
+          userDisplay: r.userDisplay || '',
+          correctDisplay: r.correctDisplay || '',
+          explanation: r.question?.explanation || '',
+        }));
+      recordUserMistakes(mistakeEntries);
+    }
 
     saveExamAttempt({
       examId: data?.id,
       examTitle: data?.title,
       mode: 'real',
       answers,
-      elapsedSeconds,
+      elapsedSeconds: finalElapsed,
       scorePercent: graded.scorePercent,
       scoreOutOf10: graded.scoreOutOf10,
       totalCorrect: graded.totalCorrect,
       totalWrong: graded.totalWrong,
       totalQuestions: graded.totalQuestions,
+      sectionBreakdown: graded.sectionBreakdown || null,
     }).then((saved) => {
+      if (saved?._pendingSync) {
+        message.warning('Mạng chập chờn — bài làm đã lưu trên máy và sẽ tự đồng bộ khi có mạng.');
+      }
       if (saved && onAttemptSaved) onAttemptSaved(saved);
     });
   };
@@ -263,7 +379,10 @@ const ExamSession = ({
       onRetryMode();
       return;
     }
+    if (data?.id) clearExamDraft(data.id, 'real');
+    startedAtRef.current = Date.now();
     setAnswers({});
+    setFlaggedIds(new Set());
     setSubmitted(false);
     setGradeResult(null);
     setShowResultModal(false);
@@ -401,10 +520,12 @@ const ExamSession = ({
     submitted,
     gradeResult,
     isLightMode,
+    flaggedIds,
     onJumpToQuestion: scrollToQuestion,
     onRequestSubmit: () => setShowSubmitConfirm(true),
     onOpenResult: handleOpenResult,
     onReset: handleReset,
+    onPracticeWrong: onPracticeWrong ? handleTriggerPracticeWrong : null,
   };
 
   const headerBarProps = {
@@ -705,6 +826,16 @@ const ExamSession = ({
                 >
                   Chỉ câu sai ({gradeResult.totalWrong})
                 </button>
+                {gradeResult.totalWrong > 0 && onPracticeWrong && (
+                  <button
+                    type="button"
+                    onClick={handleTriggerPracticeWrong}
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold border border-indigo-600 bg-indigo-600 hover:bg-indigo-500 text-white inline-flex items-center gap-1 transition-all cursor-pointer shadow-xs"
+                  >
+                    <Sparkles size={13} />
+                    <span>Luyện lại {gradeResult.totalWrong} câu sai</span>
+                  </button>
+                )}
                 {isReviewingSavedAttempt && (
                   <button
                     type="button"
@@ -720,6 +851,42 @@ const ExamSession = ({
                   </button>
                 )}
               </div>
+
+              {Array.isArray(gradeResult.sectionBreakdown) && gradeResult.sectionBreakdown.length > 1 && (
+                <div className="w-full pt-2.5 mt-1 border-t border-slate-200/70 dark:border-slate-800/80">
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-2">
+                    <BarChart3 size={13} className="text-indigo-500" />
+                    <span>Chẩn đoán theo phần</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {gradeResult.sectionBreakdown.map((sec) => {
+                      const badgeStyle =
+                        sec.percent >= 80
+                          ? isLightMode
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                            : 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
+                          : sec.percent >= 50
+                            ? isLightMode
+                              ? 'bg-amber-50 border-amber-200 text-amber-800'
+                              : 'bg-amber-950/50 border-amber-500/40 text-amber-300'
+                            : isLightMode
+                              ? 'bg-rose-50 border-rose-200 text-rose-700'
+                              : 'bg-rose-950/50 border-rose-500/40 text-rose-300';
+                      return (
+                        <button
+                          key={sec.sectionIndex}
+                          type="button"
+                          onClick={() => handleSelectMobileSection(sec.sectionIndex)}
+                          className={`px-2.5 py-1 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-opacity hover:opacity-85 ${badgeStyle}`}
+                        >
+                          <span className="truncate max-w-[140px]">P{sec.sectionIndex + 1}: {sec.title}</span>
+                          <span className="font-extrabold">{sec.correct}/{sec.total}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -887,7 +1054,32 @@ const ExamSession = ({
                       </div>
                     ) : (
                       <div className="px-0 pt-2 sm:pt-0 flex flex-col gap-2.5 sm:gap-4">
-                        {filteredItems.map((item) => renderSingleQuestion(item, false))}
+                        {filteredItems.map((item) => {
+                          const isFlagged = flaggedIds.has(item.qId);
+                          return (
+                            <div key={item.qId} className="relative">
+                              {!submitted && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleFlag(item.qId)}
+                                  title={isFlagged ? 'Bỏ đánh dấu xem lại' : 'Đánh dấu xem lại'}
+                                  aria-label={isFlagged ? 'Bỏ đánh dấu xem lại' : 'Đánh dấu xem lại'}
+                                  className={`absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
+                                    isFlagged
+                                      ? 'bg-amber-100 border-amber-400 text-amber-800'
+                                      : isLightMode
+                                        ? 'bg-white/90 border-slate-200 text-slate-400 hover:text-amber-600 hover:border-amber-300'
+                                        : 'bg-slate-900/90 border-slate-700 text-slate-500 hover:text-amber-300 hover:border-amber-500/40'
+                                  }`}
+                                >
+                                  <Flag size={12} fill={isFlagged ? 'currentColor' : 'none'} />
+                                  <span className="hidden sm:inline">{isFlagged ? 'Đã cờ' : 'Cắm cờ'}</span>
+                                </button>
+                              )}
+                              {renderSingleQuestion(item, false)}
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </section>
@@ -1086,9 +1278,11 @@ const ExamSession = ({
           onCloseResultModal={() => setShowResultModal(false)}
           onReviewWrong={handleReviewWrong}
           onReviewAll={handleReviewAll}
+          onPracticeWrong={onPracticeWrong ? handleTriggerPracticeWrong : null}
           onSubmit={executeSubmit}
           onHome={confirmExit}
           onReset={handleReset}
+          isReviewingSavedAttempt={isReviewingSavedAttempt}
         />
       )}
 
@@ -1107,7 +1301,7 @@ const ExamSession = ({
         ]}
       >
         <p className="text-slate-600 mb-0">
-          Nếu thoát bây giờ, bài làm hiện tại của bạn sẽ không được lưu.
+          Bài làm hiện tại của bạn đã được tự động lưu nháp trên máy. Bạn có thể quay lại làm tiếp sau.
         </p>
       </Modal>
     </div>

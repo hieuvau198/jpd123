@@ -10,19 +10,78 @@ import {
   isWordStudyingModeData,
   normalizeWordStudyingGroups,
 } from './studying/wordStudyingUtils';
+import { recordVocabSrsBatch } from '@/shared/services/vocabSrsService';
 import { useStudyingExitGuard, isFullscreenSupported } from './studying/useStudyingExitGuard';
 
 const { Title, Text } = Typography;
+
+const getStudyingDraftKey = (deckId) => {
+  try {
+    const raw = localStorage.getItem('userSession') || localStorage.getItem('user');
+    const userId = raw ? JSON.parse(raw)?.id : null;
+    return `word_studying_progress_v1:${userId || 'guest'}:${deckId}`;
+  } catch {
+    return `word_studying_progress_v1:guest:${deckId}`;
+  }
+};
+
+const readStudyingDraft = (deckId, maxGroups) => {
+  if (!deckId || maxGroups <= 0) return null;
+  try {
+    const raw = localStorage.getItem(getStudyingDraftKey(deckId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    const idx = Math.max(0, Math.min(maxGroups - 1, Number(parsed.groupIndex) || 0));
+    const results = parsed.groupResults && typeof parsed.groupResults === 'object' ? parsed.groupResults : {};
+    return { groupIndex: idx, groupResults: results };
+  } catch {
+    return null;
+  }
+};
 
 const WordStudyingSession = ({ data, onBack }) => {
   const isValidData = useMemo(() => isWordStudyingModeData(data), [data]);
   const groups = useMemo(() => normalizeWordStudyingGroups(data), [data]);
   const allItems = useMemo(() => groups.flatMap((g) => g.items), [groups]);
 
-  const [groupIndex, setGroupIndex] = useState(0);
+  const initialDraft = useMemo(
+    () => readStudyingDraft(data?.id, groups.length),
+    [data?.id, groups.length]
+  );
+
+  const [groupIndex, setGroupIndex] = useState(() => initialDraft?.groupIndex ?? 0);
   const [step, setStep] = useState('show'); // 'show' | 'practice' | 'group_complete' | 'session_complete'
   const [practiceRunId, setPracticeRunId] = useState(0);
-  const [groupResults, setGroupResults] = useState({});
+  const [groupResults, setGroupResults] = useState(() => initialDraft?.groupResults ?? {});
+
+  const clearDraft = useCallback(() => {
+    if (!data?.id) return;
+    try {
+      localStorage.removeItem(getStudyingDraftKey(data.id));
+    } catch {
+      // ignore
+    }
+  }, [data?.id]);
+
+  const saveDraft = useCallback(
+    (nextGroupIndex, nextGroupResults) => {
+      if (!data?.id) return;
+      try {
+        localStorage.setItem(
+          getStudyingDraftKey(data.id),
+          JSON.stringify({
+            groupIndex: nextGroupIndex,
+            groupResults: nextGroupResults,
+            updatedAt: Date.now(),
+          })
+        );
+      } catch {
+        // ignore storage quota
+      }
+    },
+    [data?.id]
+  );
 
   const stopSpeech = useCallback(() => {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -60,16 +119,43 @@ const WordStudyingSession = ({ data, onBack }) => {
   const handleGroupPracticeComplete = useCallback(
     ({ totalQuestions, wrongKeys }) => {
       stopSpeech();
-      setGroupResults((prev) => ({
-        ...prev,
-        [groupIndex]: {
-          totalQuestions,
-          wrongCount: wrongKeys.size,
-        },
-      }));
+      const finishedGroup = groups[groupIndex];
+      if (finishedGroup?.items?.length > 0) {
+        const wrongKeyArr = Array.from(wrongKeys || []);
+        const srsEntries = finishedGroup.items
+          .filter((w) => w?.origin)
+          .map((w) => {
+            const lowerOrigin = String(w.origin).trim().toLowerCase();
+            const hadWrong = wrongKeyArr.some((k) =>
+              String(k || '').toLowerCase().includes(lowerOrigin)
+            );
+            return {
+              deckId: data?.id,
+              deckTitle: data?.shortTitle || data?.title || '',
+              origin: w.origin,
+              def: w.def || '',
+              pos: w.pos || '',
+              ipa: w.spell || w.ipa || '',
+              isCorrect: !hadWrong,
+            };
+          });
+        recordVocabSrsBatch(srsEntries);
+      }
+      setGroupResults((prev) => {
+        const nextResults = {
+          ...prev,
+          [groupIndex]: {
+            totalQuestions,
+            wrongCount: wrongKeys.size,
+          },
+        };
+        const nextSavedIdx = groupIndex + 1 < groups.length ? groupIndex + 1 : groupIndex;
+        saveDraft(nextSavedIdx, nextResults);
+        return nextResults;
+      });
       setStep('group_complete');
     },
-    [groupIndex, stopSpeech]
+    [groupIndex, groups, data?.id, data?.shortTitle, data?.title, saveDraft, stopSpeech]
   );
 
   const handlePracticeAgain = () => {
@@ -86,15 +172,19 @@ const WordStudyingSession = ({ data, onBack }) => {
   const handleNextGroup = () => {
     stopSpeech();
     if (groupIndex + 1 < groups.length) {
-      setGroupIndex((prev) => prev + 1);
+      const nextIdx = groupIndex + 1;
+      setGroupIndex(nextIdx);
+      saveDraft(nextIdx, groupResults);
       setStep('show');
     } else {
+      clearDraft();
       setStep('session_complete');
     }
   };
 
   const handleRestartSession = () => {
     stopSpeech();
+    clearDraft();
     setGroupIndex(0);
     setGroupResults({});
     setPracticeRunId((prev) => prev + 1);
@@ -146,6 +236,7 @@ const WordStudyingSession = ({ data, onBack }) => {
         practiceId={data.id}
         practiceType="Flashcard"
         practiceName={data.title}
+        practiceMode="studying"
       />
     );
   }

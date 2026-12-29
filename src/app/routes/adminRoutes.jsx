@@ -15,15 +15,15 @@ const RoadmapManager = lazyWithRetry(() => import('@/features/admin/roadmaps/Roa
 
 export const adminRoutes = (
   <>
-    <Route path="/admin" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
-    <Route path="/admin/data" element={<ProtectedRoute><DataManager /></ProtectedRoute>} />
-    <Route path="/admin/users" element={<ProtectedRoute><UserManager /></ProtectedRoute>} />
-    <Route path="/admin/schedule" element={<ProtectedRoute><ScheduleManager /></ProtectedRoute>} />
-    <Route path="/admin/courses" element={<ProtectedRoute><ClassManager /></ProtectedRoute>} />
-    <Route path="/admin/classes" element={<ProtectedRoute><ClassManager /></ProtectedRoute>} />
-    <Route path="/admin/roadmaps" element={<ProtectedRoute><RoadmapManager /></ProtectedRoute>} />
-    <Route path="/admin/revenue" element={<ProtectedRoute><RevenueManager /></ProtectedRoute>} />
-    <Route path="/admin/groups" element={<ProtectedRoute><GroupManager /></ProtectedRoute>} />
-    <Route path="/admin/user-history" element={<ProtectedRoute><UserHistoryPage /></ProtectedRoute>} />
+    <Route path="/admin" element={<ProtectedRoute allowedRoles={['Admin']}><AdminDashboard /></ProtectedRoute>} />
+    <Route path="/admin/data" element={<ProtectedRoute allowedRoles={['Admin']}><DataManager /></ProtectedRoute>} />
+    <Route path="/admin/users" element={<ProtectedRoute allowedRoles={['Admin']}><UserManager /></ProtectedRoute>} />
+    <Route path="/admin/schedule" element={<ProtectedRoute allowedRoles={['Admin']}><ScheduleManager /></ProtectedRoute>} />
+    <Route path="/admin/courses" element={<ProtectedRoute allowedRoles={['Admin']}><ClassManager /></ProtectedRoute>} />
+    <Route path="/admin/classes" element={<ProtectedRoute allowedRoles={['Admin']}><ClassManager /></ProtectedRoute>} />
+    <Route path="/admin/roadmaps" element={<ProtectedRoute allowedRoles={['Admin']}><RoadmapManager /></ProtectedRoute>} />
+    <Route path="/admin/revenue" element={<ProtectedRoute allowedRoles={['Admin']}><RevenueManager /></ProtectedRoute>} />
+    <Route path="/admin/groups" element={<ProtectedRoute allowedRoles={['Admin']}><GroupManager /></ProtectedRoute>} />
+    <Route path="/admin/user-history" element={<ProtectedRoute allowedRoles={['Admin']}><UserHistoryPage /></ProtectedRoute>} />
   </>
 );

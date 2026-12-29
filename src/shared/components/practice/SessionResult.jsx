@@ -1,11 +1,22 @@
 // src/components/SessionResult.jsx
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Typography, Flex, Card, Spin, Modal, Result, Progress, Tag } from 'antd';
+import { Award, ArrowRight, Map as MapIcon } from 'lucide-react';
 import { ALL_LEVELS, getRatingInfo } from '@/features/practice/flashcards/components/wordConstants';
 import { getUserMissions, updateMission } from '@/shared/services/missionService';
-import { updateUser } from '@/shared/services/userService';
-import { updateUserHistory } from '@/shared/services/historyService';
-import titlesData from '@/shared/data/titles.json';
+import { awardUserCoins } from '@/shared/services/userService';
+import { getUserHistory, updateUserHistory } from '@/shared/services/historyService';
+import { recordStudyActivity } from '@/shared/services/streakService';
+import {
+  getRoadmapById,
+  getUserRoadmapProgress,
+  loadContentAvailabilityMap,
+} from '@/features/roadmaps/services/roadmapService';
+import {
+  collectReferencedCatalogTypes,
+  evaluateRoadmapTree,
+} from '@/features/roadmaps/utils/roadmapUtils';
 
 const { Title, Text } = Typography;
 
@@ -22,12 +33,21 @@ const SessionResult = ({
   practiceMode = null,
   availableModes = null,
   extraActions = null,
+  skipSave = false,
 }) => {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const roadmapId = searchParams.get('roadmapId') || null;
+
   const rating = getRatingInfo(score);
   const [isCheckingMission, setIsCheckingMission] = useState(false);
   const [showMissionModal, setShowMissionModal] = useState(false);
+  const [showRankModal, setShowRankModal] = useState(false);
   const [missionResult, setMissionResult] = useState(null);
   const [practiceCoinsEarned, setPracticeCoinsEarned] = useState(0);
+  const [nextRoadmapTask, setNextRoadmapTask] = useState(null);
+  const [roadmapTitle, setRoadmapTitle] = useState('');
+  const processedKeyRef = useRef(null);
 
   // Retrieve user information for display
   const [userFullName, setUserFullName] = useState('');
@@ -45,10 +65,48 @@ const SessionResult = ({
     }
   }, []);
 
-  useEffect(() => {
-    const processResults = async () => {
-      if (!practiceId || !practiceType) return;
+  const loadNextRoadmapStep = async (userId) => {
+    if (!roadmapId || !userId) return;
+    try {
+      const [rm, history, progress] = await Promise.all([
+        getRoadmapById(roadmapId, false),
+        getUserHistory(userId, false),
+        getUserRoadmapProgress(userId, false),
+      ]);
+      if (!rm) return;
+      setRoadmapTitle(rm.shortTitle || rm.title || '');
+      const catalogTypes = collectReferencedCatalogTypes(rm);
+      const avail = await loadContentAvailabilityMap(catalogTypes, false);
+      const manualIds = progress?.[roadmapId]?.completedTaskIds || [];
+      const evaluated = evaluateRoadmapTree(rm, history || {}, manualIds, avail || {});
+      if (evaluated?.nextTask?.route) {
+        setNextRoadmapTask(evaluated.nextTask);
+      } else {
+        setNextRoadmapTask(null);
+      }
+    } catch {
+      // Non-critical convenience link
+    }
+  };
 
+  useEffect(() => {
+    if (skipSave || !practiceId || !practiceType) {
+      if (roadmapId) {
+        try {
+          const storageKey = localStorage.getItem('userSession') ? 'userSession' : 'user';
+          const user = JSON.parse(localStorage.getItem(storageKey) || 'null');
+          if (user?.id) loadNextRoadmapStep(user.id);
+        } catch {
+          // ignore
+        }
+      }
+      return;
+    }
+    const runKey = `${practiceId}::${practiceType}::${practiceMode || ''}::${score}`;
+    if (processedKeyRef.current === runKey) return;
+    processedKeyRef.current = runKey;
+
+    const processResults = async () => {
       setIsCheckingMission(true);
       try {
         const storageKey = localStorage.getItem('userSession') ? 'userSession' : 'user';
@@ -58,7 +116,11 @@ const SessionResult = ({
           setIsCheckingMission(false);
           return;
         }
-        let user = JSON.parse(userStr);
+        const user = JSON.parse(userStr);
+        if (!user?.id) {
+          setIsCheckingMission(false);
+          return;
+        }
 
         // 1. Process History & Practice Coins
         const historyResult = await updateUserHistory(user.id, {
@@ -76,7 +138,7 @@ const SessionResult = ({
           setPracticeCoinsEarned(historyEarned);
         }
 
-        // 2. Process Mission Coins
+        // 2. Process Mission Coins (case-insensitive check for 'đã chinh phục')
         let missionEarned = 0;
         let missionResultData = null;
         let updatePayload = null;
@@ -84,9 +146,10 @@ const SessionResult = ({
 
         if (['Flashcard', 'Quiz', 'Exam', 'Phonetic', 'Repair', 'Chem Quiz', 'Reading'].includes(practiceType)) {
           const missions = await getUserMissions(user.id, true);
-          pendingMission = missions.find(m => {
+          pendingMission = missions.find((m) => {
             const matchesId = m.practiceId === practiceId || m.readingId === practiceId;
-            const isPending = m.status !== 'đã chinh phục';
+            const normalizedStatus = String(m.status || '').trim().toLowerCase();
+            const isPending = normalizedStatus !== 'đã chinh phục';
             return matchesId && isPending;
           });
 
@@ -95,12 +158,12 @@ const SessionResult = ({
               typeof historyResult?.overallCompletion === 'number'
                 ? historyResult.overallCompletion
                 : score;
-            const currentPercentage = pendingMission.percentage || 0;
+            const currentPercentage = Number(pendingMission.percentage) || 0;
 
             if (newPercentage > currentPercentage) {
               const isCompleted = newPercentage >= 100;
-              const maxCoins = pendingMission.max_coins || 0;
-              const currentEarningCoins = pendingMission.earning_coins || 0;
+              const maxCoins = Number(pendingMission.max_coins) || 0;
+              const currentEarningCoins = Number(pendingMission.earning_coins) || 0;
               const expectedCoins = Math.floor(maxCoins * (newPercentage / 100));
               const newlyEarnedCoins = Math.max(0, expectedCoins - currentEarningCoins);
 
@@ -109,7 +172,7 @@ const SessionResult = ({
               updatePayload = {
                 percentage: newPercentage,
                 earning_coins: newTotalEarningCoins,
-                userId: user.id
+                userId: user.id,
               };
 
               if (isCompleted) {
@@ -119,50 +182,37 @@ const SessionResult = ({
                   updatePayload.earning_coins = maxCoins;
                 }
               } else {
-                updatePayload.status = 'Đang thực hiện';
+                updatePayload.status = 'Đang làm';
               }
 
               missionResultData = {
                 isCompleted,
-                missionName: pendingMission.title || 'this mission',
+                missionName: pendingMission.title || 'nhiệm vụ này',
                 previousPercent: Math.round(currentPercentage),
                 newPercent: Math.round(newPercentage),
                 gainedPercent: Math.round(newPercentage) - Math.round(currentPercentage),
                 newlyEarnedCoins: newlyEarnedCoins,
                 hasNewTitle: false,
-                newTitle: user.title
+                newTitle: user.title,
               };
             }
           }
         }
 
-        // 3. Update User Total Coins
+        // 3. Atomically Update User Total Coins via Firestore transaction
         const totalNewlyEarnedCoins = historyEarned + missionEarned;
         if (totalNewlyEarnedCoins > 0) {
-          const currentPersonalCoins = user.personal_coins || 0;
-          const newTotalCoins = currentPersonalCoins + totalNewlyEarnedCoins;
-          const newLevel = Math.floor(newTotalCoins / 100) + 1;
-
-          const titleObj = titlesData.find(t => newLevel >= t.minLevel && newLevel <= t.maxLevel);
-          const calculatedTitle = titleObj ? titleObj.title : titlesData[0].title;
-
-          if (calculatedTitle !== user.title) {
-            if (missionResultData) {
+          const awarded = await awardUserCoins(user.id, totalNewlyEarnedCoins);
+          if (awarded) {
+            if (awarded.hasNewTitle && missionResultData) {
               missionResultData.hasNewTitle = true;
-              missionResultData.newTitle = calculatedTitle;
+              missionResultData.newTitle = awarded.title;
             }
+            user.personal_coins = awarded.personal_coins;
+            user.level = awarded.level;
+            user.title = awarded.title;
+            localStorage.setItem(storageKey, JSON.stringify(user));
           }
-
-          await updateUser(user.id, {
-            personal_coins: newTotalCoins,
-            level: newLevel,
-            title: calculatedTitle
-          });
-
-          user.personal_coins = newTotalCoins;
-          user.level = newLevel;
-          user.title = calculatedTitle;
-          localStorage.setItem(storageKey, JSON.stringify(user));
         }
 
         // 4. Update Mission Doc & Trigger Modal
@@ -170,6 +220,14 @@ const SessionResult = ({
           await updateMission(pendingMission.id, updatePayload);
           setMissionResult(missionResultData);
           setShowMissionModal(true);
+        }
+
+        // 5. Record daily study streak
+        recordStudyActivity(user.id);
+
+        // 6. Compute next roadmap step if launched from a roadmap
+        if (roadmapId) {
+          await loadNextRoadmapStep(user.id);
         }
       } catch (error) {
         console.error("Error processing session results:", error);
@@ -179,144 +237,190 @@ const SessionResult = ({
     };
 
     processResults();
-  }, [practiceId, practiceType, practiceName, score, practiceMode]);
+  }, [practiceId, practiceType, practiceName, score, practiceMode, availableModes, skipSave, roadmapId]);
 
   // Formatted header string: "[User Name] - [Practice Name]"
-  const formattedPracticeHeader = [userFullName, practiceName || `${practiceType} Practice`]
+  const formattedPracticeHeader = [userFullName, practiceName || 'Bài luyện tập']
     .filter(Boolean)
     .join(' - ');
 
   return (
-    <Spin spinning={isCheckingMission} tip="Saving your progress..." size="large">
-      <div className="min-h-screen flex items-center justify-center p-3 sm:p-8">
-        {/* Isolated Session Result Card Frame */}
+    <Spin spinning={isCheckingMission} tip="Đang lưu tiến độ..." size="large">
+      <div className="min-h-[65vh] flex items-center justify-center p-2.5 sm:p-6">
+        {/* Compact Mobile-First Session Result Card */}
         <div
-          className="w-full max-w-[1000px] p-5 sm:p-9 rounded-2xl sm:rounded-3xl"
+          className="w-full max-w-[560px] p-5 sm:p-7 rounded-2xl sm:rounded-3xl"
           style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.96)',
+            backgroundColor: 'rgba(255, 255, 255, 0.97)',
             backdropFilter: 'blur(16px)',
-            boxShadow: '0 20px 40px rgba(0, 0, 0, 0.12)',
-            border: '1px solid rgba(255, 255, 255, 0.6)',
+            boxShadow: '0 16px 36px rgba(0, 0, 0, 0.12)',
+            border: '1px solid rgba(255, 255, 255, 0.7)',
           }}
         >
-          <div className="flex flex-wrap justify-center items-center gap-6 sm:gap-12">
-            {/* Left Side: Performance Summary */}
-            <Flex vertical align="center" gap="middle">
-              <img
-                src={rating.img}
-                alt={rating.title}
-                className="w-44 h-44 sm:w-72 sm:h-72 object-cover rounded-2xl shadow-md"
-              />
-              {formattedPracticeHeader && (
-                <Title level={4} style={{ margin: 0, color: '#1890ff', textAlign: 'center' }}>
-                  {formattedPracticeHeader}
-                </Title>
-              )}
-              <Title level={2} style={{ margin: 0, color: '#1f1f1f' }}>
+          <Flex vertical align="center" gap="middle">
+            <img
+              src={rating.img}
+              alt={rating.title}
+              className="w-32 h-32 sm:w-44 sm:h-44 object-cover rounded-2xl shadow-md"
+            />
+            {formattedPracticeHeader && (
+              <Title level={5} style={{ margin: 0, color: '#2563eb', textAlign: 'center' }}>
+                {formattedPracticeHeader}
+              </Title>
+            )}
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Title level={2} style={{ margin: 0, color: '#0f172a' }}>
                 {rating.title}: {score}/100
               </Title>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2">
               {practiceCoinsEarned > 0 && (
-                <Tag color="gold" style={{ fontSize: 15, padding: '3px 14px', marginTop: 2, borderRadius: 20 }}>
-                  +{practiceCoinsEarned} Coins Earned!
+                <Tag color="gold" style={{ fontSize: 14, padding: '2px 12px', margin: 0, borderRadius: 20 }}>
+                  +{practiceCoinsEarned} Xu
                 </Tag>
               )}
-              {resultMessage && (
-                <Text style={{ fontSize: 14, marginTop: 4, textAlign: 'center', maxWidth: 380, color: '#595959' }}>
-                  {resultMessage}
-                </Text>
-              )}
-              <Flex gap="small" wrap="wrap" justify="center" style={{ marginTop: 10 }}>
-                {extraActions}
-                <Button size="large" onClick={onBack} disabled={isCheckingMission}>
-                  {backText}
-                </Button>
-                <Button size="large" type="primary" onClick={onRestart} disabled={isCheckingMission}>
-                  {restartText}
-                </Button>
-              </Flex>
-            </Flex>
-
-            {/* Right Side: Tier Badges */}
-            <Flex vertical gap="small" align="center">
-              <Text strong style={{ fontSize: 16, display: 'block', marginBottom: 4, color: '#262626' }}>
-                Ranking Levels
+              <Button
+                size="small"
+                type="text"
+                icon={<Award size={14} />}
+                onClick={() => setShowRankModal(true)}
+                className="!text-slate-500 hover:!text-indigo-600 !font-medium"
+              >
+                Bảng cấp bậc
+              </Button>
+            </div>
+            {resultMessage && (
+              <Text style={{ fontSize: 14, textAlign: 'center', maxWidth: 440, color: '#475569' }}>
+                {resultMessage}
               </Text>
-              <Flex vertical gap="small" style={{ maxHeight: '460px', overflowY: 'auto', paddingRight: 6 }}>
-                {ALL_LEVELS.map(lvl => (
-                  <Card
-                    key={lvl.title}
-                    size="small"
-                    style={{
-                      width: 260,
-                      opacity: rating.title === lvl.title ? 1 : 0.6,
-                      borderColor: rating.title === lvl.title ? '#1677ff' : '#e8e8e8',
-                      backgroundColor: rating.title === lvl.title ? '#f0f5ff' : '#ffffff',
-                      boxShadow: rating.title === lvl.title ? '0 4px 12px rgba(22, 119, 255, 0.15)' : 'none',
-                      borderRadius: 12
-                    }}
-                  >
-                    <Flex align="center" gap="middle">
-                      <img
-                        src={lvl.img}
-                        alt={lvl.title}
-                        style={{ width: 48, height: 48, objectFit: 'cover', borderRadius: 8 }}
-                      />
-                      <Flex vertical>
-                        <Text strong style={{ color: '#262626' }}>{lvl.title}</Text>
-                        <Text type="secondary" style={{ fontSize: 12 }}>
-                          {lvl.min === lvl.max ? '100' : `${lvl.min}-${lvl.max}`} pts
-                        </Text>
-                      </Flex>
-                    </Flex>
-                  </Card>
-                ))}
-              </Flex>
+            )}
+
+            {/* Next Roadmap Task Primary CTA */}
+            {roadmapId && nextRoadmapTask?.route && (
+              <button
+                type="button"
+                disabled={isCheckingMission}
+                onClick={() => navigate(nextRoadmapTask.route)}
+                className="w-full mt-1 px-4 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] text-white font-bold text-sm sm:text-base flex items-center justify-between gap-2 shadow-md border-none cursor-pointer transition-all"
+              >
+                <span className="min-w-0 text-left truncate">
+                  <span className="block text-[11px] font-semibold text-indigo-100 uppercase tracking-wide">
+                    Bài tiếp theo trong lộ trình
+                  </span>
+                  <span className="truncate block">{nextRoadmapTask.displayTitle}</span>
+                </span>
+                <ArrowRight size={18} className="shrink-0" />
+              </button>
+            )}
+
+            <Flex gap="small" wrap="wrap" justify="center" style={{ marginTop: 4, width: '100%' }}>
+              {extraActions}
+              {roadmapId && (
+                <Button
+                  size="large"
+                  icon={<MapIcon size={16} />}
+                  onClick={() => navigate(`/roadmap/${encodeURIComponent(roadmapId)}`)}
+                  disabled={isCheckingMission}
+                >
+                  {roadmapTitle ? `Về ${roadmapTitle}` : 'Về lộ trình'}
+                </Button>
+              )}
+              <Button size="large" onClick={onBack} disabled={isCheckingMission}>
+                {backText}
+              </Button>
+              <Button
+                size="large"
+                type={roadmapId && nextRoadmapTask?.route ? 'default' : 'primary'}
+                onClick={onRestart}
+                disabled={isCheckingMission}
+              >
+                {restartText}
+              </Button>
             </Flex>
-          </div>
+          </Flex>
         </div>
       </div>
+
+      {/* On-demand Ranking Levels Modal */}
+      <Modal
+        open={showRankModal}
+        onCancel={() => setShowRankModal(false)}
+        footer={null}
+        centered
+        width={380}
+        title="Bảng xếp hạng cấp bậc"
+      >
+        <div className="flex flex-col gap-2 max-h-[65vh] overflow-y-auto pr-1 pt-1">
+          {ALL_LEVELS.map((lvl) => (
+            <Card
+              key={lvl.title}
+              size="small"
+              style={{
+                opacity: rating.title === lvl.title ? 1 : 0.65,
+                borderColor: rating.title === lvl.title ? '#2563eb' : '#e2e8f0',
+                backgroundColor: rating.title === lvl.title ? '#eff6ff' : '#ffffff',
+                borderRadius: 12,
+              }}
+            >
+              <Flex align="center" gap="middle">
+                <img
+                  src={lvl.img}
+                  alt={lvl.title}
+                  style={{ width: 42, height: 42, objectFit: 'cover', borderRadius: 8 }}
+                />
+                <Flex vertical>
+                  <Text strong style={{ color: '#0f172a' }}>{lvl.title}</Text>
+                  <Text type="secondary" style={{ fontSize: 12 }}>
+                    {lvl.min === lvl.max ? '100' : `${lvl.min}-${lvl.max}`} điểm
+                  </Text>
+                </Flex>
+              </Flex>
+            </Card>
+          ))}
+        </div>
+      </Modal>
 
       <Modal
         open={showMissionModal}
         centered
-        width={600}
+        width={520}
         closable={false}
         maskClosable={false}
         footer={[
           <Button key="awesome" type="primary" size="large" onClick={() => setShowMissionModal(false)}>
-            Awesome!
-          </Button>
+            Tuyệt vời!
+          </Button>,
         ]}
       >
         <Result
           status="success"
           title={missionResult?.isCompleted ? "Hoàn thành nhiệm vụ!" : "Tiến trình nhiệm vụ"}
           subTitle={
-            <div style={{ marginTop: 20 }}>
+            <div style={{ marginTop: 16 }}>
               {missionResult?.hasNewTitle && (
-                <div style={{ padding: '15px', background: '#fffbe6', border: '1px solid #ffe58f', borderRadius: '8px', marginBottom: '20px' }}>
-                  <Text style={{ fontSize: 20, display: 'block', color: '#faad14', fontWeight: 'bold' }}>
-                    Incredible! You've been promoted to Title: {missionResult.newTitle}!
+                <div style={{ padding: '12px', background: '#fffbe6', border: '1px solid #ffe58f', borderRadius: '8px', marginBottom: '16px' }}>
+                  <Text style={{ fontSize: 16, display: 'block', color: '#d48806', fontWeight: 'bold' }}>
+                    Chúc mừng! Bạn vừa thăng hạng danh hiệu: {missionResult.newTitle}!
                   </Text>
                 </div>
               )}
               {missionResult?.gainedPercent > 0 && (
-                <Text style={{ fontSize: 18, display: 'block', marginBottom: 10, color: '#52c41a', fontWeight: 'bold' }}>
-                  +{missionResult.gainedPercent} Points Gained!
+                <Text style={{ fontSize: 16, display: 'block', marginBottom: 8, color: '#16a34a', fontWeight: 'bold' }}>
+                  +{missionResult.gainedPercent}% tiến độ!
                 </Text>
               )}
               {missionResult?.newlyEarnedCoins > 0 && (
-                <Text style={{ fontSize: 18, display: 'block', marginBottom: 20, color: '#faad14', fontWeight: 'bold' }}>
-                  You earned {missionResult.newlyEarnedCoins} coins from this mission!
+                <Text style={{ fontSize: 16, display: 'block', marginBottom: 16, color: '#d97706', fontWeight: 'bold' }}>
+                  Nhận thêm {missionResult.newlyEarnedCoins} Xu từ nhiệm vụ này!
                 </Text>
               )}
               <Flex vertical gap="small">
-                <Text type="secondary">Your Progress:</Text>
+                <Text type="secondary">Tiến độ hiện tại:</Text>
                 <Progress
                   percent={missionResult?.newPercent}
                   success={{ percent: missionResult?.previousPercent }}
                   status={missionResult?.isCompleted ? "success" : "active"}
-                  size={['100%', 20]}
+                  size={['100%', 18]}
                 />
               </Flex>
             </div>

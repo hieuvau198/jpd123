@@ -49,7 +49,7 @@ const FlashcardCard = ({ currentCard, isFlipped, isFlagged, onFlip, onManualSpee
           <div className="text-center w-full min-h-[24px] flex items-center justify-center">
             {currentCard.ipa && (
               <Text className="text-slate-400 font-mono text-sm sm:text-base tracking-wide">
-                /{currentCard.ipa}/
+                /{String(currentCard.ipa).trim().replace(/^\/+|\/+$/g, '')}/
               </Text>
             )}
           </div>

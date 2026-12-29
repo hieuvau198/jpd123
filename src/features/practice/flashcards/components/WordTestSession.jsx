@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import SessionResult from '@/shared/components/practice/SessionResult';
 import { speakText } from '@/shared/utils/speechUtils';
+import { recordVocabSrsBatch } from '@/shared/services/vocabSrsService';
 import { buildWordTestQuestions } from './studying/wordStudyingUtils';
 import { useStudyingExitGuard, isFullscreenSupported } from './studying/useStudyingExitGuard';
 
@@ -67,6 +68,25 @@ const WordTestSession = ({ data, onBack }) => {
 
   const currentQ = questions[currentIndex];
 
+  const srsRecordedRef = useRef(false);
+
+  useEffect(() => {
+    if (!isFinished || srsRecordedRef.current || questions.length === 0) return;
+    srsRecordedRef.current = true;
+    const entries = questions
+      .filter((q) => q?.word?.origin)
+      .map((q) => ({
+        deckId: data?.id,
+        deckTitle: data?.shortTitle || data?.title || '',
+        origin: q.word.origin,
+        def: q.word.def || '',
+        pos: q.word.pos || '',
+        ipa: q.word.spell || q.word.ipa || '',
+        isCorrect: !wrongIds.has(q.questionKey),
+      }));
+    recordVocabSrsBatch(entries);
+  }, [isFinished, questions, wrongIds, data?.id, data?.shortTitle, data?.title]);
+
   const advanceNext = useCallback(() => {
     if (advancingRef.current) return;
     advancingRef.current = true;
@@ -101,11 +121,25 @@ const WordTestSession = ({ data, onBack }) => {
 
     speakText(currentQ.word.origin, 'en-US');
 
-    const delay = isCorrect ? 850 : 9600;
-    timerRef.current = setTimeout(() => {
-      advanceNext();
-    }, delay);
+    if (isCorrect) {
+      timerRef.current = setTimeout(() => {
+        advanceNext();
+      }, 750);
+    }
   };
+
+  useEffect(() => {
+    if (selectedAnswer === null || !currentQ) return;
+    if (selectedAnswer === currentQ.correctAnswer) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        advanceNext();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedAnswer, currentQ, advanceNext]);
 
   const handleRestart = () => {
     if (timerRef.current) clearTimeout(timerRef.current);
@@ -151,6 +185,7 @@ const WordTestSession = ({ data, onBack }) => {
         practiceId={data.id}
         practiceType="Flashcard"
         practiceName={data.title}
+        practiceMode="test"
       />
     );
   }

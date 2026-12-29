@@ -29,9 +29,10 @@ const ProfileMissions = ({ currentUser }) => {
     let userId = currentUser?.id;
     if (!userId) {
       try {
-        const storedUser = JSON.parse(localStorage.getItem('user'));
+        const raw = localStorage.getItem('userSession') || localStorage.getItem('user');
+        const storedUser = raw ? JSON.parse(raw) : null;
         userId = storedUser?.id || localStorage.getItem('userId');
-      } catch (e) {
+      } catch {
         userId = localStorage.getItem('userId');
       }
     }

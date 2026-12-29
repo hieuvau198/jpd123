@@ -10,6 +10,13 @@ import { getExamAttemptsForExam } from '@/features/practice/exams/services/examA
 import { requestFullscreenSafe } from '@/features/practice/flashcards/components/studying/useStudyingExitGuard';
 import { useSmartBack } from '@/shared/hooks/useSmartBack';
 
+const normalizeExamModeParam = (raw) => {
+  const val = String(raw || '').trim().toLowerCase();
+  if (val === 'real' || val === 'real_exam') return 'real';
+  if (val === 'practice' || val === 'exam_practice') return 'practice';
+  return null;
+};
+
 const ExamDetail = () => {
   const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -17,29 +24,54 @@ const ExamDetail = () => {
   const tagParam = searchParams.get('tag');
   const groupParam = searchParams.get('group');
   const modeParam = searchParams.get('mode');
+  const practiceWrongParam = searchParams.get('practiceWrong');
+  const initialWrongIds = useMemo(
+    () =>
+      practiceWrongParam
+        ? practiceWrongParam
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : null,
+    [practiceWrongParam]
+  );
+
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [savedAttempts, setSavedAttempts] = useState({ real: null, practice: null });
   const [reviewState, setReviewState] = useState(null);
+  const [practiceWrongIds, setPracticeWrongIds] = useState(() => initialWrongIds);
   const [mode, setMode] = useState(() =>
-    modeParam === 'real' || modeParam === 'practice' ? modeParam : null
+    initialWrongIds && initialWrongIds.length > 0
+      ? 'practice_wrong'
+      : normalizeExamModeParam(modeParam)
   );
 
   const fallbackPath = useMemo(() => {
+    const roadmapParam = searchParams.get('roadmapId');
+    if (roadmapParam) {
+      return `/roadmap/${encodeURIComponent(roadmapParam)}`;
+    }
     const qs = new URLSearchParams();
     if (gradeParam) qs.set('grade', gradeParam);
     if (tagParam) qs.set('tag', tagParam);
     if (groupParam) qs.set('group', groupParam);
     const queryStr = qs.toString();
     return queryStr ? `/exams?${queryStr}` : '/exams';
-  }, [gradeParam, tagParam, groupParam]);
+  }, [gradeParam, tagParam, groupParam, searchParams]);
 
   const handleBackToList = useSmartBack(fallbackPath);
 
   useEffect(() => {
-    setMode(modeParam === 'real' || modeParam === 'practice' ? modeParam : null);
+    if (initialWrongIds && initialWrongIds.length > 0) {
+      setPracticeWrongIds(initialWrongIds);
+      setMode('practice_wrong');
+    } else {
+      setMode(normalizeExamModeParam(modeParam));
+      setPracticeWrongIds(null);
+    }
     setReviewState(null);
-  }, [id, modeParam]);
+  }, [id, modeParam, initialWrongIds]);
 
   useEffect(() => {
     const fetchExam = async () => {
@@ -64,6 +96,7 @@ const ExamDetail = () => {
   const handleBackToModeSelector = () => {
     setMode(null);
     setReviewState(null);
+    setPracticeWrongIds(null);
     if (modeParam) {
       const nextParams = new URLSearchParams(searchParams);
       nextParams.delete('mode');
@@ -75,13 +108,24 @@ const ExamDetail = () => {
   const handleSelectMode = (selectedMode) => {
     requestFullscreenSafe();
     setReviewState(null);
+    setPracticeWrongIds(null);
     setMode(selectedMode);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  const handlePracticeWrong = (wrongIds = []) => {
+    if (!Array.isArray(wrongIds) || wrongIds.length === 0) return;
+    requestFullscreenSafe();
+    setReviewState(null);
+    setPracticeWrongIds(wrongIds);
+    setMode('practice_wrong');
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
   const handleReviewAttempt = (attempt, filter = 'all') => {
     if (!attempt) return;
     setReviewState({ attempt, filter });
+    setPracticeWrongIds(null);
     setMode('review');
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
@@ -125,6 +169,7 @@ const ExamDetail = () => {
         initialReviewFilter={reviewState.filter || 'all'}
         onHome={handleBackToModeSelector}
         onRetryMode={() => handleSelectMode(sourceMode)}
+        onPracticeWrong={handlePracticeWrong}
       />
     );
   }
@@ -136,6 +181,20 @@ const ExamDetail = () => {
         data={data}
         onHome={handleBackToModeSelector}
         onAttemptSaved={handleAttemptSaved}
+        onPracticeWrong={handlePracticeWrong}
+      />
+    );
+  }
+
+  if (mode === 'practice_wrong' && Array.isArray(practiceWrongIds) && practiceWrongIds.length > 0) {
+    return (
+      <ExamPracticeSession
+        key={`${data.id}-practice-wrong-${practiceWrongIds.length}`}
+        data={data}
+        onlyQuestionIds={practiceWrongIds}
+        onHome={handleBackToModeSelector}
+        onSwitchToRealExam={() => handleSelectMode('real')}
+        onReviewAttempt={handleReviewAttempt}
       />
     );
   }

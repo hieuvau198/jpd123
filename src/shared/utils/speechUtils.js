@@ -1,5 +1,5 @@
 // src/utils/speechUtils.js
-export const speakText = (text, lang = 'en-US') => {
+export const speakText = (text, lang = 'en-US', rate = 0.9) => {
   if (
     !text ||
     typeof window === 'undefined' ||
@@ -13,7 +13,7 @@ export const speakText = (text, lang = 'en-US') => {
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = lang;
-    utterance.rate = 0.9;
+    utterance.rate = Number(rate) > 0 ? Number(rate) : 0.9;
 
     const voices = typeof window.speechSynthesis.getVoices === 'function'
       ? window.speechSynthesis.getVoices()

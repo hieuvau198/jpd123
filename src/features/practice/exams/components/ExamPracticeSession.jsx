@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Button, Drawer, Badge, Modal } from 'antd';
+import { Button, Drawer, Badge, Modal, message } from 'antd';
 import {
   ArrowLeft,
   ArrowRight,
@@ -32,6 +32,12 @@ import {
   shuffleArray,
 } from './examUtils';
 import { saveExamAttempt } from '../services/examAttemptService';
+import { loadExamDraft, saveExamDraft, clearExamDraft } from '../services/examDraftStorage';
+import {
+  recordUserMistakes,
+  resolveUserMistakes,
+  makeMistakeKey,
+} from '@/shared/services/mistakeService';
 import useIsMobile from '@/shared/hooks/useIsMobile';
 import SectionPrepView from './SectionPrepView';
 import MultipleChoiceQuestion from './questions/MultipleChoiceQuestion';
@@ -105,10 +111,24 @@ const ExamPracticeSession = ({
   onSwitchToRealExam,
   onReviewAttempt = null,
   onAttemptSaved = null,
+  onlyQuestionIds = null,
 }) => {
-  const [practiceQuestions, setPracticeQuestions] = useState(() =>
-    flattenExamQuestions(data, { shuffleWithinSection: true })
+  const isSubsetDrill = Array.isArray(onlyQuestionIds) && onlyQuestionIds.length > 0;
+
+  const restoredDraft = useMemo(
+    () => (!isSubsetDrill && data?.id ? loadExamDraft(data.id, 'practice') : null),
+    [isSubsetDrill, data?.id]
   );
+
+  const [practiceQuestions, setPracticeQuestions] = useState(() => {
+    const all = flattenExamQuestions(data, { shuffleWithinSection: true });
+    if (isSubsetDrill) {
+      const targetSet = new Set(onlyQuestionIds.map(String));
+      const filtered = all.filter((q) => targetSet.has(String(q.qId)));
+      return filtered.length > 0 ? filtered : all;
+    }
+    return all;
+  });
   const totalQuestions = practiceQuestions.length;
 
   const questionsBySection = useMemo(() => {
@@ -126,16 +146,23 @@ const ExamPracticeSession = ({
   });
 
   const sections = useMemo(() => data?.sections || [], [data]);
-  const [queue, setQueue] = useState(practiceQuestions);
+  const [queue, setQueue] = useState(() => {
+    if (restoredDraft?.masteredIds?.length > 0) {
+      const masteredSet = new Set(restoredDraft.masteredIds);
+      const remaining = practiceQuestions.filter((q) => !masteredSet.has(q.qId));
+      return remaining.length > 0 ? remaining : practiceQuestions;
+    }
+    return practiceQuestions;
+  });
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [round, setRound] = useState(1);
+  const [round, setRound] = useState(() => Number(restoredDraft?.round) || 1);
   // phase: 'section_intro' | 'practicing' | 'retry_transition' | 'completed'
   const [phase, setPhase] = useState(() => {
     if (practiceQuestions.length === 0) return 'completed';
     return 'practicing';
   });
 
-  const [currentAnswer, setCurrentAnswer] = useState(() => getInitialAnswer(practiceQuestions[0]));
+  const [currentAnswer, setCurrentAnswer] = useState(() => getInitialAnswer(queue[0]));
   const [checked, setChecked] = useState(false);
   const [currentResult, setCurrentResult] = useState(null);
 
@@ -143,24 +170,55 @@ const ExamPracticeSession = ({
   const [attemptedInRound, setAttemptedInRound] = useState({});
   const [seenPrepSections, setSeenPrepSections] = useState(() => new Set());
   const [expandedSectionIdx, setExpandedSectionIdx] = useState(
-    () => practiceQuestions[0]?.sectionIndex ?? 0
+    () => queue[0]?.sectionIndex ?? 0
   );
-  const [firstAttemptResults, setFirstAttemptResults] = useState({});
-  const [firstAttemptAnswers, setFirstAttemptAnswers] = useState({});
-  const [firstAttemptHintIds, setFirstAttemptHintIds] = useState(() => new Set());
+  const [firstAttemptResults, setFirstAttemptResults] = useState(
+    () => restoredDraft?.firstAttemptResults || {}
+  );
+  const [firstAttemptAnswers, setFirstAttemptAnswers] = useState(
+    () => restoredDraft?.firstAttemptAnswers || {}
+  );
+  const [firstAttemptHintIds, setFirstAttemptHintIds] = useState(
+    () => new Set(Array.isArray(restoredDraft?.firstAttemptHintIds) ? restoredDraft.firstAttemptHintIds : [])
+  );
   const [revealedHintCount, setRevealedHintCount] = useState(0);
   const [rewriteWordsShown, setRewriteWordsShown] = useState(0);
   const [roundRecords, setRoundRecords] = useState({});
   const [savedPracticeAttempt, setSavedPracticeAttempt] = useState(null);
   const savedCompletionRef = useRef(false);
-  const [masteredIds, setMasteredIds] = useState(() => new Set());
-  const [solvedAnswers, setSolvedAnswers] = useState({});
+  const [masteredIds, setMasteredIds] = useState(
+    () => new Set(Array.isArray(restoredDraft?.masteredIds) ? restoredDraft.masteredIds : [])
+  );
+  const [solvedAnswers, setSolvedAnswers] = useState(
+    () => restoredDraft?.solvedAnswers || {}
+  );
   const [roundCorrectCount, setRoundCorrectCount] = useState(0);
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const startedAtRef = useRef(
+    Number(restoredDraft?.startedAt) > 0 ? Number(restoredDraft.startedAt) : Date.now()
+  );
+  const [elapsedSeconds, setElapsedSeconds] = useState(() =>
+    Number(restoredDraft?.startedAt) > 0
+      ? Math.max(0, Math.floor((Date.now() - Number(restoredDraft.startedAt)) / 1000))
+      : 0
+  );
   const [infoDrawerOpen, setInfoDrawerOpen] = useState(false);
   const [prepModalOpen, setPrepModalOpen] = useState(false);
+  const draftNotifiedRef = useRef(false);
 
   const isCompactViewport = useIsMobile(1024);
+
+  useEffect(() => {
+    if (
+      !isSubsetDrill &&
+      !draftNotifiedRef.current &&
+      restoredDraft &&
+      (restoredDraft.masteredIds?.length > 0 ||
+        Object.keys(restoredDraft.firstAttemptAnswers || {}).length > 0)
+    ) {
+      draftNotifiedRef.current = true;
+      message.info('Đã khôi phục tiến độ luyện đề đang làm dở của bạn');
+    }
+  }, [isSubsetDrill, restoredDraft]);
 
   const queueIndexByQId = useMemo(() => {
     const map = {};
@@ -184,17 +242,56 @@ const ExamPracticeSession = ({
 
   useEffect(() => {
     requestFullscreenSafe();
+    document.body.setAttribute('data-hide-navbar', 'true');
+    window.dispatchEvent(new Event('navbarVisibilityChange'));
     return () => {
+      document.body.removeAttribute('data-hide-navbar');
+      window.dispatchEvent(new Event('navbarVisibilityChange'));
       exitFullscreenSafe();
     };
   }, []);
 
+  // Auto-save practice draft whenever progress updates
+  useEffect(() => {
+    if (isSubsetDrill || phase === 'completed' || !data?.id) return;
+    if (masteredIds.size === 0 && Object.keys(firstAttemptAnswers).length === 0) return;
+    saveExamDraft(data.id, 'practice', {
+      round,
+      startedAt: startedAtRef.current,
+      masteredIds: [...masteredIds],
+      solvedAnswers,
+      firstAttemptAnswers,
+      firstAttemptResults,
+      firstAttemptHintIds: [...firstAttemptHintIds],
+    });
+  }, [
+    isSubsetDrill,
+    phase,
+    data?.id,
+    round,
+    masteredIds,
+    solvedAnswers,
+    firstAttemptAnswers,
+    firstAttemptResults,
+    firstAttemptHintIds,
+  ]);
+
+  // Wall-clock timer resilient to mobile lock/background
   useEffect(() => {
     if (phase === 'completed') return;
-    const interval = setInterval(() => {
-      setElapsedSeconds((prev) => prev + 1);
-    }, 1000);
-    return () => clearInterval(interval);
+    const syncElapsed = () => {
+      setElapsedSeconds(Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000)));
+    };
+    syncElapsed();
+    const interval = setInterval(syncElapsed, 1000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') syncElapsed();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [phase]);
 
   const activeItem =
@@ -394,16 +491,22 @@ const ExamPracticeSession = ({
   };
 
   const handleRestart = () => {
-    const freshQueue = flattenExamQuestions(data, { shuffleWithinSection: true });
-    setPracticeQuestions(freshQueue);
-    setQueue(freshQueue);
+    if (!isSubsetDrill && data?.id) clearExamDraft(data.id, 'practice');
+    startedAtRef.current = Date.now();
+    const allFresh = flattenExamQuestions(data, { shuffleWithinSection: true });
+    const freshQueue = isSubsetDrill
+      ? allFresh.filter((q) => new Set(onlyQuestionIds.map(String)).has(String(q.qId)))
+      : allFresh;
+    const effectiveQueue = freshQueue.length > 0 ? freshQueue : allFresh;
+    setPracticeQuestions(effectiveQueue);
+    setQueue(effectiveQueue);
     setCurrentIndex(0);
     setRound(1);
     setNextRoundWrong([]);
     setAttemptedInRound({});
     setRoundRecords({});
     setSeenPrepSections(new Set());
-    setExpandedSectionIdx(freshQueue[0]?.sectionIndex ?? 0);
+    setExpandedSectionIdx(effectiveQueue[0]?.sectionIndex ?? 0);
     setFirstAttemptResults({});
     setFirstAttemptAnswers({});
     setFirstAttemptHintIds(new Set());
@@ -415,10 +518,10 @@ const ExamPracticeSession = ({
     setSolvedAnswers({});
     setRoundCorrectCount(0);
     setElapsedSeconds(0);
-    setCurrentAnswer(getInitialAnswer(freshQueue[0]));
+    setCurrentAnswer(getInitialAnswer(effectiveQueue[0]));
     setChecked(false);
     setCurrentResult(null);
-    setPhase(freshQueue.length === 0 ? 'completed' : 'practicing');
+    setPhase(effectiveQueue.length === 0 ? 'completed' : 'practicing');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -460,9 +563,55 @@ const ExamPracticeSession = ({
   useEffect(() => {
     if (phase !== 'completed' || totalQuestions === 0 || savedCompletionRef.current) return;
     savedCompletionRef.current = true;
+    if (!isSubsetDrill && data?.id) clearExamDraft(data.id, 'practice');
+
+    if (isSubsetDrill) {
+      // Student completed a focused wrong-question drill -> resolve mastered mistakes!
+      const resolvedKeys = practiceQuestions
+        .filter((it) => firstAttemptResults[it.qId]?.isCorrect && !firstAttemptHintIds.has(it.qId))
+        .map((it) => makeMistakeKey('exam', data?.id, it.qId));
+      if (resolvedKeys.length > 0) {
+        resolveUserMistakes(resolvedKeys, { forceResolve: true });
+      }
+      return;
+    }
+
+    // Record first-attempt wrong questions into Mistake Bank
+    if (data?.id) {
+      const wrongEntries = practiceQuestions
+        .filter((it) => firstAttemptResults[it.qId] && !firstAttemptResults[it.qId].isCorrect)
+        .map((it) => {
+          const res = firstAttemptResults[it.qId];
+          return {
+            sourceType: 'exam',
+            sourceId: data.id,
+            sourceTitle: data.shortTitle || data.title || data.id,
+            questionId: it.qId,
+            questionNumber: it.number,
+            subject: data.subject || 'Tiếng Anh',
+            sectionType: it.type || '',
+            sectionTitle: it.sectionTitle || '',
+            prompt:
+              it.question?.prompt ||
+              it.question?.sentence ||
+              it.question?.question ||
+              it.question?.original_sentence ||
+              '',
+            userDisplay: res?.userDisplay || '',
+            correctDisplay: res?.correctDisplay || '',
+            explanation: it.question?.explanation || '',
+          };
+        });
+      if (wrongEntries.length > 0) {
+        recordUserMistakes(wrongEntries);
+      }
+    }
 
     const answersToSave =
       Object.keys(firstAttemptAnswers).length > 0 ? firstAttemptAnswers : solvedAnswers;
+    const selfReliantCount = Object.entries(firstAttemptResults).filter(
+      ([qId, res]) => res?.isCorrect && !firstAttemptHintIds.has(qId)
+    ).length;
 
     saveExamAttempt({
       examId: data?.id,
@@ -475,7 +624,13 @@ const ExamPracticeSession = ({
       totalCorrect: firstAttemptCorrect,
       totalWrong: firstAttemptWrong,
       totalQuestions,
+      hintUsageCount: firstAttemptHintIds.size,
+      hintUsedIds: [...firstAttemptHintIds],
+      selfReliantCorrect: selfReliantCount,
     }).then((saved) => {
+      if (saved?._pendingSync) {
+        message.warning('Mạng chập chờn — kết quả luyện tập đã lưu trên máy và sẽ tự đồng bộ khi có mạng.');
+      }
       if (saved) {
         setSavedPracticeAttempt(saved);
         if (onAttemptSaved) onAttemptSaved(saved);
@@ -483,8 +638,11 @@ const ExamPracticeSession = ({
     });
   }, [
     phase,
+    isSubsetDrill,
     totalQuestions,
     firstAttemptAnswers,
+    firstAttemptResults,
+    firstAttemptHintIds,
     solvedAnswers,
     data?.id,
     data?.title,
@@ -1333,6 +1491,8 @@ const ExamPracticeSession = ({
             practiceId={data?.id}
             practiceType="Exam"
             practiceName={data?.title}
+            practiceMode="practice"
+            skipSave={isSubsetDrill}
             extraActions={
               onReviewAttempt ? (
                 <Button
@@ -1363,16 +1523,16 @@ const ExamPracticeSession = ({
         </div>
       </div>
 
-      {/* Compact floating info button on narrow screens (< xl) */}
+      {/* Compact floating info button on narrow screens (< xl) — lifted above bottom Check/Next bar */}
       {phase !== 'section_intro' && !prepModalOpen && (
-        <div className="fixed bottom-5 right-5 z-40 xl:hidden">
+        <div className="fixed bottom-20 right-3 z-40 xl:hidden">
           <Badge count={`${masteredIds.size}/${totalQuestions}`} color="#059669" offset={[-6, 4]}>
             <Button
               type="primary"
-              size="large"
-              icon={<LayoutGrid size={18} />}
+              size="middle"
+              icon={<LayoutGrid size={16} />}
               onClick={() => setInfoDrawerOpen(true)}
-              className="!h-12 !px-4 !rounded-full !bg-emerald-600 hover:!bg-emerald-500 !border-2 !border-white shadow-2xl font-bold"
+              className="!h-10 !px-3.5 !rounded-full !bg-emerald-600/95 hover:!bg-emerald-500 !border-2 !border-white shadow-xl font-bold"
             >
               Thông tin
             </Button>

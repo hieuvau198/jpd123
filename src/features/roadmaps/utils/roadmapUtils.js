@@ -215,6 +215,29 @@ export const computeRoadmapStructureStats = (roadmap) => {
   };
 };
 
+export const resolveTaskRouteMode = (task = {}) => {
+  const type = String(task.type || '').trim();
+  const rawMode = String(task.mode || '').trim().toLowerCase();
+  if (!rawMode) return null;
+
+  if (type === 'quiz') {
+    if (rawMode === 'learn' || rawMode === 'practice') return rawMode;
+    return null;
+  }
+  if (type === 'exam') {
+    if (rawMode === 'real' || rawMode === 'real_exam') return 'real';
+    if (rawMode === 'practice' || rawMode === 'exam_practice') return 'practice';
+    return null;
+  }
+  if (type === 'flashcard') {
+    if (rawMode === 'study' || rawMode === 'studying') return 'studying';
+    if (rawMode === 'test') return 'test';
+    if (rawMode === 'flashcard' || rawMode === 'view') return 'view';
+    return null;
+  }
+  return null;
+};
+
 /**
  * Evaluates a single task against user history, manual completions, and live content availability.
  */
@@ -222,15 +245,19 @@ export const evaluateTaskState = (
   task,
   userHistory = {},
   manualCompletedSet = new Set(),
-  availabilityMap = null
+  availabilityMap = null,
+  roadmapId = null
 ) => {
   const cfg = ROADMAP_TASK_TYPE_MAP[task.type] || ROADMAP_TASK_TYPE_MAP.flashcard;
   const isNote = task.type === 'note' || !cfg.catalogType;
-  const quizTaskMode =
-    task.type === 'quiz' && (task.mode === 'learn' || task.mode === 'practice')
-      ? task.mode
-      : null;
-  const routeQuery = quizTaskMode ? `?mode=${quizTaskMode}` : '';
+  const resolvedMode = resolveTaskRouteMode(task);
+  const quizTaskMode = task.type === 'quiz' ? resolvedMode : null;
+
+  const qs = new URLSearchParams();
+  if (resolvedMode) qs.set('mode', resolvedMode);
+  if (roadmapId) qs.set('roadmapId', String(roadmapId));
+  const queryStr = qs.toString();
+  const routeQuery = queryStr ? `?${queryStr}` : '';
   const route = !isNote && task.targetId ? getPracticeRoute(task.type, task.targetId, routeQuery) : null;
 
   let isAvailable = isNote;
@@ -309,6 +336,18 @@ export const evaluateTaskState = (
           modeProgressSummary = `${passedModesCount}/${expectedModes.length} chế độ`;
         }
       }
+    } else if (
+      (task.type === 'exam' || task.type === 'flashcard') &&
+      resolvedMode &&
+      resolvedMode !== 'view' &&
+      historyModes &&
+      historyModes[resolvedMode]
+    ) {
+      const modeEntry = historyModes[resolvedMode];
+      bestScore = Number(modeEntry.completion) || 0;
+      attempts = Number(modeEntry.attempts) || 0;
+      lastAccessed = modeEntry?.lastAccessed || lastAccessed;
+      isAutoCompleted = bestScore >= passThreshold;
     } else {
       isAutoCompleted = bestScore >= passThreshold;
     }
@@ -330,6 +369,7 @@ export const evaluateTaskState = (
     displayTitle: task.title || liveTitle || task.targetId || 'Nhiệm vụ',
     liveTitle,
     route,
+    resolvedMode,
     isNote,
     isAvailable,
     bestScore,
@@ -365,7 +405,7 @@ export const evaluateRoadmapTree = (
       const currentPath = [...ancestorPath, { id: node.id, code: node.code, title: node.title }];
 
       const evaluatedTasks = (node.tasks || []).map((task) => {
-        const evalTask = evaluateTaskState(task, userHistory, manualSet, availabilityMap);
+        const evalTask = evaluateTaskState(task, userHistory, manualSet, availabilityMap, normalized.id);
         if (
           !nextTask &&
           evalTask.required &&

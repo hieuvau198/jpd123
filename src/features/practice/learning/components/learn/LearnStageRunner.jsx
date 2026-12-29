@@ -37,6 +37,7 @@ const LearnStageRunner = ({
   availableModes = null,
   stages = [],
   completedStageIds = [],
+  persistedStageScores = {},
   onMarkStageCompleted,
   onResetAllProgress,
   onBackToTheory,
@@ -207,14 +208,15 @@ const LearnStageRunner = ({
     const correctCount = Object.values(recs).filter((r) => r?.gradeResult?.isCorrect).length;
     const totalCount = questions.length;
     const percent = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 100;
+    const stageScoreEntry = { correct: correctCount, total: totalCount, percent };
 
     setStageScoreMap((prev) => ({
       ...prev,
-      [currentStageKey]: { correct: correctCount, total: totalCount, percent },
+      [currentStageKey]: stageScoreEntry,
     }));
 
     if (percent >= passThreshold) {
-      onMarkStageCompleted?.(currentStage.id);
+      onMarkStageCompleted?.(currentStage.id, stageScoreEntry);
     }
     setShowTheoryPeek(false);
     setPhase('stage_result');
@@ -342,9 +344,23 @@ const LearnStageRunner = ({
 
   // Final Lesson Completion Screen + Full Multi-Stage Review
   if (phase === 'completed') {
-    const scoreEntries = Object.values(stageScoreMap);
-    const totalCorrect = scoreEntries.reduce((s, r) => s + r.correct, 0);
-    const totalQs = scoreEntries.reduce((s, r) => s + r.total, 0);
+    let totalCorrect = 0;
+    let totalQs = 0;
+    stages.forEach((stage, idx) => {
+      const sKey = getStageKey(stage, idx);
+      const qCount = Array.isArray(stage?.questions) ? stage.questions.length : 0;
+      totalQs += qCount;
+      const sessionScore = stageScoreMap[sKey];
+      const savedScore = persistedStageScores?.[stage?.id];
+      if (sessionScore) {
+        totalCorrect += Math.min(qCount, Number(sessionScore.correct) || 0);
+      } else if (savedScore) {
+        totalCorrect += Math.min(qCount, Number(savedScore.correct) || 0);
+      } else if (stage?.id && completedStageIds.includes(stage.id) && qCount > 0) {
+        // Legacy completed stage without detailed score stored
+        totalCorrect += Math.round((qCount * (stage.pass_threshold ?? 80)) / 100);
+      }
+    });
     const overallScore = totalQs > 0 ? Math.round((totalCorrect / totalQs) * 100) : 100;
     const allWrongCount = allStagesReviewItems.filter((it) => !it.gradeResult?.isCorrect).length;
     const isReviewingAll = reviewConfig?.scope === 'all';
