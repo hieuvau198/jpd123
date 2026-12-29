@@ -385,6 +385,8 @@ export default async function handler(req, res) {
   const results = [];
   const nowIso = new Date().toISOString();
 
+  // Validate items first and prepare batch existence check with db.getAll()
+  const validEntries = [];
   for (let i = 0; i < items.length; i += 1) {
     const item = items[i];
     if (!item || typeof item !== 'object' || Array.isArray(item)) {
@@ -400,48 +402,69 @@ export default async function handler(req, res) {
       continue;
     }
 
-    try {
-      const docRef = db.collection(collectionName).doc(docId);
-      const existingSnap = await docRef.get();
+    validEntries.push({ index: i, docId, item, ref: db.collection(collectionName).doc(docId) });
+  }
 
-      if (existingSnap.exists && !overwrite) {
+  if (validEntries.length > 0) {
+    const existingSnaps = await db.getAll(...validEntries.map((e) => e.ref));
+    const batch = db.batch();
+    let pendingWrites = 0;
+
+    validEntries.forEach((entry, idx) => {
+      const { index, docId, item, ref } = entry;
+      const existingSnap = existingSnaps[idx];
+
+      if (existingSnap?.exists && !overwrite) {
         summary.skipped += 1;
-        results.push({ index: i, id: docId, status: 'skipped', message: 'Already exists' });
-        continue;
+        results.push({ index, id: docId, status: 'skipped', message: 'Already exists' });
+        return;
       }
 
       const basePayload = {
         ...item,
         id: docId,
         updatedAt: nowIso,
-        ...(existingSnap.exists ? {} : { createdAt: item.createdAt || nowIso }),
+        ...(existingSnap?.exists ? {} : { createdAt: item.createdAt || nowIso }),
       };
+
+      // Precompute lightweight summary counts for exams to speed up catalog listing
+      if (collectionName === 'exams' && Array.isArray(item.sections)) {
+        basePayload.sectionCount = item.sections.length;
+        basePayload.questionCount = item.sections.reduce(
+          (acc, sec) => acc + (Array.isArray(sec?.questions) ? sec.questions.length : 0),
+          0
+        );
+      }
 
       const shouldAttachSummary =
         collectionName === 'flashcards' &&
-        (!(existingSnap.exists && merge) ||
+        (!(existingSnap?.exists && merge) ||
           Array.isArray(item.words) ||
           Array.isArray(item.questions));
       const payload = shouldAttachSummary ? attachVocabSummary(basePayload) : basePayload;
 
-      if (existingSnap.exists && merge) {
-        await docRef.set(payload, { merge: true });
+      if (existingSnap?.exists && merge) {
+        batch.set(ref, payload, { merge: true });
       } else {
-        await docRef.set(payload);
+        batch.set(ref, payload);
       }
+      pendingWrites += 1;
 
-      if (existingSnap.exists) {
+      if (existingSnap?.exists) {
         summary.overwritten += 1;
-        results.push({ index: i, id: docId, status: 'overwritten' });
+        results.push({ index, id: docId, status: 'overwritten' });
       } else {
         summary.created += 1;
-        results.push({ index: i, id: docId, status: 'created' });
+        results.push({ index, id: docId, status: 'created' });
       }
-    } catch (err) {
-      summary.errors += 1;
-      results.push({ index: i, id: docId, status: 'error', message: err.message });
+    });
+
+    if (pendingWrites > 0) {
+      await batch.commit();
     }
   }
+
+  results.sort((a, b) => a.index - b.index);
 
   return res.status(200).json({
     ok: true,

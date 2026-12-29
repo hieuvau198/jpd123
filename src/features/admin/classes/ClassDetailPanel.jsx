@@ -26,6 +26,8 @@ import {
   Settings2,
   Unlink,
   Copy,
+  BarChart3,
+  ClipboardList,
 } from 'lucide-react';
 import dayjs from 'dayjs';
 import { formatCurrency } from '@/shared/utils/currencyUtils';
@@ -35,6 +37,8 @@ import MonthRangeQuickPicker from './MonthRangeQuickPicker';
 import ClassSessionsPanel from './ClassSessionsPanel';
 import ClassTuitionPanel from './ClassTuitionPanel';
 import ClassStudentsPanel from './ClassStudentsPanel';
+import ClassExamAnalyticsPanel from './ClassExamAnalyticsPanel';
+import ClassProgressHomeworkPanel from './ClassProgressHomeworkPanel';
 
 const { Text } = Typography;
 
@@ -148,6 +152,24 @@ const ClassDetailPanel = ({
           ),
         },
         {
+          key: 'analytics',
+          label: (
+            <span className="inline-flex items-center gap-1.5">
+              <BarChart3 size={14} />
+              <span>Phân tích đề</span>
+            </span>
+          ),
+        },
+        {
+          key: 'progress',
+          label: (
+            <span className="inline-flex items-center gap-1.5">
+              <ClipboardList size={14} />
+              <span>Tiến độ & BTVN</span>
+            </span>
+          ),
+        },
+        {
           key: 'tuition',
           label: (
             <span className="inline-flex items-center gap-1.5">
@@ -173,6 +195,8 @@ const ClassDetailPanel = ({
           key: 'sessions',
           label: pendingCnt > 0 ? `Lịch học (${pendingCnt} yêu cầu)` : 'Lịch học',
         },
+        { key: 'analytics', label: 'Phân tích đề' },
+        { key: 'progress', label: 'Tiến độ & BTVN' },
         { key: 'tuition', label: 'Học phí' },
       ];
 
@@ -420,6 +444,21 @@ const ClassDetailPanel = ({
           allSlots={allSlots}
           slotRequests={slotRequests.filter((r) => r.classId === selectedClass.id)}
           onRefresh={onRefresh}
+        />
+      )}
+
+      {detailTab === 'analytics' && (
+        <ClassExamAnalyticsPanel
+          selectedClass={selectedClass}
+          students={students}
+        />
+      )}
+
+      {detailTab === 'progress' && (
+        <ClassProgressHomeworkPanel
+          selectedClass={selectedClass}
+          students={students}
+          allSlots={allSlots}
         />
       )}
 

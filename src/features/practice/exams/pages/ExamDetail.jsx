@@ -5,6 +5,9 @@ import { Result, Button, Spin } from 'antd';
 import ExamSession from '@/features/practice/exams/components/ExamSession';
 import ExamPracticeSession from '@/features/practice/exams/components/ExamPracticeSession';
 import ExamModeSelector from '@/features/practice/exams/components/ExamModeSelector';
+import ExamProjectorView from '@/features/practice/exams/components/admin/ExamProjectorView';
+import ExamPrintModal from '@/features/practice/exams/components/admin/ExamPrintModal';
+import ExamQuickEditModal from '@/features/practice/exams/components/admin/ExamQuickEditModal';
 import { getExamById } from '@/features/practice/exams/services/examService';
 import { getExamAttemptsForExam } from '@/features/practice/exams/services/examAttemptService';
 import { requestFullscreenSafe } from '@/features/practice/flashcards/components/studying/useStudyingExitGuard';
@@ -24,7 +27,19 @@ const ExamDetail = () => {
   const tagParam = searchParams.get('tag');
   const groupParam = searchParams.get('group');
   const modeParam = searchParams.get('mode');
+  const projectorParam = searchParams.get('projector');
+  const focusQuestionsParam = searchParams.get('focusQuestions');
   const practiceWrongParam = searchParams.get('practiceWrong');
+
+  const isAdmin = useMemo(() => {
+    try {
+      const raw = localStorage.getItem('userSession');
+      return raw ? JSON.parse(raw)?.role === 'Admin' : false;
+    } catch {
+      return false;
+    }
+  }, []);
+
   const initialWrongIds = useMemo(
     () =>
       practiceWrongParam
@@ -36,16 +51,29 @@ const ExamDetail = () => {
     [practiceWrongParam]
   );
 
+  const focusQuestionIds = useMemo(
+    () =>
+      focusQuestionsParam
+        ? focusQuestionsParam
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : null,
+    [focusQuestionsParam]
+  );
+
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [savedAttempts, setSavedAttempts] = useState({ real: null, practice: null });
   const [reviewState, setReviewState] = useState(null);
   const [practiceWrongIds, setPracticeWrongIds] = useState(() => initialWrongIds);
-  const [mode, setMode] = useState(() =>
-    initialWrongIds && initialWrongIds.length > 0
-      ? 'practice_wrong'
-      : normalizeExamModeParam(modeParam)
-  );
+  const [printModalOpen, setPrintModalOpen] = useState(false);
+  const [quickEditState, setQuickEditState] = useState({ open: false, questionId: null });
+  const [mode, setMode] = useState(() => {
+    if (isAdmin && projectorParam === '1') return 'projector';
+    if (initialWrongIds && initialWrongIds.length > 0) return 'practice_wrong';
+    return normalizeExamModeParam(modeParam);
+  });
 
   const fallbackPath = useMemo(() => {
     const roadmapParam = searchParams.get('roadmapId');
@@ -63,7 +91,10 @@ const ExamDetail = () => {
   const handleBackToList = useSmartBack(fallbackPath);
 
   useEffect(() => {
-    if (initialWrongIds && initialWrongIds.length > 0) {
+    if (isAdmin && projectorParam === '1') {
+      setMode('projector');
+      setPracticeWrongIds(null);
+    } else if (initialWrongIds && initialWrongIds.length > 0) {
       setPracticeWrongIds(initialWrongIds);
       setMode('practice_wrong');
     } else {
@@ -71,7 +102,7 @@ const ExamDetail = () => {
       setPracticeWrongIds(null);
     }
     setReviewState(null);
-  }, [id, modeParam, initialWrongIds]);
+  }, [id, modeParam, initialWrongIds, isAdmin, projectorParam]);
 
   useEffect(() => {
     const fetchExam = async () => {
@@ -97,9 +128,11 @@ const ExamDetail = () => {
     setMode(null);
     setReviewState(null);
     setPracticeWrongIds(null);
-    if (modeParam) {
+    if (modeParam || projectorParam) {
       const nextParams = new URLSearchParams(searchParams);
       nextParams.delete('mode');
+      nextParams.delete('projector');
+      nextParams.delete('focusQuestions');
       setSearchParams(nextParams, { replace: true });
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -159,6 +192,39 @@ const ExamDetail = () => {
     );
   }
 
+  const adminModals = isAdmin ? (
+    <>
+      <ExamPrintModal
+        open={printModalOpen}
+        data={data}
+        onClose={() => setPrintModalOpen(false)}
+      />
+      <ExamQuickEditModal
+        open={quickEditState.open}
+        data={data}
+        initialQuestionId={quickEditState.questionId}
+        onClose={() => setQuickEditState({ open: false, questionId: null })}
+        onSaved={(updatedDoc) => setData(updatedDoc)}
+      />
+    </>
+  ) : null;
+
+  if (isAdmin && mode === 'projector') {
+    return (
+      <>
+        <ExamProjectorView
+          data={data}
+          focusQuestionIds={focusQuestionIds}
+          onClose={handleBackToModeSelector}
+          onQuickEditQuestion={(item) =>
+            setQuickEditState({ open: true, questionId: item?.qId || null })
+          }
+        />
+        {adminModals}
+      </>
+    );
+  }
+
   if (mode === 'review' && reviewState?.attempt) {
     const sourceMode = reviewState.attempt.mode === 'practice' ? 'practice' : 'real';
     return (
@@ -213,13 +279,20 @@ const ExamDetail = () => {
   }
 
   return (
-    <ExamModeSelector
-      data={data}
-      savedAttempts={savedAttempts}
-      onSelectMode={handleSelectMode}
-      onReviewAttempt={handleReviewAttempt}
-      onHome={handleBackToList}
-    />
+    <>
+      <ExamModeSelector
+        data={data}
+        savedAttempts={savedAttempts}
+        onSelectMode={handleSelectMode}
+        onReviewAttempt={handleReviewAttempt}
+        onHome={handleBackToList}
+        isAdmin={isAdmin}
+        onOpenProjector={() => setMode('projector')}
+        onOpenPrint={() => setPrintModalOpen(true)}
+        onOpenQuickEdit={() => setQuickEditState({ open: true, questionId: null })}
+      />
+      {adminModals}
+    </>
   );
 };
 

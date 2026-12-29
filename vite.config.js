@@ -237,6 +237,19 @@ export default defineConfig({
   build: {
     target: ['es2020', 'safari14', 'ios14'],
     cssTarget: 'safari14',
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined
+          if (id.includes('firebase')) return 'vendor-firebase'
+          if (id.includes('katex')) return 'vendor-katex'
+          if (id.includes('antd') || id.includes('@ant-design') || id.includes('rc-')) {
+            return 'vendor-antd'
+          }
+          return undefined
+        },
+      },
+    },
   },
   server: {
     port: 5200,

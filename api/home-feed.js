@@ -79,6 +79,7 @@ export default async function handler(req, res) {
     });
 
     const leaderboard = users
+      .filter((u) => u.role !== 'Admin' && u.role !== 'Teacher')
       .sort((a, b) => (b.personal_coins || 0) - (a.personal_coins || 0))
       .slice(0, LEADERBOARD_LIMIT)
       .map(({ id, name, personal_coins, level, title }) => ({

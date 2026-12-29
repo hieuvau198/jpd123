@@ -9,6 +9,9 @@ import {
   Dumbbell,
   ChevronRight,
   Eye,
+  Presentation,
+  Printer,
+  Edit3,
 } from 'lucide-react';
 import { flattenExamQuestions, SECTION_TYPE_LABELS } from './examUtils';
 
@@ -25,6 +28,10 @@ const ExamModeSelector = ({
   onSelectMode,
   onReviewAttempt,
   onHome,
+  isAdmin = false,
+  onOpenProjector = null,
+  onOpenPrint = null,
+  onOpenQuickEdit = null,
 }) => {
   const sections = data?.sections || [];
   const flatQuestions = useMemo(() => flattenExamQuestions(data), [data]);
@@ -70,6 +77,45 @@ const ExamModeSelector = ({
           )}
         </div>
       </div>
+
+      {/* Admin-only Teaching Toolbar */}
+      {isAdmin && (
+        <div className="mb-4 p-3 rounded-2xl bg-purple-950/55 border border-purple-300/35 backdrop-blur-md flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-purple-200 mr-1">
+            Giảng dạy (Admin):
+          </span>
+          {onOpenProjector && (
+            <button
+              type="button"
+              onClick={onOpenProjector}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white text-indigo-700 hover:bg-indigo-50 text-xs font-bold border-none cursor-pointer shadow-xs"
+            >
+              <Presentation size={14} />
+              <span>Chiếu chữa đề</span>
+            </button>
+          )}
+          {onOpenPrint && (
+            <button
+              type="button"
+              onClick={onOpenPrint}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/90 text-slate-800 hover:bg-white text-xs font-bold border-none cursor-pointer shadow-xs"
+            >
+              <Printer size={14} />
+              <span>In / PDF</span>
+            </button>
+          )}
+          {onOpenQuickEdit && (
+            <button
+              type="button"
+              onClick={onOpenQuickEdit}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400/95 text-slate-900 hover:bg-amber-300 text-xs font-bold border-none cursor-pointer shadow-xs"
+            >
+              <Edit3 size={14} />
+              <span>Sửa nhanh câu</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Primary Mode Action Cards (immediately above the fold on mobile) */}
       <div className="flex flex-col gap-3 mb-5">
