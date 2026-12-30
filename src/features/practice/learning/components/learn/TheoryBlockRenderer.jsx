@@ -20,7 +20,7 @@ import {
   getMultipleChoiceCorrectId,
   getMultipleChoiceOptions,
 } from '@/features/practice/learning/utils/learnUtils';
-import RichFormattedText from '@/features/practice/learning/core/RichFormattedText';
+import RichFormattedText, { renderTextWithMath } from '@/features/practice/learning/core/RichFormattedText';
 import { useSubjectModule } from '@/features/practice/learning/core/SubjectContext';
 import { getCustomTheoryBlock } from '@/features/practice/learning/subjects/registry';
 
