@@ -12,7 +12,11 @@ import {
   writePersistentCache,
 } from '@/shared/utils/cacheManager';
 import { itemMatchesDynamicTag } from '@/shared/services/tagService';
-import { clearCatalogCache, getCatalog } from '@/shared/services/catalogService';
+import {
+  clearCatalogCache,
+  getCatalog,
+  refreshServerCatalogInBackground,
+} from '@/shared/services/catalogService';
 
 const COLLECTION_NAME = 'exams';
 const IDB_PREFIX = 'col:exams:';
@@ -85,28 +89,14 @@ export const getAllExams = async (forceRefresh = false) => {
     try {
       const querySnapshot = await getDocs(collection(db, COLLECTION_NAME));
       const exams = [];
-      const backfillPromises = [];
       const nowIso = new Date().toISOString();
       const now = Date.now();
 
       querySnapshot.forEach((d) => {
         const rawData = d.data();
-        let createdAt = rawData.createdAt || rawData.created_at;
-        if (!createdAt) {
-          createdAt = rawData.updatedAt || nowIso;
-          backfillPromises.push(
-            setDoc(doc(db, COLLECTION_NAME, d.id), { createdAt }, { merge: true }).catch((err) => {
-              console.error(`Failed to backfill createdAt for exam ${d.id}:`, err);
-            })
-          );
-        }
-        const data = { ...rawData, id: d.id, type: 'exam', createdAt };
-        exams.push(data);
+        const createdAt = rawData.createdAt || rawData.created_at || rawData.updatedAt || nowIso;
+        exams.push({ ...rawData, id: d.id, type: 'exam', createdAt });
       });
-
-      if (backfillPromises.length > 0) {
-        await Promise.all(backfillPromises);
-      }
 
       hydrateExamsIntoMemory(exams, now);
       writePersistentCache(`${IDB_PREFIX}all`, exams);
@@ -220,6 +210,7 @@ export const saveExamSet = async (data, { overwrite = false } = {}) => {
     };
     await setDoc(docRef, payload);
     clearExamCache();
+    refreshServerCatalogInBackground(COLLECTION_NAME);
     return {
       success: true,
       action: exists ? 'overwritten' : 'created',
@@ -242,6 +233,7 @@ export const updateExamSet = async (id, data) => {
     };
     await setDoc(docRef, payload);
     clearExamCache();
+    refreshServerCatalogInBackground(COLLECTION_NAME);
     return { success: true, message: 'Updated successfully' };
   } catch (error) {
     console.error('Error updating exam:', error);
@@ -253,6 +245,7 @@ export const deleteExamSet = async (id) => {
   try {
     await deleteDoc(doc(db, COLLECTION_NAME, id));
     clearExamCache();
+    refreshServerCatalogInBackground(COLLECTION_NAME);
     return true;
   } catch (error) {
     console.error('Error deleting exam:', error);

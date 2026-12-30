@@ -73,7 +73,8 @@ const StudentRoadmapCard = ({ user }) => {
     return () => {
       cancelled = true;
     };
-  }, [isStudent, user]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isStudent, user?.id]);
 
   if (!isStudent || !featuredRoadmap) return null;
 

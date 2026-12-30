@@ -19,7 +19,11 @@ import {
   registerCacheClearer,
   writePersistentCache,
 } from '@/shared/utils/cacheManager';
-import { clearCatalogCache, getCatalog } from '@/shared/services/catalogService';
+import {
+  clearCatalogCache,
+  getCatalog,
+  refreshServerCatalogInBackground,
+} from '@/shared/services/catalogService';
 import { normalizeText } from '@/shared/utils/textUtils';
 
 const COLLECTION_NAME = 'content_tags';
@@ -223,6 +227,7 @@ export const saveTag = async ({ id, name, dataType, grade = '', order = 0 }) => 
 
   await setDoc(doc(db, COLLECTION_NAME, docId), payload);
   clearTagCache();
+  refreshServerCatalogInBackground(COLLECTION_NAME);
   return { success: true, data: payload, message: 'Đã tạo tag mới.' };
 };
 
@@ -247,6 +252,7 @@ export const updateTag = async (docId, { name, grade = '', order = 0 }) => {
     { merge: true }
   );
   clearTagCache();
+  refreshServerCatalogInBackground(COLLECTION_NAME);
   return { success: true, message: 'Đã cập nhật tag.' };
 };
 
@@ -254,6 +260,7 @@ export const deleteTag = async (docId) => {
   if (!docId) return false;
   await deleteDoc(doc(db, COLLECTION_NAME, docId));
   clearTagCache();
+  refreshServerCatalogInBackground(COLLECTION_NAME);
   return true;
 };
 

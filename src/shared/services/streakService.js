@@ -1,8 +1,5 @@
-import { db } from './firebase-config';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
-
-const COLLECTION_NAME = 'user_streaks';
 const LOCAL_PREFIX = 'user_streak_v1';
+const memoryCache = new Map();
 
 const getCurrentUserId = () => {
   try {
@@ -28,15 +25,19 @@ const getYesterdayDateKey = () => {
 };
 
 const readLocalStreak = (userId) => {
+  if (memoryCache.has(userId)) return memoryCache.get(userId);
   try {
     const raw = localStorage.getItem(`${LOCAL_PREFIX}:${userId}`);
-    return raw ? JSON.parse(raw) : null;
+    const parsed = raw ? JSON.parse(raw) : null;
+    memoryCache.set(userId, parsed);
+    return parsed;
   } catch {
     return null;
   }
 };
 
 const writeLocalStreak = (userId, payload) => {
+  memoryCache.set(userId, payload);
   try {
     localStorage.setItem(`${LOCAL_PREFIX}:${userId}`, JSON.stringify(payload));
   } catch {
@@ -49,30 +50,7 @@ export const getUserStreak = async (userId = null) => {
   const storageKey = uid || 'guest';
   const empty = { currentStreak: 0, bestStreak: 0, lastStudyDate: null, todayCount: 0 };
 
-  const local = readLocalStreak(storageKey);
-  let data = local || empty;
-
-  if (uid) {
-    try {
-      const snap = await getDoc(doc(db, COLLECTION_NAME, String(uid)));
-      if (snap.exists()) {
-        const remote = snap.data() || {};
-        const remDate = remote.lastStudyDate || '';
-        const locDate = local?.lastStudyDate || '';
-        if (remDate >= locDate) {
-          data = {
-            currentStreak: Number(remote.currentStreak) || 0,
-            bestStreak: Number(remote.bestStreak) || 0,
-            lastStudyDate: remote.lastStudyDate || null,
-            todayCount: Number(remote.todayCount) || 0,
-          };
-          writeLocalStreak(storageKey, data);
-        }
-      }
-    } catch {
-      // fallback to local
-    }
-  }
+  const data = readLocalStreak(storageKey) || empty;
 
   const today = getLocalDateKey();
   const yesterday = getYesterdayDateKey();
@@ -116,14 +94,5 @@ export const recordStudyActivity = async (userId = null) => {
   };
 
   writeLocalStreak(storageKey, payload);
-
-  if (uid) {
-    try {
-      await setDoc(doc(db, COLLECTION_NAME, String(uid)), payload, { merge: true });
-    } catch {
-      // ignore offline error
-    }
-  }
-
   return payload;
 };

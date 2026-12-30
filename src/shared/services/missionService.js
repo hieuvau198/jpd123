@@ -8,6 +8,7 @@ import {
 } from '@/shared/utils/cacheManager';
 
 const COLLECTION_NAME = 'missions';
+const MISSION_CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
 
 // Simple in-memory cache with TTL to prevent redundant Firebase queries
 const missionCache = {};
@@ -30,7 +31,7 @@ export const getUserMissions = async (userId, forceRefresh = false) => {
   if (
     !forceRefresh &&
     missionCache[userId] &&
-    isCacheFresh(missionCacheAt[userId], DYNAMIC_CACHE_TTL_MS)
+    isCacheFresh(missionCacheAt[userId], MISSION_CACHE_TTL_MS)
   ) {
     return missionCache[userId];
   }
@@ -39,7 +40,7 @@ export const getUserMissions = async (userId, forceRefresh = false) => {
     if (
       !forceRefresh &&
       missionCache[userId] &&
-      isCacheFresh(missionCacheAt[userId], DYNAMIC_CACHE_TTL_MS)
+      isCacheFresh(missionCacheAt[userId], MISSION_CACHE_TTL_MS)
     ) {
       return missionCache[userId];
     }
@@ -91,8 +92,13 @@ export const updateMission = async (id, missionData) => {
     const docRef = doc(db, COLLECTION_NAME, id);
     await updateDoc(docRef, missionData);
     
-    // 4. Invalidate cache
-    if (missionData.userId) {
+    // 4. Patch cache in-place when possible to avoid re-reading all missions on the next submission
+    if (missionData.userId && Array.isArray(missionCache[missionData.userId])) {
+      missionCache[missionData.userId] = missionCache[missionData.userId].map((m) =>
+        m.id === id ? { ...m, ...missionData } : m
+      );
+      missionCacheAt[missionData.userId] = Date.now();
+    } else if (missionData.userId) {
       clearMissionCache(missionData.userId);
     } else {
       // Clear all cache if we don't explicitly know the user ID

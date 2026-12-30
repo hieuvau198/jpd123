@@ -1,7 +1,3 @@
-import { db } from './firebase-config';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
-
-const COLLECTION_NAME = 'user_mistakes';
 const LOCAL_PREFIX = 'user_mistakes_v1';
 
 const memoryCache = new Map();
@@ -48,35 +44,12 @@ export const getUserMistakes = async (userId = null, forceRefresh = false) => {
   }
 
   const localItems = readLocalMistakes(cacheKey);
-  if (!uid) {
-    memoryCache.set(cacheKey, localItems);
-    return localItems;
-  }
-
-  try {
-    const snap = await getDoc(doc(db, COLLECTION_NAME, String(uid)));
-    const remoteItems = snap.exists() ? (snap.data()?.items || {}) : {};
-    const merged = { ...remoteItems };
-    Object.entries(localItems).forEach(([k, localVal]) => {
-      const remVal = merged[k];
-      const localTs = Date.parse(localVal?.updatedAt || localVal?.lastWrongAt || '') || 0;
-      const remTs = Date.parse(remVal?.updatedAt || remVal?.lastWrongAt || '') || 0;
-      if (!remVal || localTs > remTs) {
-        merged[k] = localVal;
-      }
-    });
-    memoryCache.set(cacheKey, merged);
-    writeLocalMistakes(cacheKey, merged);
-    return merged;
-  } catch (err) {
-    console.warn('Could not load user_mistakes from Firestore:', err?.message || err);
-    memoryCache.set(cacheKey, localItems);
-    return localItems;
-  }
+  memoryCache.set(cacheKey, localItems);
+  return localItems;
 };
 
 /**
- * Record wrong answers into the student's Mistake Bank.
+ * Record wrong answers into the student's local Mistake Bank (0 Firestore reads/writes).
  */
 export const recordUserMistakes = async (entries = [], userId = null) => {
   if (!Array.isArray(entries) || entries.length === 0) return {};
@@ -116,19 +89,6 @@ export const recordUserMistakes = async (entries = [], userId = null) => {
 
   memoryCache.set(cacheKey, nextItems);
   writeLocalMistakes(cacheKey, nextItems);
-
-  if (uid) {
-    try {
-      await setDoc(
-        doc(db, COLLECTION_NAME, String(uid)),
-        { userId: String(uid), items: nextItems, updatedAt: nowIso },
-        { merge: true }
-      );
-    } catch (err) {
-      console.warn('Could not save user_mistakes to Firestore:', err?.message || err);
-    }
-  }
-
   return nextItems;
 };
 
@@ -163,19 +123,6 @@ export const resolveUserMistakes = async (keys = [], { forceResolve = false } = 
 
   memoryCache.set(cacheKey, nextItems);
   writeLocalMistakes(cacheKey, nextItems);
-
-  if (uid) {
-    try {
-      await setDoc(
-        doc(db, COLLECTION_NAME, String(uid)),
-        { userId: String(uid), items: nextItems, updatedAt: nowIso },
-        { merge: true }
-      );
-    } catch (err) {
-      console.warn('Could not update resolved mistakes in Firestore:', err?.message || err);
-    }
-  }
-
   return nextItems;
 };
 

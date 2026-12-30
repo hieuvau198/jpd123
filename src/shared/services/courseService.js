@@ -13,12 +13,18 @@ import {
   CONTENT_CACHE_TTL_MS,
   dedupeInFlight,
   getEffectiveContentTtl,
+  isAdminRoute,
   isCacheFresh,
   readPersistentCache,
   registerCacheClearer,
   removePersistentCache,
   writePersistentCache,
 } from '@/shared/utils/cacheManager';
+import {
+  clearCatalogCache,
+  getCatalog,
+  refreshServerCatalogInBackground,
+} from '@/shared/services/catalogService';
 
 const COURSES_COLLECTION = 'courses';
 const IDB_KEY = 'col:courses:all';
@@ -30,19 +36,36 @@ export const clearCourseCache = () => {
   coursesCache = null;
   coursesCacheAt = 0;
   removePersistentCache(IDB_KEY);
+  clearCatalogCache(COURSES_COLLECTION);
 };
 
-registerCacheClearer(clearCourseCache, { scope: 'content' });
+registerCacheClearer(clearCourseCache, { scope: 'content', key: COURSES_COLLECTION });
 
 const sortCoursesByName = (list = []) =>
   [...list].sort((a, b) =>
     (a?.name || '').localeCompare(b?.name || '', 'vi', { numeric: true, sensitivity: 'base' })
   );
 
+const fetchAllCoursesFromFirestore = async () => {
+  const snapshot = await getDocs(collection(db, COURSES_COLLECTION));
+  return sortCoursesByName(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
+};
+
 export const getAllCourses = async (forceRefresh = false) => {
   const ttl = getEffectiveContentTtl(CONTENT_CACHE_TTL_MS);
   if (!forceRefresh && coursesCache && isCacheFresh(coursesCacheAt, ttl)) {
     return coursesCache;
+  }
+
+  // On student pages, fetch courses via CDN-cached /api/catalog (0 Firestore reads on client!)
+  if (!forceRefresh && !isAdminRoute()) {
+    const items = await getCatalog(COURSES_COLLECTION, {
+      fallbackFetch: fetchAllCoursesFromFirestore,
+    });
+    const sorted = sortCoursesByName(items || []);
+    coursesCache = sorted;
+    coursesCacheAt = Date.now();
+    return sorted;
   }
 
   return dedupeInFlight(`${IDB_KEY}:${forceRefresh ? 'force' : 'normal'}`, async () => {
@@ -60,8 +83,7 @@ export const getAllCourses = async (forceRefresh = false) => {
     }
 
     try {
-      const snapshot = await getDocs(collection(db, COURSES_COLLECTION));
-      const items = sortCoursesByName(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
+      const items = await fetchAllCoursesFromFirestore();
       coursesCache = items;
       coursesCacheAt = Date.now();
       writePersistentCache(IDB_KEY, items);
@@ -98,6 +120,7 @@ export const saveCourse = async (data) => {
     if (data.id) {
       await updateDoc(doc(db, COURSES_COLLECTION, data.id), payload);
       clearCourseCache();
+      refreshServerCatalogInBackground(COURSES_COLLECTION);
       return { success: true, id: data.id };
     }
 
@@ -107,6 +130,7 @@ export const saveCourse = async (data) => {
     payload.createdAt = serverTimestamp();
     const docRef = await addDoc(collection(db, COURSES_COLLECTION), payload);
     clearCourseCache();
+    refreshServerCatalogInBackground(COURSES_COLLECTION);
     return { success: true, id: docRef.id };
   } catch (error) {
     console.error('Lỗi khi lưu khóa học:', error);
@@ -123,6 +147,7 @@ export const updateCourseRoadmaps = async (courseId, roadmapIds = []) => {
       updatedAt: serverTimestamp(),
     });
     clearCourseCache();
+    refreshServerCatalogInBackground(COURSES_COLLECTION);
     return { success: true, id: courseId, roadmapIds: uniqueIds };
   } catch (error) {
     console.error('Lỗi khi cập nhật lộ trình cho khóa học:', error);
@@ -134,6 +159,7 @@ export const deleteCourse = async (id) => {
   try {
     await deleteDoc(doc(db, COURSES_COLLECTION, id));
     clearCourseCache();
+    refreshServerCatalogInBackground(COURSES_COLLECTION);
     return { success: true };
   } catch (error) {
     console.error('Lỗi khi xóa khóa học:', error);

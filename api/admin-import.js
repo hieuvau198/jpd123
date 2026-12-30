@@ -6,6 +6,13 @@ import {
   buildVocabSummary,
 } from '../src/shared/utils/vocabSummaryUtils.js';
 import { recordServerTelemetry } from '../src/shared/services/serverTelemetryHelper.js';
+import { invalidateFirestoreDocCaches } from '../src/shared/services/serverCacheHelper.js';
+
+const getCatalogCacheDocIdsForCollection = (col) => {
+  if (col === 'roadmaps') return ['catalog_roadmaps', 'catalog_roadmaps_full'];
+  if (col === 'users') return ['home_feed'];
+  return [`catalog_${col}`];
+};
 
 const ALLOWED_COLLECTIONS = new Set([
   'flashcards',
@@ -294,6 +301,10 @@ export default async function handler(req, res) {
       await batch.commit();
     }
 
+    if (pendingUpdates.length > 0) {
+      await invalidateFirestoreDocCaches(db, getCatalogCacheDocIdsForCollection('flashcards'));
+    }
+
     return res.status(200).json({
       ok: true,
       action: 'rebuild_vocab_summary',
@@ -352,6 +363,10 @@ export default async function handler(req, res) {
         summary.errors += 1;
         results.push({ index: i, id: docId, status: 'error', message: err.message });
       }
+    }
+
+    if (summary.deleted > 0) {
+      await invalidateFirestoreDocCaches(db, getCatalogCacheDocIdsForCollection(collectionName));
     }
 
     await recordServerTelemetry(db, {

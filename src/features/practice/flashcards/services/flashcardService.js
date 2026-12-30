@@ -23,7 +23,11 @@ import {
   writePersistentCache,
 } from '@/shared/utils/cacheManager';
 import { itemMatchesDynamicTag } from '@/shared/services/tagService';
-import { clearCatalogCache, getCatalog } from '@/shared/services/catalogService';
+import {
+  clearCatalogCache,
+  getCatalog,
+  refreshServerCatalogInBackground,
+} from '@/shared/services/catalogService';
 import { attachVocabSummary } from '@/shared/utils/vocabSummaryUtils';
 
 const COLLECTION_NAME = 'flashcards';
@@ -374,7 +378,8 @@ export const saveFlashcardSet = async (data, { overwrite = false } = {}) => {
     await setDoc(docRef, payload);
     
     // Data changed, invalidate the cache so fresh data is fetched next time
-    clearFlashcardCache(); 
+    clearFlashcardCache();
+    refreshServerCatalogInBackground(COLLECTION_NAME);
     
     return {
       success: true,
@@ -400,6 +405,7 @@ export const updateFlashcardSet = async (id, data) => {
     });
     await setDoc(docRef, payload);
     clearFlashcardCache();
+    refreshServerCatalogInBackground(COLLECTION_NAME);
     return { success: true, message: 'Updated successfully' };
   } catch (error) {
     console.error("Error updating flashcard:", error);
@@ -413,6 +419,7 @@ export const deleteFlashcardSet = async (id) => {
     
     // Data changed, invalidate the cache
     clearFlashcardCache();
+    refreshServerCatalogInBackground(COLLECTION_NAME);
     
     return true;
   } catch (error) {

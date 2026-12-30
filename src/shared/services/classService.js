@@ -9,10 +9,13 @@ import {
   deleteDoc,
   writeBatch,
   serverTimestamp,
+  query,
+  where,
 } from 'firebase/firestore';
 
 import {
   CONTENT_CACHE_TTL_MS,
+  clearPersistentCacheByPrefix,
   dedupeInFlight,
   getEffectiveContentTtl,
   isCacheFresh,
@@ -24,14 +27,20 @@ import {
 
 const CLASSES_COLLECTION = 'classes';
 const IDB_KEY = 'col:classes:all';
+const STUDENT_IDB_PREFIX = 'col:classes:student:';
 
 let classesCache = null;
 let classesCacheAt = 0;
+const studentClassesCache = {};
+const studentClassesCacheAt = {};
 
 export const clearClassCache = () => {
   classesCache = null;
   classesCacheAt = 0;
+  Object.keys(studentClassesCache).forEach((k) => delete studentClassesCache[k]);
+  Object.keys(studentClassesCacheAt).forEach((k) => delete studentClassesCacheAt[k]);
   removePersistentCache(IDB_KEY);
+  clearPersistentCacheByPrefix(STUDENT_IDB_PREFIX);
 };
 
 registerCacheClearer(clearClassCache, { scope: 'content' });
@@ -40,6 +49,67 @@ const sortClassesByName = (list = []) =>
   [...list].sort((a, b) =>
     (a?.name || '').localeCompare(b?.name || '', 'vi', { numeric: true, sensitivity: 'base' })
   );
+
+/**
+ * Fetches only the classes a specific student belongs to (typically 1-3 docs instead of all 115+ classes).
+ * Cached in RAM + IndexedDB for 6 hours with in-flight deduplication.
+ */
+export const getClassesForStudent = async (studentId, forceRefresh = false) => {
+  const uid = String(studentId || '').trim();
+  if (!uid) return [];
+
+  const ttl = getEffectiveContentTtl(CONTENT_CACHE_TTL_MS);
+
+  // If full classes list is already warm in memory, derive immediately with 0 reads
+  if (!forceRefresh && classesCache && isCacheFresh(classesCacheAt, ttl)) {
+    return classesCache.filter(
+      (c) => Array.isArray(c.studentIds) && c.studentIds.includes(uid)
+    );
+  }
+
+  if (
+    !forceRefresh &&
+    studentClassesCache[uid] &&
+    isCacheFresh(studentClassesCacheAt[uid], ttl)
+  ) {
+    return studentClassesCache[uid];
+  }
+
+  const idbKey = `${STUDENT_IDB_PREFIX}${uid}`;
+  return dedupeInFlight(`${idbKey}:${forceRefresh ? 'force' : 'normal'}`, async () => {
+    if (!forceRefresh) {
+      if (
+        studentClassesCache[uid] &&
+        isCacheFresh(studentClassesCacheAt[uid], ttl)
+      ) {
+        return studentClassesCache[uid];
+      }
+      const persisted = await readPersistentCache(idbKey, CONTENT_CACHE_TTL_MS);
+      if (persisted && Array.isArray(persisted.data)) {
+        const sortedPersisted = sortClassesByName(persisted.data);
+        studentClassesCache[uid] = sortedPersisted;
+        studentClassesCacheAt[uid] = persisted.cachedAt;
+        return sortedPersisted;
+      }
+    }
+
+    try {
+      const q = query(
+        collection(db, CLASSES_COLLECTION),
+        where('studentIds', 'array-contains', uid)
+      );
+      const snapshot = await getDocs(q);
+      const items = sortClassesByName(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
+      studentClassesCache[uid] = items;
+      studentClassesCacheAt[uid] = Date.now();
+      writePersistentCache(idbKey, items);
+      return items;
+    } catch (error) {
+      console.error('Lỗi khi lấy lớp học của học sinh:', error);
+      return [];
+    }
+  });
+};
 
 export const getAllClasses = async (forceRefresh = false) => {
   const ttl = getEffectiveContentTtl(CONTENT_CACHE_TTL_MS);

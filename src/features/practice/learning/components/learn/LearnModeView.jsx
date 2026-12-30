@@ -1,7 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { BookOpen } from 'lucide-react';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { db } from '@/shared/services/firebase-config';
 import TheoryOverviewView from './TheoryOverviewView';
 import LearnStageRunner from './LearnStageRunner';
 
@@ -47,33 +45,8 @@ const LearnModeView = ({
   const [completedStageIds, setCompletedStageIds] = useState([]);
   const [persistedStageScores, setPersistedStageScores] = useState({});
 
-  const syncProgressToFirestore = useCallback(
-    async (nextIds, nextScores) => {
-      const userId = getCurrentUserId();
-      if (!userId || !data?.id) return;
-      try {
-        const ref = doc(db, 'learning_progress', `${userId}__${data.id}`);
-        await setDoc(
-          ref,
-          {
-            userId,
-            learningId: String(data.id),
-            completedStageIds: nextIds,
-            stageScores: nextScores,
-            updatedAt: new Date().toISOString(),
-          },
-          { merge: true }
-        );
-      } catch (err) {
-        console.warn('Could not sync learning stage progress to Firestore:', err);
-      }
-    },
-    [data?.id]
-  );
-
   useEffect(() => {
     if (!data?.id) return;
-    let active = true;
 
     let localIds = [];
     let localScores = {};
@@ -94,52 +67,14 @@ const LearnModeView = ({
     setCompletedStageIds(localIds);
     setPersistedStageScores(localScores);
     setSubView(stages.length > 0 ? 'stages' : 'theory');
-
-    const userId = getCurrentUserId();
-    if (userId) {
-      getDoc(doc(db, 'learning_progress', `${userId}__${data.id}`))
-        .then((snap) => {
-          if (!active || !snap.exists()) return;
-          const remote = snap.data() || {};
-          const remoteIds = Array.isArray(remote.completedStageIds) ? remote.completedStageIds : [];
-          const remoteScores =
-            remote.stageScores && typeof remote.stageScores === 'object' ? remote.stageScores : {};
-          const mergedIds = [...new Set([...localIds, ...remoteIds])];
-          const mergedScores = { ...remoteScores, ...localScores };
-          Object.entries(remoteScores).forEach(([k, val]) => {
-            if (
-              !mergedScores[k] ||
-              (Number(val?.correct) || 0) > (Number(mergedScores[k]?.correct) || 0)
-            ) {
-              mergedScores[k] = val;
-            }
-          });
-          setCompletedStageIds(mergedIds);
-          setPersistedStageScores(mergedScores);
-          try {
-            localStorage.setItem(getProgressStorageKey(data.id), JSON.stringify(mergedIds));
-            localStorage.setItem(getStageScoresStorageKey(data.id), JSON.stringify(mergedScores));
-          } catch {
-            // ignore
-          }
-        })
-        .catch(() => {});
-    }
-
-    return () => {
-      active = false;
-    };
   }, [data?.id, stages.length]);
 
   const handleMarkStageCompleted = useCallback(
     (stageId, stageScoreEntry = null) => {
       if (!stageId || !data?.id) return;
-      let nextIdsSnapshot = completedStageIds;
-      let nextScoresSnapshot = persistedStageScores;
 
       setCompletedStageIds((prev) => {
         const next = prev.includes(stageId) ? prev : [...prev, stageId];
-        nextIdsSnapshot = next;
         try {
           localStorage.setItem(getProgressStorageKey(data.id), JSON.stringify(next));
         } catch {
@@ -156,7 +91,6 @@ const LearnModeView = ({
               ? existing
               : stageScoreEntry;
           const next = { ...prev, [stageId]: bestEntry };
-          nextScoresSnapshot = next;
           try {
             localStorage.setItem(getStageScoresStorageKey(data.id), JSON.stringify(next));
           } catch {
@@ -165,10 +99,8 @@ const LearnModeView = ({
           return next;
         });
       }
-
-      syncProgressToFirestore(nextIdsSnapshot, nextScoresSnapshot);
     },
-    [data?.id, completedStageIds, persistedStageScores, syncProgressToFirestore]
+    [data?.id]
   );
 
   const handleResetAllProgress = useCallback(() => {
@@ -182,8 +114,7 @@ const LearnModeView = ({
     } catch {
       // ignore
     }
-    syncProgressToFirestore([], {});
-  }, [data?.id, syncProgressToFirestore]);
+  }, [data?.id]);
 
   if (!learn || (!theory?.sections?.length && !stages.length)) {
     return (

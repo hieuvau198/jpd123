@@ -23,6 +23,7 @@ import {
 import {
   clearCatalogCache,
   getCatalog as fetchCollectionCatalog,
+  refreshServerCatalogInBackground,
 } from '@/shared/services/catalogService';
 import { recordCacheHit } from '@/shared/services/telemetryTracker';
 
@@ -271,6 +272,7 @@ export const createCollectionService = ({
       const payload = { ...data, ...buildTypePatch(data) };
       await setDoc(docRef, payload);
       clearCache();
+      refreshServerCatalogInBackground(collectionName);
       return { success: true, message: 'Saved successfully' };
     } catch (error) {
       console.error(`Error saving ${label}:`, error);
@@ -284,6 +286,7 @@ export const createCollectionService = ({
       const payload = { ...data, id, ...buildTypePatch(data) };
       await setDoc(docRef, payload);
       clearCache();
+      refreshServerCatalogInBackground(collectionName);
       return { success: true, message: 'Updated successfully' };
     } catch (error) {
       console.error(`Error updating ${label}:`, error);
@@ -295,6 +298,7 @@ export const createCollectionService = ({
     try {
       await deleteDoc(doc(db, collectionName, id));
       clearCache();
+      refreshServerCatalogInBackground(collectionName);
       return true;
     } catch (error) {
       console.error(`Error deleting ${label}:`, error);

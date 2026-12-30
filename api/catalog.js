@@ -1,6 +1,16 @@
 import { cert, getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { recordServerTelemetry } from '../src/shared/services/serverTelemetryHelper.js';
+import {
+  SYSTEM_CACHE_COLLECTION,
+  readFirestoreDocCache,
+  readRamCache,
+  writeFirestoreDocCache,
+  writeRamCache,
+} from '../src/shared/services/serverCacheHelper.js';
+
+const RAM_CACHE_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
+const DOC_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 const parseServiceAccount = () => {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
@@ -245,6 +255,94 @@ const CATALOG_CONFIGS = {
         );
       }),
   },
+  roadmaps_full: {
+    collection: 'roadmaps',
+    select: null,
+    mapDoc: (id, data) => ({
+      ...data,
+      id,
+      type: 'roadmap',
+      createdAt: normalizeTimestamp(data.createdAt || data.created_at),
+      updatedAt: normalizeTimestamp(data.updatedAt),
+    }),
+    postProcess: (items) =>
+      items.sort((a, b) => {
+        const orderDiff = (Number(a?.order) || 0) - (Number(b?.order) || 0);
+        if (orderDiff !== 0) return orderDiff;
+        return String(a?.title || a?.id || '').localeCompare(
+          String(b?.title || b?.id || ''),
+          'vi',
+          { numeric: true, sensitivity: 'base' }
+        );
+      }),
+  },
+  courses: {
+    select: [
+      'name',
+      'description',
+      'grade',
+      'status',
+      'defaultTuition',
+      'subjectId',
+      'teacherId',
+      'startDate',
+      'endDate',
+      'isPublicSchedule',
+      'roadmapIds',
+    ],
+    mapDoc: (id, data) => ({
+      id,
+      name: data.name || '',
+      description: data.description || '',
+      grade: data.grade || 'Tự do',
+      status: data.status || 'teaching',
+      defaultTuition: Number(data.defaultTuition) || 0,
+      subjectId: data.subjectId || '',
+      teacherId: data.teacherId || '',
+      startDate: data.startDate || '',
+      endDate: data.endDate || '',
+      isPublicSchedule: data.isPublicSchedule !== false,
+      roadmapIds: Array.isArray(data.roadmapIds) ? data.roadmapIds : [],
+    }),
+    postProcess: (items) =>
+      items.sort((a, b) =>
+        String(a?.name || '').localeCompare(String(b?.name || ''), 'vi', {
+          numeric: true,
+          sensitivity: 'base',
+        })
+      ),
+  },
+  class_homework: {
+    select: [
+      'classId',
+      'className',
+      'courseId',
+      'title',
+      'targetType',
+      'targetId',
+      'targetMode',
+      'dueDate',
+      'minScore',
+      'note',
+    ],
+    mapDoc: (id, data) => ({
+      id,
+      classId: String(data.classId || ''),
+      className: String(data.className || ''),
+      courseId: String(data.courseId || ''),
+      title: String(data.title || ''),
+      targetType: String(data.targetType || 'exam'),
+      targetId: String(data.targetId || ''),
+      targetMode: String(data.targetMode || ''),
+      dueDate: String(data.dueDate || ''),
+      minScore: Number(data.minScore) || 70,
+      note: String(data.note || ''),
+    }),
+    postProcess: (items) =>
+      items.sort((a, b) =>
+        String(a?.dueDate || '9999-12-31').localeCompare(String(b?.dueDate || '9999-12-31'))
+      ),
+  },
 };
 
 const getRequestedType = (req) => {
@@ -280,6 +378,36 @@ export default async function handler(req, res) {
     });
   }
 
+  const parsedUrl = (() => {
+    try {
+      return new URL(req.url || '', 'http://localhost');
+    } catch {
+      return null;
+    }
+  })();
+  const isForceRefresh =
+    req.query?.refresh === '1' || parsedUrl?.searchParams.get('refresh') === '1';
+
+  const cacheDocId = `catalog_${collectionType}`;
+  const setCacheHeader = () => {
+    // Share across all visitors via Vercel Edge CDN (12h fresh, 24h SWR) unless force-refreshing
+    res.setHeader(
+      'Cache-Control',
+      isForceRefresh
+        ? 'no-store'
+        : 'public, max-age=600, s-maxage=43200, stale-while-revalidate=86400'
+    );
+  };
+
+  // Tier 1: Warm-instance RAM cache (0 Firestore reads)
+  if (!isForceRefresh) {
+    const ramHit = readRamCache(cacheDocId, RAM_CACHE_TTL_MS);
+    if (ramHit) {
+      setCacheHeader();
+      return res.status(200).json(ramHit);
+    }
+  }
+
   let db;
   try {
     db = getDb();
@@ -289,15 +417,26 @@ export default async function handler(req, res) {
   }
 
   try {
-    const colRef = db.collection(collectionType);
+    // Tier 2: Single-doc Firestore materialized cache (1 read instead of 200-400 reads!)
+    if (!isForceRefresh) {
+      const docCache = await readFirestoreDocCache(db, cacheDocId, DOC_CACHE_TTL_MS);
+      if (docCache.hit && docCache.data) {
+        writeRamCache(cacheDocId, docCache.data, docCache.cachedAt);
+        await recordServerTelemetry(db, {
+          route: '/api/catalog',
+          ops: [{ collection: SYSTEM_CACHE_COLLECTION, reads: docCache.reads, calls: 1 }],
+        });
+        setCacheHeader();
+        return res.status(200).json(docCache.data);
+      }
+    }
+
+    // Tier 3: Full scan from source collection (runs at most once per 24h or on explicit refresh)
+    const sourceCollection = config.collection || collectionType;
+    const colRef = db.collection(sourceCollection);
     const snapshot = Array.isArray(config.select) && config.select.length > 0
       ? await colRef.select(...config.select).get()
       : await colRef.get();
-
-    await recordServerTelemetry(db, {
-      route: '/api/catalog',
-      ops: [{ collection: collectionType, reads: Math.max(1, snapshot.size), calls: 1 }],
-    });
 
     let items = [];
     snapshot.forEach((docSnap) => {
@@ -308,32 +447,29 @@ export default async function handler(req, res) {
       items = config.postProcess(items);
     }
 
-    const parsedUrl = (() => {
-      try {
-        return new URL(req.url || '', 'http://localhost');
-      } catch {
-        return null;
-      }
-    })();
-    const isForceRefresh =
-      req.query?.refresh === '1' || parsedUrl?.searchParams.get('refresh') === '1';
-
-    // Share one Firestore scan across all visitors via Vercel Edge CDN,
-    // unless the client explicitly requested a manual refresh.
-    res.setHeader(
-      'Cache-Control',
-      isForceRefresh
-        ? 'no-store'
-        : 'public, max-age=300, s-maxage=3600, stale-while-revalidate=21600'
-    );
-
-    return res.status(200).json({
+    const responsePayload = {
       ok: true,
       type: collectionType,
       generatedAt: new Date().toISOString(),
       total: items.length,
       items,
+    };
+
+    writeRamCache(cacheDocId, responsePayload);
+    const cacheWritten = await writeFirestoreDocCache(db, cacheDocId, responsePayload);
+
+    await recordServerTelemetry(db, {
+      route: '/api/catalog',
+      ops: [
+        { collection: sourceCollection, reads: Math.max(1, snapshot.size), calls: 1 },
+        ...(cacheWritten
+          ? [{ collection: SYSTEM_CACHE_COLLECTION, writes: 1, calls: 1 }]
+          : []),
+      ],
     });
+
+    setCacheHeader();
+    return res.status(200).json(responsePayload);
   } catch (err) {
     console.error(`Failed to build catalog (${collectionType}):`, err);
     return res.status(500).json({ ok: false, error: 'Failed to load catalog' });

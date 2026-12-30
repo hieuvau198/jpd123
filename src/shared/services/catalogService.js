@@ -21,7 +21,7 @@ import { recordCacheHit } from '@/shared/services/telemetryTracker';
  *   transparently falls back to the caller-provided Firestore loader.
  */
 
-export const CATALOG_CLIENT_TTL_MS = 30 * 60 * 1000; // 30 minutes
+export const CATALOG_CLIENT_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours (matches CONTENT_CACHE_TTL_MS)
 const IDB_PREFIX = 'catalog:';
 
 const memoryCache = {};
@@ -36,6 +36,26 @@ export const clearCatalogCache = (collectionName = null) => {
   Object.keys(memoryCache).forEach((k) => delete memoryCache[k]);
   Object.keys(memoryCacheAt).forEach((k) => delete memoryCacheAt[k]);
   return clearPersistentCacheByPrefix(IDB_PREFIX);
+};
+
+/**
+ * Triggers a background refresh of the server's materialized single-doc catalog cache
+ * after an admin creates/updates/deletes items via the web UI.
+ */
+export const refreshServerCatalogInBackground = (collectionNames) => {
+  if (typeof window === 'undefined' || typeof fetch !== 'function') return;
+  const list = Array.isArray(collectionNames) ? collectionNames : [collectionNames];
+  list
+    .map((n) => String(n || '').trim())
+    .filter(Boolean)
+    .forEach((name) => {
+      const qs = new URLSearchParams({ type: name, refresh: '1', t: String(Date.now()) });
+      fetch(`/api/catalog?${qs.toString()}`, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+      }).catch(() => {});
+    });
 };
 
 registerCacheClearer(() => clearCatalogCache(), { scope: 'content' });

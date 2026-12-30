@@ -167,7 +167,7 @@ const SessionResult = ({
         let pendingMission = null;
 
         if (['Flashcard', 'Quiz', 'Exam', 'Phonetic', 'Repair', 'Chem Quiz', 'Reading'].includes(practiceType)) {
-          const missions = await getUserMissions(user.id, true);
+          const missions = await getUserMissions(user.id, false);
           pendingMission = missions.find((m) => {
             const matchesId = m.practiceId === practiceId || m.readingId === practiceId;
             const normalizedStatus = String(m.status || '').trim().toLowerCase();

@@ -14,22 +14,69 @@ import {
 } from 'firebase/firestore';
 import { db } from '@/shared/services/firebase-config';
 import { createCollectionService } from '@/shared/services/createCollectionService';
-import { getCatalog } from '@/shared/services/catalogService';
+import {
+  clearCatalogCache,
+  getCatalog,
+  refreshServerCatalogInBackground,
+} from '@/shared/services/catalogService';
 import { getAllCourses, clearCourseCache } from '@/shared/services/courseService';
-import { getAllClasses } from '@/shared/services/classService';
+import { getAllClasses, getClassesForStudent } from '@/shared/services/classService';
 import { clearUserCache } from '@/shared/services/userService';
 import {
   DYNAMIC_CACHE_TTL_MS,
   dedupeInFlight,
   invalidateCollectionCache,
+  isAdminRoute,
   isCacheFresh,
   registerCacheClearer,
 } from '@/shared/utils/cacheManager';
 import { normalizeRoadmap } from '../utils/roadmapUtils';
 
 const ROADMAPS_COLLECTION = 'roadmaps';
+const ROADMAPS_FULL_CATALOG = 'roadmaps_full';
 const PROGRESS_COLLECTION = 'roadmap_progress';
 const REQUESTS_COLLECTION = 'roadmap_requests';
+const USER_PROFILE_CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
+
+const freshUserCache = {};
+const freshUserCacheAt = {};
+
+const clearFreshUserCache = () => {
+  Object.keys(freshUserCache).forEach((k) => delete freshUserCache[k]);
+  Object.keys(freshUserCacheAt).forEach((k) => delete freshUserCacheAt[k]);
+};
+registerCacheClearer(clearFreshUserCache, { scope: 'volatile' });
+
+const getCachedFreshUser = async (sessionUser, forceRefresh = false) => {
+  const uid = sessionUser?.id;
+  if (!uid) return sessionUser;
+  if (
+    !forceRefresh &&
+    freshUserCache[uid] &&
+    isCacheFresh(freshUserCacheAt[uid], USER_PROFILE_CACHE_TTL_MS)
+  ) {
+    return freshUserCache[uid];
+  }
+
+  return dedupeInFlight(`roadmap_user:${uid}:${forceRefresh ? 'force' : 'normal'}`, async () => {
+    if (
+      !forceRefresh &&
+      freshUserCache[uid] &&
+      isCacheFresh(freshUserCacheAt[uid], USER_PROFILE_CACHE_TTL_MS)
+    ) {
+      return freshUserCache[uid];
+    }
+    try {
+      const snap = await getDoc(doc(db, 'users', uid));
+      const resolved = snap.exists() ? { id: snap.id, ...snap.data() } : sessionUser;
+      freshUserCache[uid] = resolved;
+      freshUserCacheAt[uid] = Date.now();
+      return resolved;
+    } catch {
+      return sessionUser;
+    }
+  });
+};
 
 const baseService = createCollectionService({
   collectionName: ROADMAPS_COLLECTION,
@@ -37,7 +84,8 @@ const baseService = createCollectionService({
   label: 'roadmaps',
 });
 
-export const clearRoadmapCache = () => baseService.clearCache();
+export const clearRoadmapCache = () =>
+  Promise.all([baseService.clearCache(), clearCatalogCache(ROADMAPS_FULL_CATALOG)]);
 
 const sortRoadmaps = (list = []) =>
   [...list].sort((a, b) => {
@@ -51,6 +99,13 @@ const sortRoadmaps = (list = []) =>
   });
 
 export const getAllRoadmaps = async (forceRefresh = false) => {
+  // On student pages, fetch full roadmaps via CDN-cached /api/catalog?type=roadmaps_full (0 client Firestore reads!)
+  if (!forceRefresh && !isAdminRoute()) {
+    const items = await getCatalog(ROADMAPS_FULL_CATALOG, {
+      fallbackFetch: (force) => baseService.getAll(force),
+    });
+    return sortRoadmaps((items || []).map((item) => normalizeRoadmap(item)));
+  }
   const items = await baseService.getAll(forceRefresh);
   return sortRoadmaps(items.map((item) => normalizeRoadmap(item)));
 };
@@ -61,6 +116,11 @@ export const getRoadmapCatalog = async (forceRefresh = false) => {
 };
 
 export const getRoadmapById = async (id, forceRefresh = false) => {
+  if (!forceRefresh && !isAdminRoute()) {
+    const all = await getAllRoadmaps(false);
+    const found = (all || []).find((rm) => rm.id === id);
+    if (found) return found;
+  }
   const item = await baseService.getById(id, forceRefresh);
   return item ? normalizeRoadmap(item) : null;
 };
@@ -78,14 +138,16 @@ export const saveRoadmap = async (roadmapData) => {
     createdAt: normalized.createdAt || nowIso,
   };
   await setDoc(doc(db, ROADMAPS_COLLECTION, docId), payload);
-  baseService.clearCache();
+  clearRoadmapCache();
+  refreshServerCatalogInBackground([ROADMAPS_COLLECTION, ROADMAPS_FULL_CATALOG]);
   return { success: true, id: docId, data: payload };
 };
 
 export const deleteRoadmap = async (id) => {
   if (!id) return { success: false };
   await deleteDoc(doc(db, ROADMAPS_COLLECTION, id));
-  baseService.clearCache();
+  clearRoadmapCache();
+  refreshServerCatalogInBackground([ROADMAPS_COLLECTION, ROADMAPS_FULL_CATALOG]);
   return { success: true };
 };
 
@@ -278,16 +340,14 @@ export const getAssignedRoadmapsForUser = async (sessionUser, forceRefresh = fal
 
   const isStaff = sessionUser.role === 'Admin' || sessionUser.role === 'Teacher';
 
-  const [allRoadmaps, allCourses, allClasses, freshUserSnap] = await Promise.all([
+  const [allRoadmaps, allCourses, studentClasses, freshUser] = await Promise.all([
     getAllRoadmaps(forceRefresh),
     getAllCourses(forceRefresh),
-    getAllClasses(forceRefresh),
-    getDoc(doc(db, 'users', sessionUser.id)).catch(() => null),
+    isStaff ? Promise.resolve([]) : getClassesForStudent(sessionUser.id, forceRefresh),
+    isStaff ? Promise.resolve(sessionUser) : getCachedFreshUser(sessionUser, forceRefresh),
   ]);
 
-  const freshUser = freshUserSnap?.exists()
-    ? { id: freshUserSnap.id, ...freshUserSnap.data() }
-    : sessionUser;
+  const allClasses = studentClasses || [];
 
   const assignmentMap = {};
   const ensureEntry = (roadmapId) => {

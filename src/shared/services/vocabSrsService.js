@@ -1,7 +1,3 @@
-import { db } from './firebase-config';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
-
-const COLLECTION_NAME = 'vocab_srs';
 const LOCAL_PREFIX = 'vocab_srs_v1';
 const BOX_INTERVAL_DAYS = {
   1: 1,
@@ -55,35 +51,12 @@ export const getUserVocabSrs = async (userId = null, forceRefresh = false) => {
   }
 
   const localCards = readLocalCards(cacheKey);
-  if (!uid) {
-    memoryCache.set(cacheKey, localCards);
-    return localCards;
-  }
-
-  try {
-    const snap = await getDoc(doc(db, COLLECTION_NAME, String(uid)));
-    const remoteCards = snap.exists() ? (snap.data()?.cards || {}) : {};
-    const merged = { ...remoteCards };
-    Object.entries(localCards).forEach(([k, localVal]) => {
-      const remVal = merged[k];
-      const localTs = Date.parse(localVal?.lastReviewedAt || '') || 0;
-      const remTs = Date.parse(remVal?.lastReviewedAt || '') || 0;
-      if (!remVal || localTs > remTs) {
-        merged[k] = localVal;
-      }
-    });
-    memoryCache.set(cacheKey, merged);
-    writeLocalCards(cacheKey, merged);
-    return merged;
-  } catch (err) {
-    console.warn('Could not load vocab_srs from Firestore:', err?.message || err);
-    memoryCache.set(cacheKey, localCards);
-    return localCards;
-  }
+  memoryCache.set(cacheKey, localCards);
+  return localCards;
 };
 
 /**
- * Record SRS review outcomes for a batch of vocabulary cards.
+ * Record SRS review outcomes locally on the device (0 Firestore reads/writes).
  * Each entry: { deckId, deckTitle, origin, def, pos, ipa, isCorrect }
  */
 export const recordVocabSrsBatch = async (entries = [], userId = null) => {
@@ -125,19 +98,6 @@ export const recordVocabSrsBatch = async (entries = [], userId = null) => {
 
   memoryCache.set(cacheKey, nextCards);
   writeLocalCards(cacheKey, nextCards);
-
-  if (uid) {
-    try {
-      await setDoc(
-        doc(db, COLLECTION_NAME, String(uid)),
-        { userId: String(uid), cards: nextCards, updatedAt: nowIso },
-        { merge: true }
-      );
-    } catch (err) {
-      console.warn('Could not save vocab_srs to Firestore:', err?.message || err);
-    }
-  }
-
   return nextCards;
 };
 

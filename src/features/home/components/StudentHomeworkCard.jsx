@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ClipboardList, CheckCircle2, Clock, ChevronRight } from 'lucide-react';
 import dayjs from 'dayjs';
-import { getAllClasses } from '@/shared/services/classService';
+import { getClassesForStudent } from '@/shared/services/classService';
 import { getHomeworkForStudentClasses } from '@/shared/services/classHomeworkService';
 import { getUserHistory } from '@/shared/services/historyService';
 import { getPracticeRoute } from '@/shared/utils/practiceRouteUtils';
@@ -22,17 +22,12 @@ const StudentHomeworkCard = ({ user }) => {
     const load = async () => {
       try {
         const [classes, history] = await Promise.all([
-          getAllClasses(false),
+          getClassesForStudent(user.id, false),
           getUserHistory(user.id, false),
         ]);
         if (!active) return;
 
-        const myClasses = (classes || []).filter(
-          (c) =>
-            c.status !== 'cancelled' &&
-            Array.isArray(c.studentIds) &&
-            c.studentIds.includes(user.id)
-        );
+        const myClasses = (classes || []).filter((c) => c.status !== 'cancelled');
         if (myClasses.length === 0) {
           setItems([]);
           return;

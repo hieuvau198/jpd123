@@ -8,7 +8,7 @@ import {
   getSlotsByDateAndDefaultSlotId,
   getAllSlots,
 } from '@/shared/services/slotService';
-import { getAllClasses } from '@/shared/services/classService';
+import { getAllClasses, getClassesForStudent } from '@/shared/services/classService';
 import { getAllSubjects } from '@/shared/services/subjectService';
 import { getAllTeachers } from '@/shared/services/userService';
 import {
@@ -66,7 +66,7 @@ const ProfileSchedule = ({ user }) => {
         const [studentSlots, defaultSlotsList, classesList] = await Promise.all([
           getSlotsByStudentId(currentStudentId),
           getAllDefaultSlots(),
-          getAllClasses(),
+          getClassesForStudent(currentStudentId),
         ]);
 
         if (!active) return;
@@ -112,16 +112,21 @@ const ProfileSchedule = ({ user }) => {
     const fetchCenterSchedule = async () => {
       setCenterLoading(true);
       try {
-        const [allSlotsList, subjectsList, teachersList, requestsList] = await Promise.all([
-          getAllSlots(),
-          getAllSubjects(),
-          getAllTeachers(),
-          getSlotRequestsByStudent(currentStudentId),
-        ]);
+        const [allSlotsList, allClassesList, subjectsList, teachersList, requestsList] =
+          await Promise.all([
+            getAllSlots(),
+            getAllClasses(),
+            getAllSubjects(),
+            getAllTeachers(),
+            getSlotRequestsByStudent(currentStudentId),
+          ]);
 
         if (!active) return;
 
         setAllSlots(allSlotsList || []);
+        if (Array.isArray(allClassesList) && allClassesList.length > 0) {
+          setClasses(allClassesList);
+        }
         setSubjects(subjectsList || []);
         setTeachers(teachersList || []);
         setMyRequests(requestsList || []);

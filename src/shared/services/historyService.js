@@ -207,11 +207,17 @@ export const updateUserHistory = async (userId, practiceData) => {
   }
   try {
     const historyRef = doc(db, 'history', userId);
-    const docSnap = await getDoc(historyRef);
+    let practices;
 
-    let practices = {};
-    if (docSnap.exists()) {
-      practices = docSnap.data().practices || {};
+    // Reuse fresh in-memory cache to avoid an extra Firestore read on every submission
+    if (
+      userHistoryCache[userId] &&
+      isCacheFresh(userHistoryCacheAt[userId], DYNAMIC_CACHE_TTL_MS)
+    ) {
+      practices = { ...userHistoryCache[userId] };
+    } else {
+      const docSnap = await getDoc(historyRef);
+      practices = docSnap.exists() ? { ...(docSnap.data().practices || {}) } : {};
     }
 
     const { updatedEntry, newlyEarnedCoins, totalCoins, overallCompletion } =
@@ -219,11 +225,15 @@ export const updateUserHistory = async (userId, practiceData) => {
 
     practices[practiceData.id] = updatedEntry;
 
-    // Save back to firestore using merge to avoid overwriting other potential fields
-    await setDoc(historyRef, { practices }, { merge: true });
+    // Deep-merge only this practice entry so concurrent updates on other practices are preserved
+    await setDoc(
+      historyRef,
+      { practices: { [practiceData.id]: updatedEntry } },
+      { merge: true }
+    );
 
     // Keep local cache immediately up to date without an extra read
-    userHistoryCache[userId] = { ...practices };
+    userHistoryCache[userId] = practices;
     userHistoryCacheAt[userId] = Date.now();
 
     return { newlyEarnedCoins, totalCoins, overallCompletion };

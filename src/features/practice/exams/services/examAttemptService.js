@@ -1,11 +1,9 @@
 import { db } from '@/shared/services/firebase-config';
-import { collection, doc, getDoc, getDocs, query, setDoc, where } from 'firebase/firestore';
+import { collection, getDocs, query, where } from 'firebase/firestore';
 
 const COLLECTION_NAME = 'exam_attempts';
 const LOCAL_STORAGE_PREFIX = 'exam_attempt_v1';
-const PENDING_SYNC_KEY = 'exam_attempt_pending_sync_v1';
 const MAX_HISTORY_ITEMS = 5;
-const FIRESTORE_WRITE_TIMEOUT_MS = 6000;
 
 const memoryCache = new Map();
 
@@ -20,9 +18,6 @@ export const getCurrentStudentId = () => {
     return null;
   }
 };
-
-const getDocId = (userId, examId, mode) =>
-  `${String(userId)}__${String(examId)}__${String(mode)}`;
 
 const getLocalKey = (userId, examId, mode) =>
   `${LOCAL_STORAGE_PREFIX}:${userId || 'guest'}:${examId}:${mode}`;
@@ -46,81 +41,14 @@ const writeLocalAttempt = (userId, examId, mode, payload) => {
   }
 };
 
-const readPendingSyncMap = () => {
-  try {
-    const raw = localStorage.getItem(PENDING_SYNC_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
-};
-
-const writePendingSyncMap = (map) => {
-  try {
-    const keys = Object.keys(map || {});
-    if (keys.length === 0) {
-      localStorage.removeItem(PENDING_SYNC_KEY);
-    } else {
-      localStorage.setItem(PENDING_SYNC_KEY, JSON.stringify(map));
-    }
-  } catch {
-    // Ignore
-  }
-};
-
-const enqueuePendingSync = (docId, payload) => {
-  const map = readPendingSyncMap();
-  map[docId] = payload;
-  writePendingSyncMap(map);
-};
-
-const removePendingSync = (docId) => {
-  const map = readPendingSyncMap();
-  if (docId in map) {
-    delete map[docId];
-    writePendingSyncMap(map);
-  }
-};
-
-const withTimeout = (promise, ms) =>
-  Promise.race([
-    promise,
-    new Promise((_, reject) => {
-      setTimeout(() => reject(new Error('FIRESTORE_WRITE_TIMEOUT')), ms);
-    }),
-  ]);
-
 /**
- * Retry syncing any exam attempts saved locally while offline / on flaky 4G.
+ * No-op: exam attempt details are stored locally on the student's device
+ * to avoid unnecessary Firestore reads/writes.
  */
-export const flushPendingExamAttempts = async () => {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 0;
-  const map = readPendingSyncMap();
-  const entries = Object.entries(map);
-  if (entries.length === 0) return 0;
-
-  let synced = 0;
-  for (const [docId, payload] of entries) {
-    try {
-      await withTimeout(setDoc(doc(db, COLLECTION_NAME, docId), payload, { merge: true }), FIRESTORE_WRITE_TIMEOUT_MS);
-      removePendingSync(docId);
-      synced += 1;
-    } catch {
-      // Keep in queue for next online event
-    }
-  }
-  return synced;
-};
-
-if (typeof window !== 'undefined') {
-  window.addEventListener('online', () => {
-    flushPendingExamAttempts();
-  });
-}
+export const flushPendingExamAttempts = async () => 0;
 
 /**
- * Sanitize answers map so Firestore never receives `undefined` values.
+ * Sanitize answers map so storage never receives `undefined` values.
  */
 const sanitizeAnswers = (answers = {}) => {
   const clean = {};
@@ -138,7 +66,8 @@ const sanitizeAnswers = (answers = {}) => {
 };
 
 /**
- * Save a completed exam attempt (mode: 'real' | 'practice') to localStorage and Firestore.
+ * Save a completed exam attempt (mode: 'real' | 'practice') locally on the device
+ * (0 Firestore writes; summary score/progress continues to sync via `history`).
  */
 export const saveExamAttempt = async ({
   userId,
@@ -228,28 +157,12 @@ export const saveExamAttempt = async ({
   memoryCache.set(cacheKey, docPayload);
   writeLocalAttempt(resolvedUserId, examId, normalizedMode, docPayload);
 
-  if (resolvedUserId) {
-    const docId = getDocId(resolvedUserId, examId, normalizedMode);
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      enqueuePendingSync(docId, docPayload);
-      return { ...docPayload, _pendingSync: true };
-    }
-    try {
-      const ref = doc(db, COLLECTION_NAME, docId);
-      await withTimeout(setDoc(ref, docPayload, { merge: true }), FIRESTORE_WRITE_TIMEOUT_MS);
-      removePendingSync(docId);
-    } catch (err) {
-      console.warn('Queued exam attempt for retry sync:', err?.message || err);
-      enqueuePendingSync(docId, docPayload);
-      return { ...docPayload, _pendingSync: true };
-    }
-  }
-
   return docPayload;
 };
 
 /**
- * Fetch the latest saved attempt for a given user, exam, and mode ('real' | 'practice').
+ * Fetch the latest saved attempt for a given user, exam, and mode ('real' | 'practice')
+ * from local device storage (0 Firestore reads).
  */
 export const getExamAttempt = async (userId, examId, mode = 'real', { forceRefresh = false } = {}) => {
   if (!examId) return null;
@@ -258,39 +171,13 @@ export const getExamAttempt = async (userId, examId, mode = 'real', { forceRefre
   const normalizedMode = mode === 'practice' ? 'practice' : 'real';
   const cacheKey = getLocalKey(resolvedUserId, examId, normalizedMode);
 
-  const localData = readLocalAttempt(resolvedUserId, examId, normalizedMode);
   if (!forceRefresh && memoryCache.has(cacheKey)) {
     return memoryCache.get(cacheKey);
   }
 
-  if (!resolvedUserId) {
-    if (localData) memoryCache.set(cacheKey, localData);
-    return localData;
-  }
-
-  try {
-    const ref = doc(db, COLLECTION_NAME, getDocId(resolvedUserId, examId, normalizedMode));
-    const snap = await getDoc(ref);
-    const remoteData = snap.exists() ? snap.data() : null;
-
-    // Pick whichever record is newer between Firestore and localStorage
-    let chosen = remoteData || localData || null;
-    if (remoteData && localData) {
-      const remoteTs = Date.parse(remoteData.submittedAt || remoteData.updatedAt || '') || 0;
-      const localTs = Date.parse(localData.submittedAt || localData.updatedAt || '') || 0;
-      chosen = localTs > remoteTs ? localData : remoteData;
-    }
-
-    if (chosen) {
-      memoryCache.set(cacheKey, chosen);
-      writeLocalAttempt(resolvedUserId, examId, normalizedMode, chosen);
-    }
-    return chosen;
-  } catch (err) {
-    console.error('Failed to load exam attempt from Firestore:', err);
-    if (localData) memoryCache.set(cacheKey, localData);
-    return localData;
-  }
+  const localData = readLocalAttempt(resolvedUserId, examId, normalizedMode);
+  memoryCache.set(cacheKey, localData || null);
+  return localData || null;
 };
 
 /**

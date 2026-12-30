@@ -62,6 +62,7 @@ export const COLLECTION_CATALOG = [
   { id: 'default_slots', label: 'Khung giờ mặc định', category: 'operations', color: '#14b8a6' },
   { id: 'slot_requests', label: 'Yêu cầu đổi lịch', category: 'operations', color: '#059669' },
   { id: 'payment_methods', label: 'Hình thức thanh toán', category: 'operations', color: '#65a30d' },
+  { id: 'system_cache', label: 'Cache tổng hợp (Server)', category: 'other', color: '#14b8a6' },
 ];
 
 export const COLLECTION_MAP = COLLECTION_CATALOG.reduce((acc, item) => {
