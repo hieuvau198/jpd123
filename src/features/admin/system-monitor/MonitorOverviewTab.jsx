@@ -1,46 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { Card, Empty, Progress, Segmented, Tag, Typography } from 'antd';
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
-  Info,
-  ShieldAlert,
-  TrendingUp,
-} from 'lucide-react';
+import { Clock, TrendingUp } from 'lucide-react';
 import { FIREBASE_QUOTAS } from '@/shared/services/telemetryCatalog';
 import { formatCompactNumber, formatFullNumber } from './monitorUtils';
+import MonitorInsightsPanel from './MonitorInsightsPanel';
 
 const { Text } = Typography;
 
-const INSIGHT_STYLE = {
-  error: {
-    bg: '#fff1f0',
-    border: '#ffa39e',
-    color: '#cf1322',
-    icon: ShieldAlert,
-  },
-  warning: {
-    bg: '#fffbe6',
-    border: '#ffe58f',
-    color: '#d48806',
-    icon: AlertTriangle,
-  },
-  success: {
-    bg: '#f6ffed',
-    border: '#b7eb8f',
-    color: '#389e0d',
-    icon: CheckCircle2,
-  },
-  info: {
-    bg: '#e6f4ff',
-    border: '#91caff',
-    color: '#0958d9',
-    icon: Info,
-  },
-};
-
-const MonitorOverviewTab = ({ stats }) => {
+const MonitorOverviewTab = ({ stats, onNavigateTab }) => {
   const [chartMode, setChartMode] = useState('daily'); // 'daily' | 'hourly'
   const [selectedIdx, setSelectedIdx] = useState(null);
 
@@ -122,6 +89,9 @@ const MonitorOverviewTab = ({ stats }) => {
 
   return (
     <div className="flex flex-col gap-3.5">
+      {/* Smart Health Score & Deep Optimization Advisor */}
+      <MonitorInsightsPanel stats={stats} onNavigateTab={onNavigateTab} />
+
       {/* Main Read/Write/Delete Trend Chart */}
       <Card
         size="small"
@@ -504,43 +474,6 @@ const MonitorOverviewTab = ({ stats }) => {
           )}
         </Card>
       </div>
-
-      {/* Smart Health & Optimization Insights */}
-      {stats.insights.length > 0 && (
-        <Card
-          size="small"
-          style={{ borderRadius: 12 }}
-          styles={{ body: { padding: '14px' } }}
-        >
-          <Text strong style={{ fontSize: 14, display: 'block', marginBottom: 10 }}>
-            Cảnh báo & Gợi ý tối ưu tự động
-          </Text>
-          <div className="flex flex-col gap-2">
-            {stats.insights.map((ins, i) => {
-              const st = INSIGHT_STYLE[ins.level] || INSIGHT_STYLE.info;
-              const IconComp = st.icon;
-              return (
-                <div
-                  key={i}
-                  className="flex items-start gap-2.5 px-3 py-2.5 rounded-xl"
-                  style={{
-                    backgroundColor: st.bg,
-                    border: `1px solid ${st.border}`,
-                  }}
-                >
-                  <IconComp size={16} color={st.color} className="mt-0.5 shrink-0" />
-                  <div className="min-w-0">
-                    <div className="text-xs sm:text-sm font-semibold" style={{ color: st.color }}>
-                      {ins.title}
-                    </div>
-                    <div className="text-xs text-slate-600 mt-0.5">{ins.detail}</div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </Card>
-      )}
     </div>
   );
 };

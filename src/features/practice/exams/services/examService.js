@@ -17,6 +17,7 @@ import {
   getCatalog,
   refreshServerCatalogInBackground,
 } from '@/shared/services/catalogService';
+import { recordCacheHit } from '@/shared/services/telemetryTracker';
 
 const COLLECTION_NAME = 'exams';
 const IDB_PREFIX = 'col:exams:';
@@ -71,17 +72,20 @@ const hydrateExamsIntoMemory = (exams, cachedAt) => {
 export const getAllExams = async (forceRefresh = false) => {
   const ttl = getEffectiveContentTtl(CONTENT_CACHE_TTL_MS);
   if (!forceRefresh && cache.all && isCacheFresh(cache.allAt, ttl)) {
+    recordCacheHit(COLLECTION_NAME, Math.max(1, cache.all.length), 'col:ram');
     return cache.all;
   }
 
   return dedupeInFlight(`${IDB_PREFIX}all:${forceRefresh ? 'force' : 'normal'}`, async () => {
     if (!forceRefresh) {
       if (cache.all && isCacheFresh(cache.allAt, ttl)) {
+        recordCacheHit(COLLECTION_NAME, Math.max(1, cache.all.length), 'col:ram');
         return cache.all;
       }
       const persisted = await readPersistentCache(`${IDB_PREFIX}all`, CONTENT_CACHE_TTL_MS);
       if (persisted && Array.isArray(persisted.data)) {
         hydrateExamsIntoMemory(persisted.data, persisted.cachedAt);
+        recordCacheHit(COLLECTION_NAME, Math.max(1, persisted.data.length), 'col:idb');
         return persisted.data;
       }
     }
@@ -146,6 +150,7 @@ export const getExamById = async (id, forceRefresh = false) => {
     cache.byId[id] &&
     isCacheFresh(cache.byIdAt[id], ttl)
   ) {
+    recordCacheHit(COLLECTION_NAME, 1, 'doc:ram');
     return cache.byId[id];
   }
 
@@ -153,18 +158,23 @@ export const getExamById = async (id, forceRefresh = false) => {
   return dedupeInFlight(`${idbKey}:${forceRefresh ? 'force' : 'normal'}`, async () => {
     if (!forceRefresh) {
       if (cache.byId[id] && isCacheFresh(cache.byIdAt[id], ttl)) {
+        recordCacheHit(COLLECTION_NAME, 1, 'doc:ram');
         return cache.byId[id];
       }
       const persistedItem = await readPersistentCache(idbKey, CONTENT_CACHE_TTL_MS);
       if (persistedItem?.data) {
         cache.byId[id] = persistedItem.data;
         cache.byIdAt[id] = persistedItem.cachedAt;
+        recordCacheHit(COLLECTION_NAME, 1, 'doc:idb');
         return persistedItem.data;
       }
       const persistedAll = await readPersistentCache(`${IDB_PREFIX}all`, CONTENT_CACHE_TTL_MS);
       if (persistedAll && Array.isArray(persistedAll.data)) {
         hydrateExamsIntoMemory(persistedAll.data, persistedAll.cachedAt);
-        if (cache.byId[id]) return cache.byId[id];
+        if (cache.byId[id]) {
+          recordCacheHit(COLLECTION_NAME, 1, 'doc:idb');
+          return cache.byId[id];
+        }
       }
     }
 

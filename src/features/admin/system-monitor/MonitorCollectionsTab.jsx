@@ -95,13 +95,14 @@ const MonitorCollectionsTab = ({ stats }) => {
           <div className="divide-y divide-slate-100">
             {filteredCols.map((col) => {
               const barPct = Math.max(2, Math.round(((col[sortBy] || 0) / maxColMetric) * 100));
-              const isHeavyScan = col.reads >= 40 && col.avgDocsPerCall >= 25;
+              const isHeavyActive = col.scanStatus === 'active';
+              const isHeavyHistorical = col.scanStatus === 'historical';
               const catMeta = COLLECTION_CATEGORIES[col.category] || COLLECTION_CATEGORIES.other;
 
               return (
                 <div key={col.id} className="py-2.5 flex flex-col gap-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex items-center gap-2 min-w-0 flex-wrap">
                       <span
                         className="w-2.5 h-2.5 rounded-full shrink-0"
                         style={{ backgroundColor: col.color }}
@@ -112,16 +113,30 @@ const MonitorCollectionsTab = ({ stats }) => {
                       <span className="text-[11px] text-slate-400 font-mono hidden sm:inline">
                         {col.id}
                       </span>
-                      {isHeavyScan && (
-                        <Tooltip title={`Trung bình ${col.avgDocsPerCall} docs mỗi lần truy vấn — nên kiểm tra cache/phân trang`}>
+                      {isHeavyActive && (
+                        <Tooltip
+                          title={`Đang quét nặng hôm nay (${col.todayReads} R / ${col.todayCalls} lần = ${col.todayAvgDocsPerCall}/lần; cả kỳ ${col.avgDocsPerCall}/lần)`}
+                        >
                           <Tag
-                            color="warning"
+                            color="error"
                             style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 5px' }}
                           >
                             <span className="inline-flex items-center gap-0.5">
                               <AlertTriangle size={10} />
-                              {col.avgDocsPerCall}/lần
+                              Hôm nay {col.todayAvgDocsPerCall || col.avgDocsPerCall}/lần
                             </span>
+                          </Tag>
+                        </Tooltip>
+                      )}
+                      {isHeavyHistorical && (
+                        <Tooltip
+                          title={`Tồn đọng từ ngày cũ (${col.avgDocsPerCall}/lần cả kỳ), hôm nay chỉ ${col.todayReads} R (${col.todayAvgDocsPerCall}/lần)`}
+                        >
+                          <Tag
+                            color="gold"
+                            style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 5px' }}
+                          >
+                            Ngày cũ {col.avgDocsPerCall}/lần · Hôm nay ổn
                           </Tag>
                         </Tooltip>
                       )}
@@ -171,6 +186,9 @@ const MonitorCollectionsTab = ({ stats }) => {
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
                     <span>
                       Read: <strong className="text-blue-600">{formatCompactNumber(col.reads)}</strong>
+                      {stats.daysCount > 1 && (
+                        <span className="text-slate-400"> (hôm nay {formatCompactNumber(col.todayReads)})</span>
+                      )}
                     </span>
                     <span>
                       Write: <strong className="text-amber-600">{formatCompactNumber(col.writes)}</strong>
@@ -183,6 +201,11 @@ const MonitorCollectionsTab = ({ stats }) => {
                     <span>
                       Gọi: <strong className="text-slate-700">{formatCompactNumber(col.calls)}</strong>
                     </span>
+                    {col.inventoryCount !== null && col.inventoryCount > 0 && (
+                      <span>
+                        Kho: <strong className="text-slate-600">{formatCompactNumber(col.inventoryCount)} docs</strong>
+                      </span>
+                    )}
                     {col.cache > 0 && (
                       <span>
                         Cache cứu:{' '}

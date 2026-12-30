@@ -103,8 +103,8 @@ const SystemMonitorPage = () => {
   }, [days, loadData]);
 
   const stats = useMemo(
-    () => aggregateTelemetryPeriod(data?.daily || []),
-    [data?.daily]
+    () => aggregateTelemetryPeriod(data?.daily || [], data?.inventory || null),
+    [data?.daily, data?.inventory]
   );
 
   const handleToggleGlobal = async (checked) => {
@@ -331,7 +331,9 @@ const SystemMonitorPage = () => {
       {/* Tab Content */}
       <Spin spinning={loading && !data} tip="Đang tải dữ liệu giám sát...">
         <div className="min-h-[260px]">
-          {activeTab === 'overview' && <MonitorOverviewTab stats={stats} />}
+          {activeTab === 'overview' && (
+            <MonitorOverviewTab stats={stats} onNavigateTab={setActiveTab} />
+          )}
           {activeTab === 'collections' && <MonitorCollectionsTab stats={stats} />}
           {activeTab === 'users' && <MonitorUsersTab stats={stats} />}
           {activeTab === 'live' && (
